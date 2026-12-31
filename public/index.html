@@ -201,55 +201,51 @@
     <!-- Active Spirit Avatar Empowerment Indicator -->
     <div id="hud-awake-badge" class="awake-badge hidden">✦ VIÊM ĐẾ PHÁP TƯỚNG 14.0s</div>
 
-    <!-- Bottom-Left Dynamic Floating Virtual Joystick Zone -->
+    <!-- Bottom-Left Dynamic Floating Virtual Joystick Zone (Touch anywhere on left half!) -->
     <div id="joystick-zone">
       <div id="joystick-base">
+        <div id="joystick-dir"></div>
         <div id="joystick-knob"></div>
       </div>
-      <div class="joy-hint">Di chuyển</div>
+      <div class="joy-hint">Chạm &amp; kéo nửa trái để chạy</div>
     </div>
 
-    <!-- Bottom-Right Genshin-Style Circular Action & Skill Cluster -->
+    <!-- Bottom-Right Mobile MOBA/Action Ergonomic Radial Skill Arc -->
     <div class="combat-controls">
-      <div class="skill-arc">
-        <button id="btn-skill-0" class="act-btn skill">
-          <span class="key-badge">U</span>
-          <span id="lbl-skill-0" class="act-lbl">Skill 1</span>
-          <span id="cd-skill-0" class="cd-mask hidden">0.0</span>
-        </button>
-        <button id="btn-skill-1" class="act-btn skill">
-          <span class="key-badge">I</span>
-          <span id="lbl-skill-1" class="act-lbl">Skill 2</span>
-          <span id="cd-skill-1" class="cd-mask hidden">0.0</span>
-        </button>
-        <button id="btn-skill-2" class="act-btn skill">
-          <span class="key-badge">O</span>
-          <span id="lbl-skill-2" class="act-lbl">Skill 3</span>
-          <span id="cd-skill-2" class="cd-mask hidden">0.0</span>
-        </button>
-        <button id="btn-skill-3" class="act-btn burst">
-          <div id="burst-fill" class="burst-fill"></div>
-          <span class="key-badge">R/P</span>
-          <span id="lbl-skill-3" class="act-lbl">NỘ</span>
-          <span id="cd-skill-3" class="cd-mask hidden">0.0</span>
-        </button>
-      </div>
-
-      <div class="primary-cluster">
-        <button id="btn-dodge" class="act-btn dodge">
-          <span class="key-badge">L</span>
-          <span class="act-lbl">NÉ</span>
-          <span id="dodge-charges" class="charge-badge">3/3</span>
-        </button>
-        <button id="btn-jump" class="act-btn jump">
-          <span class="key-badge">Space</span>
-          <span class="act-lbl">NHẢY</span>
-        </button>
-        <button id="btn-attack" class="act-btn attack">
-          <span class="attack-icon">⚔</span>
-          <span id="attack-label" class="act-lbl">ĐÁNH</span>
-        </button>
-      </div>
+      <button id="btn-skill-3" class="act-btn burst">
+        <div id="burst-fill" class="burst-fill"></div>
+        <span class="key-badge">R/P</span>
+        <span id="lbl-skill-3" class="act-lbl">NỘ</span>
+        <span id="cd-skill-3" class="cd-mask hidden">0.0</span>
+      </button>
+      <button id="btn-skill-2" class="act-btn skill slot-2">
+        <span class="key-badge">O</span>
+        <span id="lbl-skill-2" class="act-lbl">Skill 3</span>
+        <span id="cd-skill-2" class="cd-mask hidden">0.0</span>
+      </button>
+      <button id="btn-skill-1" class="act-btn skill slot-1">
+        <span class="key-badge">I</span>
+        <span id="lbl-skill-1" class="act-lbl">Skill 2</span>
+        <span id="cd-skill-1" class="cd-mask hidden">0.0</span>
+      </button>
+      <button id="btn-skill-0" class="act-btn skill slot-0">
+        <span class="key-badge">U</span>
+        <span id="lbl-skill-0" class="act-lbl">Skill 1</span>
+        <span id="cd-skill-0" class="cd-mask hidden">0.0</span>
+      </button>
+      <button id="btn-jump" class="act-btn jump">
+        <span class="key-badge">Space</span>
+        <span class="act-lbl">NHẢY</span>
+      </button>
+      <button id="btn-dodge" class="act-btn dodge">
+        <span class="key-badge">L</span>
+        <span class="act-lbl">NÉ</span>
+        <span id="dodge-charges" class="charge-badge">3/3</span>
+      </button>
+      <button id="btn-attack" class="act-btn attack">
+        <span class="attack-icon">⚔</span>
+        <span id="attack-label" class="act-lbl">ĐÁNH</span>
+      </button>
     </div>
   </div>
 

@@ -1200,6 +1200,25 @@ export class CombatEngine3D {
     }
     this.applyDamageDirect(victim, attacker.hero.element, dmg, isCrit, stunDur, knockback, heavy, attacker.x, attacker.z, customLabel, isBasic);
     attacker.energy = Math.min(attacker.maxEnergy, attacker.energy + (heavy ? 9 : 5));
+
+    // Balanced Lifesteal Mechanism for all 8 heroes (Basic = 100% rate, Skill/Burst = 65% rate, capped at 5.5% maxHP/hit!)
+    if (attacker.hp > 0 && attacker.hp < attacker.maxHp && dmg > 0) {
+      const baseLs = (attacker.hero && attacker.hero.stats && attacker.hero.stats.lifesteal) || 0.08;
+      const awakeBonus = attacker.awakeTimer > 0 ? 0.04 : 0;
+      const effMult = isBasic ? 1.0 : 0.65;
+      const rawHeal = Math.round(dmg * (baseLs + awakeBonus) * effMult);
+      const healCap = Math.round(attacker.maxHp * 0.055);
+      const heal = Math.min(rawHeal, healCap, Math.ceil(attacker.maxHp - attacker.hp));
+      if (heal > 0) {
+        attacker.hp = Math.min(attacker.maxHp, attacker.hp + heal);
+        if (heal >= 8) {
+          this.spawnPopup(attacker.x + 0.48, attacker.y + 1.85, attacker.z, `+${heal} HP`, '#5cff9d', false);
+        }
+        if (heal >= 20) {
+          this.vfx.spawnHealSparks(new THREE.Vector3(attacker.x, attacker.y, attacker.z), attacker.heroId === 'nyx' ? 0xff4d79 : 0x4dff9e);
+        }
+      }
+    }
   }
 
   applyDamageDirect(victim, elementId, dmg, isCrit, stunDur, knockback, heavy, srcX, srcZ, customLabel, isBasic = false) {

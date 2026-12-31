@@ -593,78 +593,91 @@ html, body {
   letter-spacing: 1px;
 }
 
-/* ---------- Virtual Joystick (Left Touch Zone) ---------- */
+/* ---------- Dynamic Floating Mobile Virtual Joystick (Full Left-Half Touch Zone!) ---------- */
 #joystick-zone {
   position: fixed;
   left: 0;
   bottom: 0;
-  width: 38vw;
-  max-width: 320px;
-  height: 46vh;
+  width: 48vw;
+  height: 76vh;
   pointer-events: auto;
+  touch-action: none;
+  z-index: 24;
 }
 #joystick-base {
   position: fixed;
-  left: 96px;
-  bottom: 88px;
-  width: 112px;
-  height: 112px;
-  transform: translate(-50%, 50%);
+  left: 98px;
+  top: calc(100vh - 98px);
+  width: 128px;
+  height: 128px;
+  transform: translate(-50%, -50%);
   border-radius: 50%;
-  border: 2px solid rgba(255,255,255,0.32);
-  background: rgba(14, 24, 38, 0.34);
-  opacity: 0.55;
+  border: 2.5px solid rgba(255,255,255,0.34);
+  background: radial-gradient(circle, rgba(20, 34, 58, 0.28) 30%, rgba(14, 24, 42, 0.56) 100%);
+  opacity: 0.58;
   pointer-events: none;
+  box-shadow: 0 0 18px rgba(0,0,0,0.28), inset 0 0 14px rgba(126, 249, 255, 0.14);
+  transition: opacity 0.12s ease, border-color 0.12s ease;
 }
 #joystick-base.active {
-  transform: translate(-50%, -50%);
-  opacity: 0.95;
+  opacity: 0.98;
   border-color: var(--gold);
+  box-shadow: 0 0 24px rgba(244, 211, 126, 0.35), inset 0 0 18px rgba(126, 249, 255, 0.25);
+}
+#joystick-dir {
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 3px solid transparent;
+  border-top-color: #7ef9ff;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.1s ease;
+}
+#joystick-base.active #joystick-dir.moving {
+  opacity: 0.95;
 }
 #joystick-knob {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 46px;
-  height: 46px;
+  width: 54px;
+  height: 54px;
   transform: translate(-50%, -50%);
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 35%, #fff, #b8dcff);
-  box-shadow: 0 2px 10px rgba(0,0,0,0.45);
+  background: radial-gradient(circle at 35% 32%, #ffffff 0%, #c6e6ff 55%, #73c2ff 100%);
+  border: 2px solid rgba(255,255,255,0.9);
+  box-shadow: 0 4px 14px rgba(0,0,0,0.5);
 }
 .joy-hint {
   position: absolute;
-  left: 62px;
+  left: 24px;
   bottom: 14px;
   font-size: 11px;
   font-weight: 700;
-  color: rgba(255,255,255,0.72);
-  text-shadow: 0 1px 3px rgba(0,0,0,0.7);
+  color: rgba(255,255,255,0.68);
+  text-shadow: 0 1px 4px rgba(0,0,0,0.8);
+  pointer-events: none;
 }
 
-/* ---------- Genshin-Style Bottom-Right Action & Skill Cluster ---------- */
+/* ---------- Mobile MOBA/Genshin Ergonomic Radial Skill Arc (Big Easy-to-Tap Buttons!) ---------- */
 .combat-controls {
   position: fixed;
-  right: 18px;
-  bottom: 16px;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 10px;
-  pointer-events: auto;
-}
-
-.skill-arc, .primary-cluster {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+  right: 14px;
+  bottom: 12px;
+  width: 312px;
+  height: 278px;
+  pointer-events: none;
+  z-index: 26;
 }
 
 .act-btn {
-  position: relative;
+  position: absolute;
+  pointer-events: auto;
+  touch-action: manipulation;
   border-radius: 50%;
-  border: 2px solid rgba(255,255,255,0.42);
-  background: rgba(14, 22, 38, 0.82);
+  border: 2.5px solid rgba(255,255,255,0.48);
+  background: radial-gradient(circle at 32% 28%, rgba(34, 48, 76, 0.90), rgba(11, 17, 30, 0.92));
   color: #fff;
   display: flex;
   flex-direction: column;
@@ -672,24 +685,49 @@ html, body {
   justify-content: center;
   cursor: pointer;
   overflow: hidden;
-  box-shadow: 0 4px 12px rgba(0,0,0,0.38);
+  box-shadow: 0 6px 18px rgba(0,0,0,0.48), inset 0 1px 2px rgba(255,255,255,0.22);
+  transition: transform 0.08s ease;
 }
-.act-btn:active { transform: scale(0.92); }
-.act-btn.on-cd { opacity: 0.58; }
+.act-btn:active { transform: scale(0.91); }
+.act-btn.on-cd { opacity: 0.56; }
 
+/* Primary Attack Anchor (Bottom-Right Corner — Huge Right-Thumb Target!) */
+.act-btn.attack {
+  right: 8px;
+  bottom: 8px;
+  width: 96px;
+  height: 96px;
+  border-width: 3.5px;
+  border-color: var(--gold);
+  background: radial-gradient(circle at 32% 28%, rgba(62, 86, 128, 0.95), rgba(18, 28, 48, 0.95));
+}
+.act-btn.attack.plunge-mode {
+  border-color: #5ef7d4;
+  background: linear-gradient(145deg, #1b9b8a, #10495e);
+  box-shadow: 0 0 22px rgba(94, 247, 212, 0.78);
+}
+
+/* 3 Main Skills Arranged in Smooth Ergonomic Radial Arc Around Attack */
 .act-btn.skill {
-  width: 62px;
-  height: 62px;
+  width: 72px;
+  height: 72px;
   border-color: var(--el-color, var(--gold));
 }
+.act-btn.skill.slot-0 { right: 122px; bottom: 12px; }
+.act-btn.skill.slot-1 { right: 104px; bottom: 100px; }
+.act-btn.skill.slot-2 { right: 18px; bottom: 122px; }
+
+/* Ultimate Burst Orb — Prominent Crown Position Above Skill Arc */
 .act-btn.burst {
-  width: 70px;
-  height: 70px;
+  right: 114px;
+  bottom: 186px;
+  width: 80px;
+  height: 80px;
   border-color: var(--el-color, var(--gold));
-  border-width: 2.5px;
+  border-width: 3px;
 }
 .act-btn.burst.burst-ready {
-  box-shadow: 0 0 18px var(--el-color, var(--gold)), inset 0 0 12px var(--el-light, #fff);
+  box-shadow: 0 0 22px var(--el-color, var(--gold)), inset 0 0 14px var(--el-light, #fff);
   animation: burstPulse 1.15s infinite ease-in-out;
 }
 @keyframes burstPulse {
@@ -704,31 +742,42 @@ html, body {
   bottom: 0;
   height: 35%;
   background: linear-gradient(180deg, var(--el-light, #ffd966), var(--el-color, #ff6633));
-  opacity: 0.42;
+  opacity: 0.45;
   pointer-events: none;
 }
 
-.act-btn.dodge { width: 60px; height: 60px; border-color: #6af2ff; }
-.act-btn.jump { width: 60px; height: 60px; border-color: #9fffa8; }
-.act-btn.attack {
-  width: 82px;
-  height: 82px;
-  border-width: 3px;
-  border-color: var(--gold);
-  background: linear-gradient(145deg, rgba(44, 62, 92, 0.92), rgba(16, 24, 42, 0.92));
+/* Dodge (Fast-Reach Left of Skill 1) & Jump (Left of Skill 2) */
+.act-btn.dodge {
+  right: 208px;
+  bottom: 18px;
+  width: 68px;
+  height: 68px;
+  border-color: #6af2ff;
 }
-.act-btn.attack.plunge-mode {
-  border-color: #5ef7d4;
-  background: linear-gradient(145deg, #1b9b8a, #10495e);
-  box-shadow: 0 0 18px rgba(94, 247, 212, 0.7);
+.act-btn.jump {
+  right: 194px;
+  bottom: 102px;
+  width: 64px;
+  height: 64px;
+  border-color: #9fffa8;
 }
 
-.attack-icon { font-size: 24px; line-height: 1; }
-.act-lbl { position: relative; z-index: 2; font-size: 10px; font-weight: 900; letter-spacing: 0.3px; }
+.attack-icon { font-size: 28px; line-height: 1; }
+.act-lbl {
+  position: relative;
+  z-index: 2;
+  font-size: 11.5px;
+  font-weight: 900;
+  letter-spacing: 0.2px;
+  text-shadow: 0 1px 4px rgba(0,0,0,0.85);
+  max-width: 90%;
+  text-align: center;
+  line-height: 1.05;
+}
 .key-badge {
   position: relative;
   z-index: 2;
-  font-size: 9px;
+  font-size: 9.5px;
   font-weight: 900;
   color: var(--gold);
   margin-bottom: 1px;
@@ -736,7 +785,7 @@ html, body {
 .charge-badge {
   position: relative;
   z-index: 2;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 900;
   color: #7ef9ff;
 }
@@ -744,10 +793,10 @@ html, body {
   position: absolute;
   inset: 0;
   z-index: 4;
-  background: rgba(8, 12, 22, 0.76);
+  background: rgba(8, 12, 22, 0.78);
   display: grid;
   place-items: center;
-  font-size: 16px;
+  font-size: 18px;
   font-weight: 900;
   color: #fff;
 }
@@ -863,13 +912,26 @@ html, body {
   .hud-utils { top: 58px; right: 8px; gap: 4px; }
   .util-btn { padding: 5px 8px; font-size: 10px; }
 
-  .combat-controls { right: 10px; bottom: 10px; gap: 7px; }
-  .skill-arc, .primary-cluster { gap: 7px; }
-  .act-btn.skill { width: 52px; height: 52px; }
-  .act-btn.burst { width: 58px; height: 58px; }
-  .act-btn.dodge, .act-btn.jump { width: 50px; height: 50px; }
-  .act-btn.attack { width: 68px; height: 68px; }
+  .combat-controls {
+    right: 6px;
+    bottom: 6px;
+    width: 278px;
+    height: 248px;
+  }
+  .act-btn.attack { right: 6px; bottom: 6px; width: 84px; height: 84px; }
+  .act-btn.skill { width: 64px; height: 64px; }
+  .act-btn.skill.slot-0 { right: 106px; bottom: 10px; }
+  .act-btn.skill.slot-1 { right: 90px; bottom: 88px; }
+  .act-btn.skill.slot-2 { right: 14px; bottom: 106px; }
+  .act-btn.burst { right: 98px; bottom: 166px; width: 72px; height: 72px; }
+  .act-btn.dodge { right: 184px; bottom: 16px; width: 62px; height: 62px; }
+  .act-btn.jump { right: 170px; bottom: 90px; width: 58px; height: 58px; }
+  .act-lbl { font-size: 10.5px; }
+  .attack-icon { font-size: 24px; }
   .key-badge { display: none; }
+  #joystick-base { width: 118px; height: 118px; left: 84px; top: calc(100vh - 84px); }
+  #joystick-knob { width: 50px; height: 50px; }
+  .joy-hint { display: none; }
 }
 
 

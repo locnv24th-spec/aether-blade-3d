@@ -311,8 +311,8 @@ function updateLobbyHeroInfo() {
   $('info-hero-stats').innerHTML = `
     <span>❤ HP ${h.stats.maxHp}</span>
     <span>⚔ ATK ${h.stats.atk}</span>
+    <span>🩸 Hút Máu ${Math.round((h.stats.lifesteal || 0.08) * 100)}%</span>
     <span>👟 SPD ${h.stats.moveSpeed}</span>
-    <span>✦ ${h.avatarTitle}</span>
   `;
   $('info-hero-skills').innerHTML = h.skills.map(s => `
     <div class="skill-preview-row">
@@ -620,47 +620,96 @@ $('game-canvas').addEventListener('wheel', (e) => {
   engine.zoomCamera(e.deltaY);
 }, { passive: true });
 
-// ---------- Mobile Multi-Touch Floating Virtual Joystick + Right-Side Camera Orbit ----------
+// ---------- Mobile Multi-Touch Dynamic Floating Virtual Joystick + Right-Side Camera Orbit ----------
 const joyZone = $('joystick-zone');
 const joyBase = $('joystick-base');
+const joyDir = $('joystick-dir');
 const joyKnob = $('joystick-knob');
 let joyTouchId = null;
 let joyOriginX = 0, joyOriginY = 0;
-const JOY_MAX_R = 46;
+const JOY_MAX_R = 48;
+const JOY_DEADZONE = 5;
+
+function clampJoyOrigin(x, y) {
+  const margin = 64;
+  return {
+    x: Math.max(margin, Math.min(window.innerWidth * 0.46, x)),
+    y: Math.max(76, Math.min(window.innerHeight - margin, y))
+  };
+}
+
+function resetJoystickVisual() {
+  joyBase.classList.remove('active');
+  if (joyDir) joyDir.classList.remove('moving');
+  joyBase.style.left = '';
+  joyBase.style.top = '';
+  joyKnob.style.transform = 'translate(-50%, -50%)';
+}
 
 joyZone.addEventListener('touchstart', (e) => {
+  e.preventDefault();
   if (joyTouchId !== null) return;
   const t = e.changedTouches[0];
   joyTouchId = t.identifier;
-  joyOriginX = t.clientX;
-  joyOriginY = t.clientY;
+  const pos = clampJoyOrigin(t.clientX, t.clientY);
+  joyOriginX = pos.x;
+  joyOriginY = pos.y;
   joyBase.style.left = `${joyOriginX}px`;
   joyBase.style.top = `${joyOriginY}px`;
   joyBase.classList.add('active');
   joyKnob.style.transform = 'translate(-50%, -50%)';
-}, { passive: true });
+}, { passive: false });
 
 joyZone.addEventListener('touchmove', (e) => {
+  e.preventDefault();
   for (const t of e.changedTouches) {
     if (t.identifier !== joyTouchId) continue;
-    const dx = t.clientX - joyOriginX;
-    const dy = t.clientY - joyOriginY;
-    const dist = Math.hypot(dx, dy);
+    let dx = t.clientX - joyOriginX;
+    let dy = t.clientY - joyOriginY;
+    let dist = Math.hypot(dx, dy);
+
+    // Smooth Mobile Follow-Drag (like Arena of Valor / Genshin Mobile): base follows if thumb pulls past outer ring!
+    if (dist > JOY_MAX_R + 18) {
+      const pull = dist - (JOY_MAX_R + 18);
+      const angPull = Math.atan2(dy, dx);
+      const next = clampJoyOrigin(joyOriginX + Math.cos(angPull) * pull, joyOriginY + Math.sin(angPull) * pull);
+      joyOriginX = next.x;
+      joyOriginY = next.y;
+      joyBase.style.left = `${joyOriginX}px`;
+      joyBase.style.top = `${joyOriginY}px`;
+      dx = t.clientX - joyOriginX;
+      dy = t.clientY - joyOriginY;
+      dist = Math.hypot(dx, dy);
+    }
+
     const clamped = Math.min(JOY_MAX_R, dist);
     const ang = Math.atan2(dy, dx);
     const kx = Math.cos(ang) * clamped;
     const ky = Math.sin(ang) * clamped;
     joyKnob.style.transform = `translate(calc(-50% + ${kx}px), calc(-50% + ${ky}px))`;
-    engine.input.moveX = kx / JOY_MAX_R;
-    engine.input.moveZ = ky / JOY_MAX_R;
+
+    if (dist <= JOY_DEADZONE) {
+      engine.input.moveX = 0;
+      engine.input.moveZ = 0;
+      if (joyDir) joyDir.classList.remove('moving');
+    } else {
+      const norm = Math.min(1, (dist - JOY_DEADZONE) / (JOY_MAX_R - JOY_DEADZONE));
+      const resp = Math.pow(norm, 0.85);
+      engine.input.moveX = Math.cos(ang) * resp;
+      engine.input.moveZ = Math.sin(ang) * resp;
+      if (joyDir) {
+        joyDir.classList.add('moving');
+        joyDir.style.transform = `rotate(${(ang * 180 / Math.PI) + 90}deg)`;
+      }
+    }
   }
-}, { passive: true });
+}, { passive: false });
 
 function endJoyTouch(e) {
   for (const t of e.changedTouches) {
     if (t.identifier !== joyTouchId) continue;
     joyTouchId = null;
-    joyBase.classList.remove('active');
+    resetJoystickVisual();
     engine.input.moveX = 0;
     engine.input.moveZ = 0;
   }
@@ -684,7 +733,7 @@ $('game-canvas').addEventListener('touchstart', (e) => {
   }
   if (camTouchId !== null) return;
   for (const t of e.changedTouches) {
-    if (t.clientX > window.innerWidth * 0.35 || engine.mode === 'lobby' || engine.photoMode) {
+    if (t.clientX > window.innerWidth * 0.48 || engine.mode === 'lobby' || engine.photoMode) {
       camTouchId = t.identifier;
       camTouchX = t.clientX;
       camTouchY = t.clientY;

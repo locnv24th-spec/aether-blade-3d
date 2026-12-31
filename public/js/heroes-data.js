@@ -43,7 +43,7 @@ export const HEROES = {
     archetype: 'Cận chiến hạng nặng · Sát thương diện rộng & Khiên Hỏa',
     description: 'Kiếm sĩ Hỏa hệ phong cách Diluc — đòn Trọng Kiếm gọn lực, đập nứt địa chấn dung nham và giáng Cự Kiếm Mặt Trời 14m.',
     stats: {
-      maxHp: 3950, atk: 205, moveSpeed: 7.6, jumpPower: 11.8, attackRange: 3.9, rangedBasic: false,
+      maxHp: 3950, atk: 205, moveSpeed: 7.6, jumpPower: 11.8, attackRange: 3.9, rangedBasic: false, lifesteal: 0.10,
       comboCadence: [0.30, 0.32, 0.34, 0.42], comboMult: [0.84, 0.96, 1.12, 1.42]
     },
     palette: {
@@ -66,7 +66,7 @@ export const HEROES = {
     archetype: 'Sát thủ siêu cơ động · Chém liên thanh & Ngưng Đọng',
     description: 'Kiếm khách Song Đao Lôi hệ tốc độ tia chớp — để lại Phân Thân Sét, múa Song Đao thanh thoát và Ngưng Đọng Thời Gian rạch 24 nhát kiếm.',
     stats: {
-      maxHp: 3550, atk: 202, moveSpeed: 8.4, jumpPower: 12.2, attackRange: 3.55, rangedBasic: false,
+      maxHp: 3550, atk: 202, moveSpeed: 8.4, jumpPower: 12.2, attackRange: 3.55, rangedBasic: false, lifesteal: 0.10,
       comboCadence: [0.24, 0.26, 0.28, 0.35], comboMult: [0.76, 0.88, 1.04, 1.32]
     },
     palette: {
@@ -89,7 +89,7 @@ export const HEROES = {
     archetype: 'Xạ thủ Cung Băng · Kiểm soát cự ly & Đóng Băng',
     description: 'Cung thủ Băng hệ phong cách Ganyu — bắn chuỗi tên băng thanh thoát, lộn thả Hoa Băng, bắn Laser Pha Lê và Tuyệt Đối Linh Độ.',
     stats: {
-      maxHp: 3500, atk: 200, moveSpeed: 7.8, jumpPower: 11.8, attackRange: 13.2, rangedBasic: true,
+      maxHp: 3500, atk: 200, moveSpeed: 7.8, jumpPower: 11.8, attackRange: 13.2, rangedBasic: true, lifesteal: 0.07,
       comboCadence: [0.28, 0.30, 0.32, 0.38], comboMult: [0.76, 0.88, 1.02, 1.34]
     },
     palette: {
@@ -112,7 +112,7 @@ export const HEROES = {
     archetype: 'Bậc thầy Không Chiến & Bổ Không kiểu Xiao/Jiyan',
     description: 'Thương thủ Phong hệ siêu cơ động — xuyên gió trên không, gọi Rồng Gió hút mục tiêu và Thanh Long Hạ Phàm cuộn bão 16m.',
     stats: {
-      maxHp: 3700, atk: 204, moveSpeed: 8.2, jumpPower: 14.2, attackRange: 4.05, rangedBasic: false,
+      maxHp: 3700, atk: 204, moveSpeed: 8.2, jumpPower: 14.2, attackRange: 4.05, rangedBasic: false, lifesteal: 0.10,
       comboCadence: [0.26, 0.28, 0.30, 0.38], comboMult: [0.80, 0.92, 1.08, 1.38]
     },
     palette: {
@@ -136,7 +136,7 @@ export const HEROES = {
     archetype: 'Kiếm Sĩ Iaido Hư Không · Rút Kiếm Cực Nhanh & Chém Đôi Chiến Trường',
     description: 'Kiếm sĩ Thái Đao phong cách Acheron × Vergil — rút kiếm Cư Hợp nhanh như chớp, phóng kiếm khí đỏ đen và chém đôi không gian bằng Cự Đao Hư Không 18m!',
     stats: {
-      maxHp: 3750, atk: 212, moveSpeed: 8.3, jumpPower: 12.0, attackRange: 4.2, rangedBasic: false,
+      maxHp: 3750, atk: 212, moveSpeed: 8.3, jumpPower: 12.0, attackRange: 4.2, rangedBasic: false, lifesteal: 0.11,
       comboCadence: [0.25, 0.26, 0.29, 0.36], comboMult: [0.80, 0.92, 1.10, 1.45]
     },
     palette: {
@@ -159,7 +159,7 @@ export const HEROES = {
     archetype: 'Ngự Kiếm Sư Tầm Trung · 6 Phi Kiếm Bay Quanh Người & Vạn Kiếm Quy Tông',
     description: 'Kiếm tiên điều khiển 6 thanh Phi Kiếm Quang hệ lơ lửng sau lưng — đánh thường phóng kiếm bay siêu mượt, giam địch bằng Kiếm Trận và gọi Vạn Kiếm Quy Tông 20m!',
     stats: {
-      maxHp: 3580, atk: 204, moveSpeed: 7.9, jumpPower: 12.0, attackRange: 13.5, rangedBasic: true,
+      maxHp: 3580, atk: 204, moveSpeed: 7.9, jumpPower: 12.0, attackRange: 13.5, rangedBasic: true, lifesteal: 0.07,
       comboCadence: [0.25, 0.27, 0.29, 0.36], comboMult: [0.76, 0.88, 1.04, 1.36]
     },
     palette: {
@@ -182,7 +182,7 @@ export const HEROES = {
     archetype: 'Đấu Sĩ Quyền Pháp Siêu Tốc · Phá Giáp & Khiên Nham Cực Trâu',
     description: 'Quyền sư hệ Nham phong cách Jianxin × Vi — tung liên hoàn quyền tốc độ cực nhanh, đấm vỡ khiên địch và triệu hồi Thiên Thạch 12m giáng thế!',
     stats: {
-      maxHp: 4250, atk: 206, moveSpeed: 7.9, jumpPower: 11.8, attackRange: 3.35, rangedBasic: false,
+      maxHp: 4250, atk: 206, moveSpeed: 7.9, jumpPower: 11.8, attackRange: 3.35, rangedBasic: false, lifesteal: 0.08,
       comboCadence: [0.22, 0.24, 0.26, 0.34], comboMult: [0.78, 0.90, 1.06, 1.44]
     },
     palette: {
@@ -205,7 +205,7 @@ export const HEROES = {
     archetype: 'Sát Thủ Lưỡi Hái · Hút Máu Bền Bỉ & Hóa Bóng Ma Né Đòn',
     description: 'Tử Thần cầm Lưỡi Hái Huyết Nguyệt — chém vòng cung rộng hút sinh lực từ địch, hóa sương máu né đòn và triệu hồi Trăng Đỏ 18m phán xét chiến trường!',
     stats: {
-      maxHp: 3650, atk: 208, moveSpeed: 8.2, jumpPower: 12.2, attackRange: 4.35, rangedBasic: false,
+      maxHp: 3650, atk: 208, moveSpeed: 8.2, jumpPower: 12.2, attackRange: 4.35, rangedBasic: false, lifesteal: 0.16,
       comboCadence: [0.27, 0.29, 0.31, 0.39], comboMult: [0.80, 0.92, 1.08, 1.40]
     },
     palette: {

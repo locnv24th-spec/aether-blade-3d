@@ -1762,6 +1762,36 @@ export class VfxManager3D {
     return grp;
   }
 
+  spawnHealSparks(pos, colorHex = 0x4dff9e) {
+    const grp = new THREE.Group();
+    grp.position.set(pos.x, pos.y + 0.12, pos.z);
+    const ringMat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.72, 24), ringMat);
+    ring.rotation.x = -Math.PI / 2;
+    grp.add(ring);
+    const motes = [];
+    const moteMat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false });
+    for (let i = 0; i < 6; i++) {
+      const m = new THREE.Mesh(this.geoOrb, moteMat);
+      const a = (i / 6) * Math.PI * 2;
+      m.position.set(Math.cos(a) * 0.62, 0.2 + (i % 3) * 0.25, Math.sin(a) * 0.62);
+      m.scale.setScalar(0.16);
+      grp.add(m);
+      motes.push({ m, a, vy: 1.4 + (i % 3) * 0.45 });
+    }
+    this.addEffect(grp, 0.55, (p, dt) => {
+      ring.scale.setScalar(1 + p * 0.85);
+      ringMat.opacity = (1 - p) * 0.68;
+      moteMat.opacity = (1 - p) * 0.9;
+      for (const item of motes) {
+        item.a += dt * 3.8;
+        item.m.position.x = Math.cos(item.a) * (0.62 - p * 0.18);
+        item.m.position.z = Math.sin(item.a) * (0.62 - p * 0.18);
+        item.m.position.y += item.vy * dt;
+      }
+    });
+  }
+
   update(dt) {
     for (const fl of this.flashLights) {
       if (fl.age < fl.life) {
