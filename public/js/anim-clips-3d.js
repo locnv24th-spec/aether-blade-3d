@@ -140,7 +140,7 @@ const SKILL_CLIPS = {
 
 export function evaluateCombatClip(anim, wType, p, outPose) {
   if (anim.startsWith('strike')) {
-    const bank = wType === 'gauntlets' ? BRAWLER_STRIKE_CLIPS : ((wType === 'bow' || wType === 'spiritswords') ? RANGED_STRIKE_CLIPS : MELEE_STRIKE_CLIPS);
+    const bank = (wType === 'gauntlets' || wType === 'ki_orbs') ? BRAWLER_STRIKE_CLIPS : ((wType === 'bow' || wType === 'spiritswords' || wType === 'astral_ring') ? RANGED_STRIKE_CLIPS : MELEE_STRIKE_CLIPS);
     const clip = bank[anim] || MELEE_STRIKE_CLIPS.strike1;
     sampleKeyframeTrack(clip, p, outPose);
     return true;

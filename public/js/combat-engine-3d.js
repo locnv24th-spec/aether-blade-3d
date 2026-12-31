@@ -587,15 +587,20 @@ export class CombatEngine3D {
 
         if (f.hero.stats.rangedBasic) {
           const isFinisher = step === 3;
-          const projStyle = f.hero.weaponType === 'spiritswords' ? 'spiritsword' : (isFinisher ? 'frostflake' : 'arrow');
+          const projStyle =
+            f.hero.weaponType === 'ki_orbs' ? 'kiblast' :
+            f.hero.weaponType === 'astral_ring' ? 'starorb' :
+            f.hero.weaponType === 'spiritswords' ? 'spiritsword' :
+            (isFinisher ? 'frostflake' : 'arrow');
           this.vfx.spawnSlash(new THREE.Vector3(f.x, f.y, f.z), f.yaw, f.hero.element, isFinisher ? 1.35 : 0.95, [0.14, -0.45, 0.05, 1.3][step], heavy);
-          if (step === 2) {
-            for (const off of [-0.07, 0.07]) {
-              this.spawnProjectile(f, opp, { speed: 29, range: f.hero.stats.attackRange + 3, dmg: Math.round(dmg * 0.56), stun: 0.08, knockback: 0.8, style: projStyle, yawOffset: off, heavy: false, isBasic: true });
+          if (step === 2 || (f.hero.weaponType === 'ki_orbs' && isFinisher)) {
+            const spreads = f.hero.weaponType === 'astral_ring' ? [-0.11, 0, 0.11] : [-0.07, 0.07];
+            for (const off of spreads) {
+              this.spawnProjectile(f, opp, { speed: 30, range: f.hero.stats.attackRange + 3, dmg: Math.round(dmg * (spreads.length === 3 ? 0.42 : 0.56)), stun: 0.08, knockback: 0.9, style: projStyle, yawOffset: off, heavy: isFinisher, isBasic: true });
             }
           } else {
             this.spawnProjectile(f, opp, {
-              speed: isFinisher ? 32 : 28, range: f.hero.stats.attackRange + 4, dmg,
+              speed: isFinisher ? 33 : 29, range: f.hero.stats.attackRange + 4, dmg,
               stun: heavy ? 0.22 : 0.06, knockback: heavy ? 2.0 : 0.8,
               style: projStyle, heavy, applyMark: f.heroId === 'selene' && isFinisher,
               label: isCounter ? '⚡ PHẢN KÍCH!' : null, isBasic: true
@@ -606,18 +611,19 @@ export class CombatEngine3D {
         }
 
         // Exact Blade-Aligned 4-Stance Slash Angles + Giant Crescent Sword Wave on Hit 4!
+        const isRenjiSusanoo = f.heroId === 'renji' && f.awakeTimer > 0;
         const tilts = [0.22, -0.62, 0.04, 1.52];
-        const slashScale = (step === 3 ? 2.15 : (step === 2 ? 1.78 : 1.52)) * (f.awakeTimer > 0 ? 1.25 : 1.0);
-        this.vfx.spawnSlash(new THREE.Vector3(f.x, f.y, f.z), f.yaw, f.hero.element, slashScale, tilts[step], heavy);
+        const slashScale = (step === 3 ? 2.15 : (step === 2 ? 1.78 : 1.52)) * (isRenjiSusanoo ? 2.05 : (f.awakeTimer > 0 ? 1.25 : 1.0));
+        this.vfx.spawnSlash(new THREE.Vector3(f.x, f.y + (isRenjiSusanoo ? 0.85 : 0), f.z), f.yaw, f.hero.element, slashScale, tilts[step], heavy || isRenjiSusanoo);
         if (f.hero.weaponType === 'dualblades' && (step === 1 || step === 3)) {
           this.vfx.spawnSlash(new THREE.Vector3(f.x, f.y, f.z), f.yaw, f.hero.element, slashScale * 0.94, -tilts[step], heavy);
         }
-        if (step === 3) {
+        if (step === 3 || isRenjiSusanoo) {
           this.spawnProjectile(f, opp, {
-            speed: 24, range: 13.5, dmg: Math.round(dmg * 0.45), stun: 0.16, knockback: 2.2,
-            style: 'swordwave', heavy: true, isBasic: true
+            speed: isRenjiSusanoo ? 27 : 24, range: isRenjiSusanoo ? 15.5 : 13.5, dmg: Math.round(dmg * (isRenjiSusanoo ? 0.52 : 0.45)), stun: 0.16, knockback: 2.4,
+            style: 'swordwave', heavy: true, label: isRenjiSusanoo ? '🟣 SUSANOO TRẢM' : null, isBasic: true
           });
-          this.vfx.spawnGroundCrater(new THREE.Vector3(f.x + Math.sin(f.yaw) * 2.4, 0, f.z + Math.cos(f.yaw) * 2.4), f.hero.element, 3.6, 2.6);
+          if (step === 3) this.vfx.spawnGroundCrater(new THREE.Vector3(f.x + Math.sin(f.yaw) * 2.4, 0, f.z + Math.cos(f.yaw) * 2.4), f.hero.element, isRenjiSusanoo ? 5.2 : 3.6, 2.6);
         }
         if (f.isLocal && this.mode === 'online' && this.netSend) this.netSend({ type: 'fx', kind: 'slash', x: f.x, y: f.y, z: f.z, yaw: f.yaw, el: f.hero.element, scale: slashScale, tilt: tilts[step], heavy });
 
@@ -630,7 +636,7 @@ export class CombatEngine3D {
 
         if (opp) {
           const dist = Math.hypot(opp.x - f.x, opp.z - f.z);
-          const reach = f.hero.stats.attackRange + (f.awakeTimer > 0 ? 0.85 : 0) + (step === 3 ? 0.65 : 0);
+          const reach = f.hero.stats.attackRange + (isRenjiSusanoo ? 2.8 : (f.awakeTimer > 0 ? 0.85 : 0)) + (step === 3 ? 0.65 : 0);
           if (dist <= reach && Math.abs(opp.y - f.y) < 3.0) {
             if (f.isLocal || this.mode !== 'online') {
               if (step === 3 && (f.heroId === 'kael' || f.heroId === 'sylph')) f.forteStacks = Math.min(3, f.forteStacks + 1);
@@ -738,7 +744,7 @@ export class CombatEngine3D {
 
     // ================= 4 COLOSSAL, WORLD-SHAKING, 100% DIFFERENT ELEMENTAL BURSTS (NO OLD SUSANOO!) =================
     if (slotIdx === 3) {
-      f.awakeTimer = f.heroId === 'kael' ? 10.0 : 8.0;
+      f.awakeTimer = (f.heroId === 'kael' || f.heroId === 'renji') ? 10.0 : 8.0;
       f.dodgeIframes = 1.25;
       this.sfx.playBurst(); this.camShake = 0.62;
       this.world.triggerElementalSky(f.hero.element, 4.0);
@@ -889,6 +895,58 @@ export class CombatEngine3D {
           f.hp = Math.min(f.maxHp, f.hp + drain);
           if (f.isLocal) this.spawnPopup(f.x, f.y + 2.3, f.z, `+${drain} HÚT MÁU`, '#ff6e85', true);
         }
+      } else if (sk.type === 'burst_spirit_bomb') {
+        // SOLARIS R: CONDENSE 10M GIANT SPIRIT BOMB OVERHEAD & HURL AT ENEMY FOR 18M DETONATION!
+        const bombTarget = tgtPos.clone();
+        f.vy = 10.5; f.grounded = false;
+        f.actionLock = 1.05;
+        this.vfx.spawnSpiritBomb(heroPos, bombTarget, 0.72, 1.48);
+        f.pendingEvents.push({
+          time: 1.48,
+          fired: false,
+          fn: () => {
+            this.sfx.playMeteor();
+            this.camShake = 0.74;
+            if (this.cb.onSlashFlash) this.cb.onSlashFlash('#42e8ff');
+            if (opp && canHit && Math.hypot(opp.x - bombTarget.x, opp.z - bombTarget.z) <= 14.5) {
+              opp.vy = 10.5; opp.grounded = false;
+              this.applyDamage(f, opp, dmg, sk.stun, sk.knockback, true, '🔵 NGUYÊN KHÍ CẦU KHỔNG LỒ!');
+            }
+          }
+        });
+      } else if (sk.type === 'burst_perfect_susanoo') {
+        // RENJI (SASUKE) R: SUMMON 7.8M 3D PERFECT SUSANOO FOR 10 FULL SECONDS + EMPOWER ALL 3 SKILLS!
+        f.awakeTimer = 10.0;
+        f.stunImmunity = Math.max(f.stunImmunity, 5.0);
+        // Immediately refund 55% of U/I/O cooldowns so player can unleash Susanoo skills right away!
+        for (let s = 0; s < 3; s++) f.cds[s] = Math.max(0, f.cds[s] * 0.45);
+        this.vfx.spawnSusanooAwakenBurst(heroPos, f.yaw);
+        this.spawnProjectile(f, opp, {
+          speed: 28, range: 18.0, dmg: Math.round(dmg * 0.42), stun: 0.45, knockback: 4.0,
+          style: 'swordwave', heavy: true, label: '🟣 ĐOẠN SƠN TRẢM!'
+        });
+        if (opp && canHit && Math.hypot(opp.x - f.x, opp.z - f.z) <= 12.5) {
+          this.applyDamage(f, opp, Math.round(dmg * 0.78), sk.stun, sk.knockback, true, '🟣 SUSANOO TOÀN CHÂN THỂ!');
+        }
+      } else if (sk.type === 'burst_supernova') {
+        // CHRONOS R: 18M SPINNING GALAXY SUPERNOVA + 1.2s TIME FREEZE!
+        const novaTarget = tgtPos.clone();
+        this.vfx.spawnSupernova(novaTarget);
+        if (opp && canHit && Math.hypot(opp.x - novaTarget.x, opp.z - novaTarget.z) <= 12.5) {
+          opp.frozenTimer = Math.max(opp.frozenTimer, 1.2);
+        }
+        f.pendingEvents.push({
+          time: 1.05,
+          fired: false,
+          fn: () => {
+            this.sfx.playMeteor();
+            this.camShake = 0.68;
+            if (this.cb.onSlashFlash) this.cb.onSlashFlash('#78f0ff');
+            if (opp && canHit && Math.hypot(opp.x - novaTarget.x, opp.z - novaTarget.z) <= 13.5) {
+              this.applyDamage(f, opp, dmg, sk.stun, sk.knockback, true, '🌌 SIÊU TÂN TINH!');
+            }
+          }
+        });
       } else {
         // SYLPH R: DRAW GIANT 18M MAGIC CIRCLE -> SOAR 14M SKY-HIGH -> METEOR SLAM LAUNCHING ENEMY SKY-HIGH!
         const slamCenter = tgtPos.clone();
@@ -1148,6 +1206,126 @@ export class CombatEngine3D {
       f.blinkVanish = 0.28;
       this.vfx.spawnPlungeShockwave(new THREE.Vector3(f.x, f.y, f.z), 'blood', sk.radius || 5.5);
       if (opp && canHit && Math.hypot(opp.x - f.x, opp.z - f.z) <= (sk.radius || 5.5) + 0.5) this.applyDamage(f, opp, dmg, sk.stun, sk.knockback, false);
+    } else if (sk.type === 'ki_barrage') {
+      // SOLARIS U: 5 Rapid Fanning Plasma Ki Orbs!
+      for (let i = 0; i < 5; i++) {
+        const off = (i - 2) * 0.11;
+        this.spawnProjectile(f, opp, { speed: 30 + (i % 2) * 2.5, range: sk.range || 17, dmg: Math.round(dmg * 0.30), stun: 0.16, knockback: 0.9, style: 'kiblast', yawOffset: off, heavy: i === 2 });
+      }
+      this.vfx.spawnMagicCircle(new THREE.Vector3(f.x, f.y, f.z), 'plasma', 3.4, 0.65);
+    } else if (sk.type === 'ki_beam') {
+      // SOLARIS I: 18-METER KAMEHAMEHA PLASMA BEAM CANNON!
+      const origin = new THREE.Vector3(f.x, f.y, f.z);
+      this.vfx.spawnKiBeam(origin, f.yaw, 18.0);
+      this.camShake = Math.max(this.camShake, 0.42);
+      if (opp && canHit) {
+        const rx = opp.x - f.x; const rz = opp.z - f.z;
+        const fwd = rx * dirX + rz * dirZ;
+        const perp = Math.abs(rx * (-dirZ) + rz * dirX);
+        if (fwd >= -1.0 && fwd <= 18.5 && perp <= 2.6) {
+          this.applyDamage(f, opp, dmg, sk.stun, sk.knockback, true, '⚡ THÁI DƯƠNG QUANG PHÁO!');
+        }
+      }
+    } else if (sk.type === 'ki_barrier') {
+      this.vfx.spawnPlungeShockwave(new THREE.Vector3(f.x, f.y, f.z), 'plasma', sk.radius || 6.0);
+      if (opp && canHit && Math.hypot(opp.x - f.x, opp.z - f.z) <= (sk.radius || 6.0) + 0.6) this.applyDamage(f, opp, dmg, sk.stun, sk.knockback, true, '🔵 KHÍ THUẪN!');
+    } else if (sk.type === 'sasuke_chidori') {
+      // RENJI U: Normal = Chidori Lightning Dash | In 10s Susanoo = COLOSSAL SUSANOO THUNDER LANCE!
+      const inSus = f.awakeTimer > 0;
+      if (inSus) {
+        this.sfx.playParry();
+        this.camShake = Math.max(this.camShake, 0.45);
+        this.spawnProjectile(f, opp, { speed: 34, range: 17.5, dmg: Math.round(dmg * 1.25), stun: 0.62, knockback: 4.4, style: 'susanoo_lance', heavy: true, label: '⚡ SUSANOO LÔI THƯƠNG!' });
+        this.vfx.spawnElementalZone(new THREE.Vector3(f.x + dirX * 3.5, 0, f.z + dirZ * 3.5), 'uchiha', 4.6, 'bolt');
+      } else {
+        const fromPos = new THREE.Vector3(f.x, f.y, f.z);
+        let nx = f.x + dirX * (sk.dashDist || 9.2); let nz = f.z + dirZ * (sk.dashDist || 9.2);
+        const dc = Math.hypot(nx, nz); if (dc > PLAY_LIMIT) { nx *= PLAY_LIMIT / dc; nz *= PLAY_LIMIT / dc; }
+        f.x = nx; f.z = nz;
+        const toPos = new THREE.Vector3(f.x, f.y, f.z);
+        this.vfx.spawnTeleportBlink(fromPos, toPos, 'electro', true);
+        this.vfx.spawnElementalZone(toPos, 'electro', 3.4, 'bolt');
+        if (opp && canHit) {
+          const midX = (fromPos.x + toPos.x) * 0.5; const midZ = (fromPos.z + toPos.z) * 0.5;
+          if (Math.hypot(opp.x - midX, opp.z - midZ) <= 4.6 || Math.hypot(opp.x - toPos.x, opp.z - toPos.z) <= 4.0) {
+            this.applyDamage(f, opp, dmg, sk.stun, sk.knockback, true, '⚡ THIÊN ĐIỂU CHIDORI!');
+          }
+        }
+      }
+    } else if (sk.type === 'sasuke_amaterasu') {
+      // RENJI I: Normal = Black Flame Amaterasu DoT | In 10s Susanoo = COLOSSAL KAGUTSUCHI BLACK-FLAME ARROW + 8M SEA OF FIRE!
+      const inSus = f.awakeTimer > 0;
+      const tx = opp ? opp.x : f.x + dirX * 8.5; const tz = opp ? opp.z : f.z + dirZ * 8.5;
+      const d = Math.hypot(tx - f.x, tz - f.z); const ratio = d > sk.range ? sk.range / d : 1;
+      const fxPos = new THREE.Vector3(f.x + (tx - f.x) * ratio, 0, f.z + (tz - f.z) * ratio);
+      const fireRad = inSus ? 7.4 : (sk.radius || 4.6);
+      if (inSus) {
+        this.spawnProjectile(f, opp, { speed: 34, range: 18.0, dmg: Math.round(dmg * 0.65), stun: 0.48, knockback: 3.6, style: 'susanoo_arrow', heavy: true, label: '🔥 SUSANOO HẮC TIỄN!' });
+      }
+      this.vfx.spawnAmaterasuFlames(fxPos, fireRad, 4.5);
+      this.activeDomains.push({
+        kind: 'amaterasu', owner: f, target: opp, pos: fxPos.clone(), radius: fireRad,
+        timer: 4.5, tickAccum: 0.7, dmgPerTick: Math.round(f.hero.stats.atk * (inSus ? 0.46 : 0.34))
+      });
+      if (opp && canHit && Math.hypot(opp.x - fxPos.x, opp.z - fxPos.z) <= fireRad + 0.6) {
+        this.applyDamage(f, opp, Math.round(dmg * (inSus ? 0.92 : 0.78)), sk.stun, sk.knockback, true, inSus ? '🔥 SUSANOO HẮC VIÊM!' : '🖤 HẮC VIÊM AMATERASU!');
+      }
+    } else if (sk.type === 'sasuke_swap') {
+      // RENJI O: Normal = Amenotejikara Instant Position Swap! | In 10s Susanoo = COLOSSAL WING QUAKE + 22% SUSANOO SHIELD!
+      const inSus = f.awakeTimer > 0;
+      if (inSus) {
+        f.shield = Math.min(f.maxHp * 0.45, f.shield + Math.round(f.maxHp * 0.22));
+        this.vfx.spawnSusanooWingQuake(new THREE.Vector3(f.x, f.y, f.z), 9.0);
+        this.camShake = Math.max(this.camShake, 0.48);
+        if (opp && canHit && Math.hypot(opp.x - f.x, opp.z - f.z) <= 9.2) {
+          this.applyDamage(f, opp, Math.round(dmg * 1.32), 0.72, 6.4, true, '🟣 SUSANOO CÁNH ĐỊA CHẤN!');
+        }
+      } else {
+        const oldSelf = new THREE.Vector3(f.x, f.y, f.z);
+        if (opp && Math.hypot(opp.x - f.x, opp.z - f.z) <= (sk.range || 16.0)) {
+          const oldOpp = new THREE.Vector3(opp.x, opp.y, opp.z);
+          if (f.isLocal || this.mode !== 'online') {
+            f.x = oldOpp.x; f.z = oldOpp.z;
+            opp.x = oldSelf.x; opp.z = oldSelf.z;
+          }
+          this.faceTarget(f, opp);
+          this.vfx.spawnTeleportBlink(oldSelf, oldOpp, 'uchiha', true);
+          this.vfx.spawnSlash(new THREE.Vector3(f.x, f.y, f.z), f.yaw, 'uchiha', 1.8, 0.3, true);
+          if (canHit) this.applyDamage(f, opp, dmg, sk.stun, sk.knockback, true, '👁 THIÊN THỦ LỰC!');
+        } else {
+          this.vfx.spawnPlungeShockwave(oldSelf, 'uchiha', 5.2);
+        }
+      }
+    } else if (sk.type === 'cosmos_singularity') {
+      // CHRONOS U: 3D Black Hole pulling enemy inward & exploding!
+      const tx = opp ? opp.x : f.x + dirX * 8.5; const tz = opp ? opp.z : f.z + dirZ * 8.5;
+      const d = Math.hypot(tx - f.x, tz - f.z); const ratio = d > sk.range ? sk.range / d : 1;
+      const fxPos = new THREE.Vector3(f.x + (tx - f.x) * ratio, 0, f.z + (tz - f.z) * ratio);
+      this.vfx.spawnBlackHole(fxPos, sk.radius || 5.8, 2.5);
+      this.activeDomains.push({
+        kind: 'black_hole', owner: f, target: opp, pos: fxPos.clone(), radius: sk.radius || 5.8,
+        timer: 2.35, dmgBurst: Math.round(dmg * 0.65)
+      });
+      if (opp && canHit && Math.hypot(opp.x - fxPos.x, opp.z - fxPos.z) <= (sk.radius || 5.8) + 0.6) {
+        this.applyDamage(f, opp, Math.round(dmg * 0.55), sk.stun, 0, true, '🌌 HỐ ĐEN TRỌNG LỰC!');
+      }
+    } else if (sk.type === 'cosmos_rewind') {
+      // CHRONOS I: Golden Time Clock Rewind — Back-step + Heal 14% + Shield 14% + Reduce U CD by 3s!
+      const oldP = new THREE.Vector3(f.x, f.y, f.z);
+      this.vfx.spawnTimeClockRewind(oldP);
+      f.cds[0] = Math.max(0, f.cds[0] - 3.0);
+      f.vx = -dirX * 14.0; f.vz = -dirZ * 14.0;
+      if (opp && canHit && Math.hypot(opp.x - f.x, opp.z - f.z) <= 5.5) this.applyDamage(f, opp, dmg, sk.stun, sk.knockback, false, '⏳ NGHỊCH CHUYỂN!');
+    } else if (sk.type === 'cosmos_time_slice') {
+      // CHRONOS O: 3 Crossed Space-Time Slices + 45% Slow Field!
+      const tx = opp ? opp.x : f.x + dirX * 8.5; const tz = opp ? opp.z : f.z + dirZ * 8.5;
+      const d = Math.hypot(tx - f.x, tz - f.z); const ratio = d > sk.range ? sk.range / d : 1;
+      const fxPos = new THREE.Vector3(f.x + (tx - f.x) * ratio, 0.8, f.z + (tz - f.z) * ratio);
+      for (let s = 0; s < 3; s++) this.vfx.spawnSlash(fxPos, f.yaw + s * 1.05, 'cosmos', 2.2, (s - 1) * 0.65, true);
+      this.activeDomains.push({ kind: 'time_slow', owner: f, target: opp, pos: fxPos.clone(), radius: 6.0, timer: 2.5 });
+      if (opp && canHit && Math.hypot(opp.x - fxPos.x, opp.z - fxPos.z) <= 5.6) {
+        this.applyDamage(f, opp, dmg, sk.stun, sk.knockback, true, '⏳ CẮT KHÔNG GIAN!');
+      }
     }
 
     if (f.isLocal && this.mode === 'online' && this.netSend) {
@@ -1310,7 +1488,7 @@ export class CombatEngine3D {
         break;
       }
       case 'burst': {
-        this.p2.awakeTimer = 10.0;
+        this.p2.awakeTimer = (msg.kind === 'burst_perfect_susanoo' || msg.kind === 'burst_phoenix_flight') ? 10.0 : 8.0;
         this.world.triggerElementalSky(msg.el, 3.6);
         const tgt = new THREE.Vector3(msg.tx !== undefined ? msg.tx : msg.x, 0, msg.tz !== undefined ? msg.tz : msg.z);
         if (msg.kind === 'burst_phoenix_flight') this.vfx.spawnColossalSolarSword(tgt);
@@ -1320,6 +1498,9 @@ export class CombatEngine3D {
         else if (msg.kind === 'burst_myriad_swords') this.vfx.spawnMyriadSwordsArray(tgt);
         else if (msg.kind === 'burst_terrain_pillars' || msg.kind === 'burst_planet_befall') this.vfx.spawnColossalMeteor(tgt);
         else if (msg.kind === 'burst_blood_moon') this.vfx.spawnBloodMoonJudgment(tgt, msg.yaw || 0);
+        else if (msg.kind === 'burst_spirit_bomb') this.vfx.spawnSpiritBomb(new THREE.Vector3(msg.x, msg.y || 0, msg.z), tgt, 0.72, 1.48);
+        else if (msg.kind === 'burst_perfect_susanoo') this.vfx.spawnSusanooAwakenBurst(new THREE.Vector3(msg.x, msg.y || 0, msg.z), msg.yaw || 0);
+        else if (msg.kind === 'burst_supernova') this.vfx.spawnSupernova(tgt);
         else this.vfx.spawnSkyHighCircleSlam(tgt, 0.72);
         this.sfx.playBurst(); this.camShake = 0.50;
         break;
@@ -1619,17 +1800,31 @@ export class CombatEngine3D {
     for (let i = this.activeDomains.length - 1; i >= 0; i--) {
       const dom = this.activeDomains[i];
       dom.timer -= dt;
-      if (dom.kind === 'lava' && dom.target && dom.target.hp > 0) {
+      if ((dom.kind === 'lava' || dom.kind === 'amaterasu') && dom.target && dom.target.hp > 0) {
         dom.tickAccum -= dt;
         if (dom.tickAccum <= 0) {
-          dom.tickAccum = 1.0;
+          dom.tickAccum = 0.9;
           if (Math.hypot(dom.target.x - dom.pos.x, dom.target.z - dom.pos.z) <= dom.radius) {
-            this.applyDamage(dom.owner, dom.target, dom.dmgPerTick, 0, 0, false, '🔥 DUNG NHAM');
+            this.applyDamage(dom.owner, dom.target, dom.dmgPerTick, 0, 0, false, dom.kind === 'amaterasu' ? '🖤 HẮC VIÊM' : '🔥 DUNG NHAM');
           }
         }
       } else if (dom.kind === 'frost_domain' && dom.target && dom.target.hp > 0) {
         if (Math.hypot(dom.target.x - dom.pos.x, dom.target.z - dom.pos.z) <= dom.radius) {
-          dom.target.slowFactor = 0.65; // 35% Cryo Mirror Slow!
+          dom.target.slowFactor = 0.65;
+        }
+      } else if (dom.kind === 'time_slow' && dom.target && dom.target.hp > 0) {
+        if (Math.hypot(dom.target.x - dom.pos.x, dom.target.z - dom.pos.z) <= dom.radius) {
+          dom.target.slowFactor = 0.55;
+        }
+      } else if (dom.kind === 'black_hole' && dom.target && dom.target.hp > 0) {
+        const dx = dom.pos.x - dom.target.x; const dz = dom.pos.z - dom.target.z;
+        const d = Math.hypot(dx, dz);
+        if (d > 0.6 && d <= dom.radius * 1.25) {
+          dom.target.x += (dx / d) * 3.8 * dt;
+          dom.target.z += (dz / d) * 3.8 * dt;
+        }
+        if (dom.timer <= 0 && d <= dom.radius + 1.2 && (dom.owner.isLocal || this.mode !== 'online')) {
+          this.applyDamage(dom.owner, dom.target, dom.dmgBurst, 0.55, 3.8, true, '🌌 HỐ ĐEN NỔ!');
         }
       } else if (dom.kind === 'vergil_shatter' && dom.timer <= 0 && dom.target && dom.target.hp > 0) {
         this.sfx.playParry();

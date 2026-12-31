@@ -130,7 +130,19 @@ const engine = new CombatEngine3D($('game-canvas'), {
     $('btn-attack').classList.toggle('charging-mode', Boolean(p1.charging));
     $('attack-label').textContent = p1.charging ? 'GỒNG...' : (isAirPlunge ? 'BỔ KHÔNG' : (p1.counterReady ? 'PHẢN KÍCH' : 'ĐÁNH'));
 
-    // Active Ultimate Empowerment Indicator (NO old Susanoo!)
+    // Dynamic Susanoo Skill Button Evolution for Renji during 10s Perfect Susanoo!
+    if (p1.heroId === 'renji') {
+      const susOn = p1.awakeTimer > 0.1;
+      for (let i = 0; i < 3; i++) {
+        const sk = p1.hero.skills[i];
+        const lbl = $(`lbl-skill-${i}`);
+        const btn = $(`btn-skill-${i}`);
+        if (lbl && sk) lbl.textContent = (susOn && sk.susanooShort) ? sk.susanooShort : sk.short;
+        if (btn) btn.classList.toggle('burst-ready', susOn && p1.cds[i] <= 0.05);
+      }
+    }
+
+    // Active Ultimate Empowerment Indicator
     const awakeEl = $('hud-awake-badge');
     if (p1.awakeTimer > 0.1) {
       awakeEl.classList.remove('hidden');
@@ -138,7 +150,9 @@ const engine = new CombatEngine3D($('game-canvas'), {
         kael: '🔥 SÓNG LỬA CƯỜNG HÓA', raijin: '⚡ VÔ TƯỞNG LÔI TỐC',
         selene: '❄ KẾT GIỚI BĂNG', sylph: '🐉 LONG PHONG CƯỜNG HÓA',
         kuro: '⚔ HƯ KHÔNG KIẾM Ý', aurelia: '✨ VẠN KIẾM QUY TÔNG',
-        atlas: '☄ NHAM ĐẾ CƯỜNG HÓA', nyx: '🌙 HUYẾT NGUYỆT CƯỜNG HÓA'
+        atlas: '☄ NHAM ĐẾ CƯỜNG HÓA', nyx: '🌙 HUYẾT NGUYỆT CƯỜNG HÓA',
+        solaris: '⚡ NGUYÊN KHÍ CƯỜNG HÓA', renji: '🟣 SUSANOO TOÀN CHÂN THỂ',
+        chronos: '🌌 THỜI KHÔNG CƯỜNG HÓA'
       };
       awakeEl.textContent = `✦ ${empMap[p1.heroId] || 'CƯỜNG HÓA'} ${p1.awakeTimer.toFixed(1)}s`;
     } else {

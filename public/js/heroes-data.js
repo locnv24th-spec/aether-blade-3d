@@ -33,6 +33,18 @@ export const ELEMENTS = {
   blood: {
     id: 'blood', label: 'HUYẾT', hex: '#eb1c3a', lightHex: '#ff8093', darkHex: '#4f0612',
     color: 0xe31736, glow: 0xff5c77, skyTop: 0x1a0308, skyMid: 0x730a1e, skyHorizon: 0xe03452
+  },
+  plasma: {
+    id: 'plasma', label: 'KHÍ', hex: '#28c7ff', lightHex: '#a8f4ff', darkHex: '#0a3a66',
+    color: 0x24b8ff, glow: 0x7ef2ff, skyTop: 0x051b3d, skyMid: 0x125a9e, skyHorizon: 0x6ce8ff
+  },
+  uchiha: {
+    id: 'uchiha', label: 'TẢ LUÂN', hex: '#a43bff', lightHex: '#e3adff', darkHex: '#240740',
+    color: 0x8a2be2, glow: 0xd078ff, skyTop: 0x110321, skyMid: 0x45127a, skyHorizon: 0xa84dff
+  },
+  cosmos: {
+    id: 'cosmos', label: 'TINH KHÔNG', hex: '#48b8ff', lightHex: '#d4fcff', darkHex: '#0b1845',
+    color: 0x3b82f6, glow: 0x78f0ff, skyTop: 0x04091f, skyMid: 0x1d3a8a, skyHorizon: 0x68d4ff
   }
 };
 
@@ -220,10 +232,80 @@ export const HEROES = {
       { key: 'O', slot: 2, id: 'blood_mist', name: 'U Linh Huyễn Bộ', short: 'Sương Máu', desc: 'Hóa sương máu bất khả xâm phạm 0.9s, nhận Khiên 14% HP và hồi 7% HP!', cd: 12.0, energyGain: 18, dmgMult: 1.38, range: 5.5, radius: 5.5, castTime: 0.24, type: 'blood_mist_veil', shieldPct: 0.14, healPct: 0.07, stun: 0.35, knockback: 4.0 },
       { key: 'R', slot: 3, id: 'blood_moon', name: 'Huyết Nguyệt Phán Xét', short: 'TRĂNG ĐỎ', desc: 'Nâng Trăng Đỏ Khổng Lồ 18m trên trời, quét Đại Lưỡi Hái 16m xuyên chiến trường và Hút Máu 18% HP!', cd: 22.0, energyCost: 100, dmgMult: 3.42, range: 16.5, radius: 9.0, castTime: 0.90, type: 'burst_blood_moon', lifestealPct: 0.18, buffDuration: 8.0, stun: 0.92, knockback: 5.0 }
     ]
+  },
+
+  // ==================== 3 NEW LEGENDS (v9: KI MASTER, SASUKE SUSANOO & COSMIC MAGE!) ====================
+  solaris: {
+    id: 'solaris', name: 'Solaris', title: 'Thiên Đế Chưởng Pháp', element: 'plasma', gender: 'male',
+    weaponType: 'ki_orbs', weaponName: 'Song Cầu Nguyên Khí',
+    archetype: 'Chuyên Chưởng Pháp Khí Công · Quang Pháo 18m & Nguyên Khí Cầu Khổng Lồ',
+    description: 'Bậc thầy chưởng pháp năng lượng — đánh thường bắn liên hoàn Quả Cầu Khí Công, phóng Quang Pháo dài 18m và ngưng tụ Nguyên Khí Cầu khổng lồ 10m ném hủy diệt đấu trường!',
+    stats: {
+      maxHp: 3680, atk: 208, moveSpeed: 8.0, jumpPower: 12.6, attackRange: 14.5, rangedBasic: true, lifesteal: 0.08,
+      comboCadence: [0.24, 0.26, 0.28, 0.36], comboMult: [0.76, 0.88, 1.04, 1.38]
+    },
+    palette: {
+      hair: 0x10284a, hairAccent: 0x4de8ff, eyes: '#42e8ff', skin: 0xffe4ce,
+      outfitPrimary: 0x13284a, outfitSecondary: 0x1d78d8, shirt: 0xf4fbff, trim: 0xffe066, cape: 0x0f4d9c,
+      weaponPrimary: 0x38d0ff, weaponGlow: 0x7ef5ff
+    },
+    avatarTitle: 'Nguyên Khí Cầu Khổng Lồ',
+    skills: [
+      { key: 'U', slot: 0, id: 'ki_barrage', name: 'Liên Hoàn Khí Đạn', short: 'Khí Đạn', desc: 'Tung chưởng hai tay liên tiếp bắn 5 Quả Cầu Năng Lượng xoáy rực sáng hình quạt về phía địch!', cd: 7.0, energyGain: 20, dmgMult: 1.72, range: 17.0, speed: 30.0, castTime: 0.28, type: 'ki_barrage', stun: 0.34, knockback: 2.2 },
+      { key: 'I', slot: 1, id: 'ki_beam', name: 'Thái Dương Quang Pháo', short: 'Quang Pháo', desc: 'Chập hai tay gồng khí bắn Tia Chưởng Quang Pháo khổng lồ dài 18m xuyên thẳng đấu trường!', cd: 10.0, energyGain: 24, dmgMult: 2.08, range: 18.5, castTime: 0.38, type: 'ki_beam', stun: 0.65, knockback: 5.2 },
+      { key: 'O', slot: 2, id: 'ki_barrier', name: 'Hộ Thể Khí Thuẫn', short: 'Khí Thuẫn', desc: 'Bộc phát vòng sóng khí công 360° đẩy văng kẻ áp sát, nhận Khiên 16% HP và hồi 7% HP.', cd: 12.0, energyGain: 19, dmgMult: 1.38, range: 6.0, radius: 6.0, castTime: 0.26, type: 'ki_barrier', shieldPct: 0.16, healPct: 0.07, stun: 0.42, knockback: 5.4 },
+      { key: 'R', slot: 3, id: 'spirit_bomb', name: 'Nguyên Khí Cầu Khổng Lồ', short: 'KHÍ CẦU', desc: 'Bay lên ngưng tụ Quả Cầu Năng Lượng khổng lồ 10m hút ánh sáng khắp đấu trường rồi ném thẳng vào kẻ địch kích nổ 18m!', cd: 22.0, energyCost: 100, dmgMult: 3.55, range: 20.0, radius: 11.5, castTime: 1.15, type: 'burst_spirit_bomb', buffDuration: 8.0, stun: 1.05, knockback: 6.4 }
+    ]
+  },
+
+  renji: {
+    id: 'renji', name: 'Renji', title: 'Tả Luân Nhãn Kiếm Thần', element: 'uchiha', gender: 'male',
+    weaponType: 'kusanagi', weaponName: 'Thảo Thế Kiếm Kusanagi',
+    archetype: 'Kiếm Sĩ Sasuke · Chidori, Amaterasu, Hoán Đổi & Susanoo Toàn Chân Thể 10s!',
+    description: 'Kiếm thần Tả Luân Nhãn mang bộ chiêu Sasuke — Thiên Điểu Chidori, Hắc Viêm Amaterasu, Hoán Đổi Vị Trí và kích hoạt Susanoo Toàn Chân Thể khổng lồ 10 giây cường hóa toàn bộ 3 chiêu thành chiêu của Susanoo!',
+    stats: {
+      maxHp: 3820, atk: 210, moveSpeed: 8.3, jumpPower: 12.2, attackRange: 4.1, rangedBasic: false, lifesteal: 0.11,
+      comboCadence: [0.25, 0.27, 0.29, 0.36], comboMult: [0.80, 0.92, 1.08, 1.42]
+    },
+    palette: {
+      hair: 0x10101c, hairAccent: 0x9b3bff, eyes: '#ff2442', skin: 0xffe6d8,
+      outfitPrimary: 0x181529, outfitSecondary: 0x521d8c, shirt: 0xeceaf7, trim: 0xc26eff, cape: 0x2a144a,
+      weaponPrimary: 0x161424, weaponGlow: 0xb45cff
+    },
+    avatarTitle: 'Susanoo Toàn Chân Thể',
+    skills: [
+      { key: 'U', slot: 0, id: 'sasuke_chidori', name: 'Thiên Điểu Chidori', short: 'Chidori', susanooShort: '⚡LÔI THƯƠNG', desc: 'Lao lôi điện xanh xuyên địch! [Trong Susanoo 10s → phóng Ngọn Giáo Thiên Lôi Susanoo 16m nổ diện rộng!]', cd: 7.0, energyGain: 20, dmgMult: 1.66, range: 10.0, dashDist: 9.2, castTime: 0.28, type: 'sasuke_chidori', stun: 0.42, knockback: 2.6 },
+      { key: 'I', slot: 1, id: 'sasuke_amaterasu', name: 'Hắc Viêm Amaterasu', short: 'Hắc Viêm', susanooShort: '🔥HẮC TIỄN', desc: 'Bùng Lửa Đen Amaterasu thiêu đốt địch 4.5s! [Trong Susanoo 10s → bắn Đại Mũi Tên Hắc Viêm Susanoo nổ biển lửa 8m!]', cd: 10.0, energyGain: 23, dmgMult: 1.94, range: 15.5, radius: 4.6, castTime: 0.34, type: 'sasuke_amaterasu', stun: 0.50, knockback: 2.0 },
+      { key: 'O', slot: 2, id: 'sasuke_swap', name: 'Thiên Thủ Lực Hoán Đổi', short: 'Hoán Đổi', susanooShort: '🛡CÁNH CHẤN', desc: 'Hoán đổi vị trí tức thì với đối thủ + chém phản & Khiên 14%! [Trong Susanoo 10s → vỗ Cánh Địa Chấn 9m + Khiên 22%!]', cd: 11.5, energyGain: 19, dmgMult: 1.48, range: 16.0, radius: 6.0, castTime: 0.26, type: 'sasuke_swap', shieldPct: 0.14, healPct: 0.05, stun: 0.44, knockback: 3.6 },
+      { key: 'R', slot: 3, id: 'perfect_susanoo', name: 'Susanoo Toàn Chân Thể', short: 'SUSANOO', desc: 'Bật Khổng Lồ Susanoo Toàn Chân Thể 8m bao bọc trong 10 giây! Giáng Đoạn Sơn Trảm 15m, cường hóa đòn đánh & biến cả 3 chiêu U/I/O thành chiêu Susanoo!', cd: 24.0, energyCost: 100, dmgMult: 3.25, range: 16.5, radius: 10.5, castTime: 0.86, type: 'burst_perfect_susanoo', buffDuration: 10.0, shieldPct: 0.22, stun: 0.90, knockback: 5.5 }
+    ]
+  },
+
+  chronos: {
+    id: 'chronos', name: 'Chronos', title: 'Thời Không Tinh Linh Sư', element: 'cosmos', gender: 'female',
+    weaponType: 'astral_ring', weaponName: 'Tinh Hoàn Nhật Nguyệt',
+    archetype: 'Pháp Sư Thời Không (Sáng Tạo) · Hố Đen Hút, Nghịch Chuyển Hồi Máu & Siêu Tân Tinh',
+    description: 'Chiến thần tinh vân điều khiển không gian và thời gian — triệu hồi Hố Đen hút mục tiêu, Nghịch Chuyển Thời Gian hồi máu & giảm hồi chiêu, và kích nổ Tinh Vân Siêu Tân Tinh 18m!',
+    stats: {
+      maxHp: 3600, atk: 204, moveSpeed: 8.0, jumpPower: 12.2, attackRange: 14.0, rangedBasic: true, lifesteal: 0.09,
+      comboCadence: [0.26, 0.28, 0.30, 0.37], comboMult: [0.76, 0.88, 1.04, 1.36]
+    },
+    palette: {
+      hair: 0xdbeeff, hairAccent: 0x52d4ff, eyes: '#5ce8ff', skin: 0xfff2ea,
+      outfitPrimary: 0x101c42, outfitSecondary: 0x2663c7, shirt: 0xeef7ff, trim: 0xffe06b, cape: 0x163880,
+      weaponPrimary: 0xffdc66, weaponGlow: 0x6ceeff
+    },
+    avatarTitle: 'Tinh Vân Siêu Tân Tinh',
+    skills: [
+      { key: 'U', slot: 0, id: 'cosmos_singularity', name: 'Hố Đen Trọng Lực', short: 'Hố Đen', desc: 'Ném Hố Đen Ngân Hà 3D hút mạnh đối thủ về tâm trong 2.5s rồi phát nổ trọng lực!', cd: 8.0, energyGain: 21, dmgMult: 1.74, range: 15.0, radius: 5.8, castTime: 0.30, type: 'cosmos_singularity', stun: 0.52, knockback: -3.2 },
+      { key: 'I', slot: 1, id: 'cosmos_rewind', name: 'Nghịch Chuyển Thời Gian', short: 'Quay Ngược', desc: 'Mở Đồng Hồ Ma Pháp lùi né tức thì, hồi ngay 14% HP + Khiên 14% HP và giảm 3s hồi chiêu Hố Đen!', cd: 12.0, energyGain: 19, dmgMult: 1.32, range: 5.5, radius: 5.5, castTime: 0.26, type: 'cosmos_rewind', shieldPct: 0.14, healPct: 0.14, stun: 0.32, knockback: 3.8 },
+      { key: 'O', slot: 2, id: 'cosmos_time_slice', name: 'Lưỡi Hái Thời Không', short: 'Cắt Không', desc: 'Rạch 3 đường không gian cắt chéo tại vị trí địch, gây sát thương lớn và làm chậm 45% trong 2.5s!', cd: 9.5, energyGain: 22, dmgMult: 1.92, range: 15.5, radius: 4.8, castTime: 0.32, type: 'cosmos_time_slice', stun: 0.45, knockback: 2.2 },
+      { key: 'R', slot: 3, id: 'cosmos_supernova', name: 'Tinh Vân Siêu Tân Tinh', short: 'TÂN TINH', desc: 'Mở Vòm Ngân Hà 18m xoay hành tinh trên trời, đóng băng thời gian địch 1.2s rồi nổ Siêu Tân Tinh hủy diệt!', cd: 22.0, energyCost: 100, dmgMult: 3.44, range: 18.0, radius: 11.0, castTime: 0.95, type: 'burst_supernova', buffDuration: 8.0, stun: 1.00, knockback: 5.4 }
+    ]
   }
 };
 
-export const HERO_LIST = ['kael', 'raijin', 'selene', 'sylph', 'kuro', 'aurelia', 'atlas', 'nyx'];
+export const HERO_LIST = ['kael', 'raijin', 'selene', 'sylph', 'kuro', 'aurelia', 'atlas', 'nyx', 'solaris', 'renji', 'chronos'];
 
 // 10-Floor AI Ascension Tower Challenge (Leo Tháp 3D!)
 export const TOWER_FLOORS = [

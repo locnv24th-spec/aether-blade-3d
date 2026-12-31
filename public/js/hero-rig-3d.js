@@ -17,7 +17,10 @@ const MODEL_PATHS = {
   kuro: 'models/kuro.vrm?v=9',
   aurelia: 'models/aurelia.vrm?v=9',
   atlas: 'models/atlas.vrm?v=9',
-  nyx: 'models/nyx.vrm?v=9'
+  nyx: 'models/nyx.vrm?v=9',
+  solaris: 'models/solaris.vrm?v=11',
+  renji: 'models/renji.vrm?v=10',
+  chronos: 'models/chronos.vrm?v=10'
 };
 
 export const CUSTOM_VRM_URLS = {};
@@ -234,6 +237,46 @@ function buildWeapons(hero) {
     crescentCore.position.set(-0.42, 1.24, 0); crescentCore.rotation.z = 0.42;
     baseAnchor.position.set(0, 1.45, 0); tipAnchor.position.set(-0.98, 1.30, 0);
     rightWeapon.add(shaft, ferrule, collar, moonOrb, crescent, crescentEdge, crescentCore, baseAnchor, tipAnchor);
+  } else if (hero.weaponType === 'ki_orbs') {
+    // SOLARIS: Blazing Twin Plasma Ki Energy Orbs floating in palms!
+    function makeKiOrb() {
+      const g = new THREE.Group();
+      const inner = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 10), coreMat);
+      const outer = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 10), new THREE.MeshBasicMaterial({ color: hero.palette.weaponGlow, transparent: true, opacity: 0.56, blending: THREE.AdditiveBlending, depthWrite: false }));
+      const ringA = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.016, 6, 18), trimMat);
+      const ringB = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.012, 6, 18), glowMat);
+      ringB.rotation.x = Math.PI / 2;
+      g.add(inner, outer, ringA, ringB);
+      g.userData.spinPart = ringA;
+      return g;
+    }
+    baseAnchor.position.set(0, 0, 0); tipAnchor.position.set(0, 0.25, 0);
+    const orbR = makeKiOrb();
+    rightWeapon.add(orbR, baseAnchor, tipAnchor);
+    rightWeapon.userData.spinPart = orbR;
+    leftWeapon.add(makeKiOrb());
+  } else if (hero.weaponType === 'kusanagi') {
+    // RENJI (SASUKE): Sleek Straight Black-Lacquer Sword of Kusanagi with Chidori Lightning Edge!
+    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.020, 0.36, 8), metalMat); handle.position.y = -0.04;
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.05, 8), trimMat); collar.position.y = 0.14;
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.040, 1.38, 0.012), new THREE.MeshBasicMaterial({ color: 0xe6ecff })); blade.position.y = 0.85;
+    const chidoriEdge = new THREE.Mesh(new THREE.BoxGeometry(0.058, 1.40, 0.008), new THREE.MeshBasicMaterial({ color: 0xb86bff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending })); chidoriEdge.position.y = 0.85;
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.24, 4), coreMat); tip.position.y = 1.66; tip.scale.set(1, 1, 0.22);
+    baseAnchor.position.set(0, 0.22, 0); tipAnchor.position.set(0, 1.76, 0);
+    rightWeapon.add(handle, collar, blade, chidoriEdge, tip, baseAnchor, tipAnchor);
+  } else if (hero.weaponType === 'astral_ring') {
+    // CHRONOS: Floating Golden-Cyan Astral Time Chakram Halo + 4 Orbiting Celestial Star Crystals!
+    const bigRing = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.024, 8, 32), trimMat);
+    const glowRing = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.014, 6, 32), glowMat);
+    const innerRing = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.014, 6, 24), coreMat);
+    spiritFan.add(bigRing, glowRing, innerRing);
+    for (let i = 0; i < 6; i++) {
+      const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.095, 0), i % 2 === 0 ? glowMat : trimMat);
+      spiritFan.add(star);
+      spiritBlades.push(star);
+    }
+    baseAnchor.position.set(0, 0.1, 0); tipAnchor.position.set(0, 0.75, 0);
+    rightWeapon.add(baseAnchor, tipAnchor);
   } else if (hero.weaponType === 'bow') {
     const bowArcUpper = new THREE.Mesh(new THREE.TorusGeometry(0.66, 0.028, 8, 22, Math.PI * 0.48), trimMat);
     bowArcUpper.position.set(0, 0.05, -0.56); bowArcUpper.rotation.y = Math.PI / 2;
@@ -364,9 +407,100 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
   }
   root.add(backSheathR, backSheathL);
 
-  if (hero.weaponType === 'spiritswords') {
-    spiritFan.position.set(0, 1.36, -0.34);
+  if (hero.weaponType === 'spiritswords' || hero.weaponType === 'astral_ring') {
+    spiritFan.position.set(0, 1.38, -0.36);
     root.add(spiritFan);
+  }
+
+  // ==================== RENJI (SASUKE): FULL 3D COLOSSAL PERFECT SUSANOO AVATAR (7.8M TALL, 10 SECONDS!) ====================
+  let perfectSusanoo = null;
+  if (hero.id === 'renji') {
+    const susGrp = new THREE.Group();
+    susGrp.visible = false;
+    susGrp.scale.setScalar(0.01);
+
+    const susShellMat = new THREE.MeshBasicMaterial({ color: 0x5c14cc, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+    const susArmorMat = new THREE.MeshBasicMaterial({ color: 0x7d24e8, transparent: true, opacity: 0.34, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+    const susWireMat = new THREE.MeshBasicMaterial({ color: 0xb86bff, transparent: true, opacity: 0.52, blending: THREE.AdditiveBlending, wireframe: true, depthWrite: false });
+    const susEyeMat = new THREE.MeshBasicMaterial({ color: 0xffe44d });
+    const susBladeMat = new THREE.MeshBasicMaterial({ color: 0x8e2cff, transparent: true, opacity: 0.44, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+    const susBladeCore = new THREE.MeshBasicMaterial({ color: 0xe6c2ff, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+
+    // Lower Armored Samurai Waist / Skirt Plates (Semi-transparent so Renji is clearly visible inside!)
+    const waist = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 2.2, 2.5, 8, 1, true), susShellMat);
+    waist.position.y = 1.45;
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(1.95, 1.35, 2.7, 8), susShellMat);
+    torso.position.y = 3.75;
+    const torsoWire = new THREE.Mesh(new THREE.CylinderGeometry(2.02, 1.42, 2.75, 8), susWireMat);
+    torsoWire.position.y = 3.75;
+
+    // Massive Samurai Shoulder Pauldrons
+    const pauldronL = new THREE.Mesh(new THREE.OctahedronGeometry(1.25, 1), susArmorMat);
+    pauldronL.scale.set(1.25, 0.85, 1.1); pauldronL.position.set(-2.35, 4.95, 0);
+    const pauldronR = pauldronL.clone(); pauldronR.position.x = 2.35;
+
+    // Fierce Tengu Samurai Helmet + Curved Horn Crest + Glowing Golden Eyes!
+    const headGrp = new THREE.Group();
+    headGrp.position.set(0, 5.95, 0.15);
+    const helm = new THREE.Mesh(new THREE.OctahedronGeometry(1.05, 1), susArmorMat);
+    helm.scale.set(1.0, 1.18, 1.05);
+    const helmWire = new THREE.Mesh(new THREE.OctahedronGeometry(1.12, 1), susWireMat);
+    helmWire.scale.set(1.0, 1.18, 1.05);
+    const tenguNose = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.95, 4), susArmorMat);
+    tenguNose.rotation.x = Math.PI * 0.45; tenguNose.position.set(0, -0.05, 1.05);
+    const hornL = new THREE.Mesh(new THREE.ConeGeometry(0.24, 1.95, 5), susBladeMat);
+    hornL.position.set(-0.78, 1.12, 0.32); hornL.rotation.z = 0.56;
+    const hornR = hornL.clone(); hornR.position.x = 0.78; hornR.rotation.z = -0.56;
+    const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.12, 0.12), susEyeMat); eyeL.position.set(-0.36, 0.16, 0.96); eyeL.rotation.z = -0.18;
+    const eyeR = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.12, 0.12), susEyeMat); eyeR.position.set(0.36, 0.16, 0.96); eyeR.rotation.z = 0.18;
+    headGrp.add(helm, helmWire, tenguNose, hornL, hornR, eyeL, eyeR);
+
+    // Colossal Flapping Demon-Samurai Wings (5 Energy Feathers per side, 10.5m wingspan!)
+    function makeWing(sign) {
+      const w = new THREE.Group();
+      w.position.set(sign * 1.45, 4.75, -0.95);
+      for (let i = 0; i < 5; i++) {
+        const len = 4.6 - i * 0.52;
+        const feather = new THREE.Mesh(new THREE.ConeGeometry(0.46 - i * 0.04, len, 4), susBladeMat);
+        feather.scale.set(1.0, 1.0, 0.20);
+        feather.position.set(sign * (1.5 + i * 0.65), 1.4 - i * 0.78, -0.45 - i * 0.15);
+        feather.rotation.z = -sign * (1.05 + i * 0.24);
+        w.add(feather);
+      }
+      return w;
+    }
+    const wingL = makeWing(-1);
+    const wingR = makeWing(1);
+
+    // Articulated Left & Right Armored Arms + 7.5m COLOSSAL VIOLET SUSANOO GREATBLADE!
+    const armR = new THREE.Group();
+    armR.position.set(2.45, 4.75, 0.15);
+    const upperArmR = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.46, 2.5, 8), susArmorMat);
+    upperArmR.position.set(0.35, -1.1, 0.4); upperArmR.rotation.x = -0.35;
+    const foreArmR = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.58, 2.4, 8), susWireMat);
+    foreArmR.position.set(0.45, -2.15, 1.45); foreArmR.rotation.x = Math.PI * 0.36;
+    const susSword = new THREE.Group();
+    susSword.position.set(0.45, -2.35, 2.45);
+    susSword.rotation.set(0.35, 0, -0.15);
+    const sHilt = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 1.6, 8), susArmorMat); sHilt.position.y = -0.5;
+    const sGuard = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.28, 0.30), susBladeMat); sGuard.position.y = 0.32;
+    const sBlade = new THREE.Mesh(new THREE.BoxGeometry(0.68, 6.2, 0.14), susBladeMat); sBlade.position.y = 3.55;
+    const sCore = new THREE.Mesh(new THREE.BoxGeometry(0.24, 6.0, 0.20), susBladeCore); sCore.position.y = 3.55;
+    const sTip = new THREE.Mesh(new THREE.ConeGeometry(0.52, 1.45, 4), susBladeMat); sTip.position.y = 7.35; sTip.scale.set(1, 1, 0.24);
+    susSword.add(sHilt, sGuard, sBlade, sCore, sTip);
+    armR.add(upperArmR, foreArmR, susSword);
+
+    const armL = new THREE.Group();
+    armL.position.set(-2.45, 4.75, 0.15);
+    const upperArmL = upperArmR.clone(); upperArmL.position.x = -0.35;
+    const foreArmL = foreArmR.clone(); foreArmL.position.x = -0.45;
+    const fistL = new THREE.Mesh(new THREE.OctahedronGeometry(0.62, 1), susBladeMat);
+    fistL.position.set(-0.45, -2.35, 2.45);
+    armL.add(upperArmL, foreArmL, fistL);
+
+    susGrp.add(waist, torso, torsoWire, pauldronL, pauldronR, headGrp, wingL, wingR, armR, armL);
+    root.add(susGrp);
+    perfectSusanoo = { grp: susGrp, wingL, wingR, armR, armL, headGrp, scale: 0.01 };
   }
 
   const ribbonTrail = scene ? new WeaponRibbonTrail(scene, hero.element, 10) : null;
@@ -383,7 +517,7 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
   let blinkTimer = 1.8 + Math.random() * 2.5;
   let springFrameToggle = 0;
 
-  const canAutoSheathe = hero.weaponType !== 'gauntlets' && hero.weaponType !== 'spiritswords';
+  const canAutoSheathe = hero.weaponType !== 'gauntlets' && hero.weaponType !== 'spiritswords' && hero.weaponType !== 'ki_orbs' && hero.weaponType !== 'astral_ring';
 
   function attachWeapons(drawn) {
     if (!vrm) return;
@@ -397,9 +531,9 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
         weaponSocketR.rotation.set(-Math.PI * 0.46, 0, -Math.PI * 0.5);
         rawHandR.add(weaponSocketR);
       }
-      if (rawHandL && (hero.weaponType === 'dualblades' || hero.weaponType === 'bow' || hero.weaponType === 'gauntlets')) {
+      if (rawHandL && (hero.weaponType === 'dualblades' || hero.weaponType === 'bow' || hero.weaponType === 'gauntlets' || hero.weaponType === 'ki_orbs')) {
         weaponSocketL.position.set(-0.05, -0.01, -0.02);
-        weaponSocketL.rotation.set(hero.weaponType === 'bow' ? 0 : (hero.weaponType === 'gauntlets' ? -Math.PI * 0.46 : -0.45), hero.weaponType === 'dualblades' ? 0.35 : 0, Math.PI * 0.54);
+        weaponSocketL.rotation.set(hero.weaponType === 'bow' ? 0 : ((hero.weaponType === 'gauntlets' || hero.weaponType === 'ki_orbs') ? -Math.PI * 0.46 : -0.45), hero.weaponType === 'dualblades' ? 0.35 : 0, Math.PI * 0.54);
         rawHandL.add(weaponSocketL);
       }
       if (hero.weaponType === 'bow') rightWeapon.visible = true;
@@ -557,6 +691,17 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
     let tLLegX = isMale ? 0.19 : 0.12, tLLegY = isMale ? -0.18 : -0.10, tLLegZ = isMale ? -0.16 : -0.09, tLKneeX = isMale ? -0.26 : -0.16, tLFootX = 0.06;
     let tRLegX = isMale ? -0.15 : -0.09, tRLegY = isMale ? 0.18 : 0.10, tRLegZ = isMale ? 0.16 : 0.09, tRKneeX = isMale ? -0.22 : -0.13, tRFootX = 0.05;
 
+    if (wType === 'astral_ring' && spiritBlades.length === 6) {
+      const firing = anim.startsWith('strike') || anim.startsWith('skill') || anim === 'burst';
+      spiritFan.rotation.z += dt * (firing ? 5.2 : 1.3);
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        const r = firing ? 0.88 : 0.72;
+        spiritBlades[i].position.set(Math.cos(a) * r, Math.sin(a) * r, Math.sin(time * 3 + i) * 0.08);
+        spiritBlades[i].rotation.y = time * 3.5 + i;
+      }
+    }
+
     if (anim === 'idle') {
       const b = Math.sin(time * 2.4);
       tHipsY += b * 0.014;
@@ -567,14 +712,24 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
         tSpineY = isMale ? 0.22 : -0.18; tHeadY = isMale ? -0.26 : 0.22;
         tLArmZ = 1.14; tLArmY = -0.16; tLElbowY = -0.52;
         tRArmZ = -1.14; tRArmY = 0.16; tRElbowY = 0.52;
-      } else if (wType === 'greatsword' || wType === 'odachi') {
-        // KAEL & KURO: Fierce Grounded Swordsman Power Guard (Diluc / Calcharo / Vergil!)
+      } else if (wType === 'greatsword' || wType === 'odachi' || wType === 'kusanagi') {
+        // KAEL, KURO & RENJI (SASUKE): Fierce Grounded Swordsman Power Guard!
         tHipsY = -0.06 + b * 0.014;
         tSpineX = -0.08; tSpineY = 0.30; tChestY = 0.16; tHeadY = -0.42; tHeadX = 0.07;
         tRShZ = 0.10; tRArmX = 0.06; tRArmY = -0.44; tRArmZ = -0.90; tRElbowY = 0.38; tRHandZ = -0.12;
         tWRX = -Math.PI * 0.44; tWRY = -0.14; tWRZ = -Math.PI * 0.46;
-        // Strong clenched warrior left arm poised in combat guard (NO weak limp arm!)
         tLShZ = -0.08; tLArmX = -0.08; tLArmY = -0.44; tLArmZ = 0.94; tLElbowY = -0.92; tLHandZ = -0.22;
+      } else if (wType === 'ki_orbs') {
+        // SOLARIS: Martial-Arts Ki Blast Ready Stance (Goku / Gojo Energy Palms!)
+        tHipsY = -0.08 + b * 0.015; tSpineX = -0.10; tSpineY = 0.30; tHeadY = -0.34; tHeadX = 0.06;
+        tLLegZ = -0.17; tRLegZ = 0.17; tLLegX = 0.24; tLKneeX = -0.32; tRLegX = -0.18; tRKneeX = -0.26;
+        tLArmX = -0.26; tLArmZ = 0.64; tLArmY = -0.72; tLElbowY = -1.25;
+        tRArmX = -0.20; tRArmZ = -0.74; tRArmY = 0.48; tRElbowY = 1.20;
+      } else if (wType === 'astral_ring') {
+        // CHRONOS: Floating Cosmic Time-Space Mage Stance!
+        tHipsY = 0.04 + b * 0.028; tSpineX = -0.04; tSpineY = -0.22; tHeadY = 0.24;
+        tRArmX = -0.24; tRArmZ = -0.80; tRArmY = 0.50; tRElbowY = 1.05;
+        tLArmZ = 0.94; tLArmY = -0.36; tLElbowY = -0.76;
       } else if (wType === 'dualblades') {
         // RAIJIN: Deadly Low Assassin Dual-Blade Stance!
         tHipsY = -0.09 + b * 0.014; tSpineX = -0.14; tSpineY = 0.28; tHeadY = -0.34; tHeadX = 0.09;
@@ -775,9 +930,36 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
     footRingMat.opacity = awake ? (0.72 + Math.sin(time * 6) * 0.22) : 0.44;
     footRing.scale.setScalar(awake ? 1.34 + Math.sin(time * 5) * 0.05 : 1.0);
 
+    // Animate Renji's 7.8m Colossal 3D Perfect Susanoo Avatar during his 10s Ultimate!
+    if (perfectSusanoo) {
+      const targetScale = awake ? 1.0 : 0.001;
+      perfectSusanoo.scale = lerp(perfectSusanoo.scale, targetScale, Math.min(1, dt * 8));
+      const showSus = perfectSusanoo.scale > 0.03;
+      perfectSusanoo.grp.visible = showSus;
+      if (showSus) {
+        perfectSusanoo.grp.scale.setScalar(perfectSusanoo.scale);
+        perfectSusanoo.grp.position.y = Math.sin(time * 3.0) * 0.14;
+        const flap = Math.sin(time * 4.2) * 0.22;
+        perfectSusanoo.wingL.rotation.y = 0.32 + flap;
+        perfectSusanoo.wingR.rotation.y = -0.32 - flap;
+        // Synchronize Susanoo's colossal Greatblade arm swing with Renji's attacks & skills!
+        const swinging = anim.startsWith('strike') || anim.startsWith('skill') || anim === 'burst' || anim === 'charged_release';
+        if (swinging) {
+          const swingArc = Math.sin(Math.min(1, p) * Math.PI);
+          perfectSusanoo.armR.rotation.x = lerp(perfectSusanoo.armR.rotation.x, -1.25 + swingArc * 2.15, Math.min(1, dt * 18));
+          perfectSusanoo.armR.rotation.y = lerp(perfectSusanoo.armR.rotation.y, 0.75 - swingArc * 1.65, Math.min(1, dt * 18));
+          perfectSusanoo.armL.rotation.x = lerp(perfectSusanoo.armL.rotation.x, -0.85 * swingArc, Math.min(1, dt * 16));
+        } else {
+          perfectSusanoo.armR.rotation.x = lerp(perfectSusanoo.armR.rotation.x, Math.sin(time * 2.4) * 0.08, Math.min(1, dt * 8));
+          perfectSusanoo.armR.rotation.y = lerp(perfectSusanoo.armR.rotation.y, 0, Math.min(1, dt * 8));
+          perfectSusanoo.armL.rotation.x = lerp(perfectSusanoo.armL.rotation.x, -Math.sin(time * 2.4) * 0.08, Math.min(1, dt * 8));
+        }
+      }
+    }
+
     modelHolder.visible = !(state.blinkVanish > 0);
     backHalo.visible = !(state.blinkVanish > 0);
-    if (wType === 'spiritswords') spiritFan.visible = !(state.blinkVanish > 0);
+    if (wType === 'spiritswords' || wType === 'astral_ring') spiritFan.visible = !(state.blinkVanish > 0);
     icePrison.visible = Boolean(state.frozen);
     if (icePrison.visible) icePrison.rotation.y = time * 1.8;
 

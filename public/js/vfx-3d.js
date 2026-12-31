@@ -1716,7 +1716,34 @@ export class VfxManager3D {
     const grp = new THREE.Group();
     const glowMat = new THREE.MeshBasicMaterial({ color: el.glow, transparent: true, opacity: 0.96, depthWrite: false });
     const coreMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-    if (style === 'arrow' || style === 'frostflake' || style === 'spiritsword') {
+    if (style === 'kiblast') {
+      // SOLARIS: Blazing Plasma Ki Sphere with Glowing Halo Ring!
+      const core = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 10), coreMat);
+      const shell = new THREE.Mesh(new THREE.SphereGeometry(0.54, 12, 10), new THREE.MeshBasicMaterial({ color: 0x38d8ff, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false }));
+      const halo = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.055, 6, 18), new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending, depthWrite: false }));
+      grp.add(core, shell, halo);
+    } else if (style === 'susanoo_lance') {
+      // RENJI SUSANOO U: Colossal 5.5m Violet Chidori Lightning Spear!
+      const lance = new THREE.Mesh(new THREE.ConeGeometry(0.46, 5.4, 5), new THREE.MeshBasicMaterial({ color: 0xb64dff, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending, depthWrite: false }));
+      lance.rotation.x = Math.PI / 2;
+      const core = new THREE.Mesh(new THREE.ConeGeometry(0.20, 5.0, 5), coreMat); core.rotation.x = Math.PI / 2;
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.08, 6, 16), new THREE.MeshBasicMaterial({ color: 0x7ef2ff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending }));
+      grp.add(lance, core, ring);
+    } else if (style === 'susanoo_arrow') {
+      // RENJI SUSANOO I: Massive 5.2m Black-Crimson Amaterasu Susanoo Arrow!
+      const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.52, 5.2, 4), new THREE.MeshBasicMaterial({ color: 0x120318, transparent: true, opacity: 0.96 }));
+      arrow.rotation.x = Math.PI / 2;
+      const flameEdge = new THREE.Mesh(new THREE.ConeGeometry(0.76, 5.5, 4), new THREE.MeshBasicMaterial({ color: 0xff2654, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending, depthWrite: false }));
+      flameEdge.rotation.x = Math.PI / 2;
+      const violetRing = new THREE.Mesh(new THREE.TorusGeometry(0.88, 0.09, 6, 16), new THREE.MeshBasicMaterial({ color: 0xc25cff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending }));
+      grp.add(arrow, flameEdge, violetRing);
+    } else if (style === 'starorb') {
+      // CHRONOS: Spinning Cosmic Star Shard!
+      const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.38, 0), new THREE.MeshBasicMaterial({ color: 0x6ceeff, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending }));
+      const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.20, 0), coreMat);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.04, 6, 16), new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending }));
+      grp.add(star, core, ring);
+    } else if (style === 'arrow' || style === 'frostflake' || style === 'spiritsword') {
       const len = style === 'frostflake' ? 2.1 : (style === 'spiritsword' ? 1.8 : 1.35);
       const rad = style === 'frostflake' ? 0.22 : (style === 'spiritsword' ? 0.14 : 0.11);
       const lance = new THREE.Mesh(new THREE.ConeGeometry(rad, len, 4), glowMat); lance.rotation.x = Math.PI / 2;
@@ -1760,6 +1787,256 @@ export class VfxManager3D {
     }
     this.scene.add(grp);
     return grp;
+  }
+
+  // ==================== NEW v9 VFX: SOLARIS KI BEAM & GIANT SPIRIT BOMB, SASUKE AMATERASU & SUSANOO, CHRONOS BLACK HOLE & SUPERNOVA ====================
+  spawnKiBeam(originPos, yaw, length = 18.0) {
+    const grp = new THREE.Group();
+    grp.position.set(originPos.x, originPos.y + 1.32, originPos.z);
+    grp.rotation.y = yaw;
+    const coreMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.98, blending: THREE.AdditiveBlending, depthWrite: false });
+    const outerMat = new THREE.MeshBasicMaterial({ color: 0x28c7ff, transparent: true, opacity: 0.82, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+    const core = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.65, length, 12, 1, true), coreMat);
+    core.rotation.x = Math.PI / 2; core.position.z = length * 0.5 + 0.8;
+    const outer = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.55, length, 14, 1, true), outerMat);
+    outer.rotation.x = Math.PI / 2; outer.position.z = length * 0.5 + 0.8;
+    const muzzle = new THREE.Mesh(new THREE.SphereGeometry(1.35, 14, 12), coreMat);
+    muzzle.position.z = 1.0;
+    const rings = [];
+    for (let i = 0; i < 6; i++) {
+      const r = new THREE.Mesh(new THREE.TorusGeometry(1.55 + (i % 2) * 0.35, 0.12, 6, 20), outerMat);
+      r.position.z = 2.0 + i * (length / 6.5);
+      grp.add(r); rings.push(r);
+    }
+    grp.add(outer, core, muzzle);
+    this.flashLight(originPos, 0x42e8ff, 12.0, 0.45);
+    this.addEffect(grp, 0.68, (p, dt) => {
+      const pulse = 1.0 + Math.sin(p * 36) * 0.12;
+      const fade = p < 0.65 ? 1.0 : (1 - (p - 0.65) / 0.35);
+      outer.scale.set(pulse * fade, 1, pulse * fade);
+      core.scale.set(fade, 1, fade);
+      outerMat.opacity = fade * 0.84; coreMat.opacity = fade * 0.98;
+      for (const r of rings) { r.position.z += dt * 14; r.rotation.z += dt * 8; }
+    });
+  }
+
+  // SOLARIS ULTIMATE (R): CONDENSE 10-METER COLOSSAL SPIRIT BOMB OVERHEAD & HURL AT ENEMY!
+  spawnSpiritBomb(casterPos, targetPos, chargeDelay = 0.72, impactDelay = 1.48) {
+    const grp = new THREE.Group();
+    const startP = new THREE.Vector3(casterPos.x, casterPos.y + 8.6, casterPos.z);
+    const endP = new THREE.Vector3(targetPos.x, 1.2, targetPos.z);
+
+    const sphereGrp = new THREE.Group();
+    sphereGrp.position.copy(startP);
+    const coreMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.98, blending: THREE.AdditiveBlending, depthWrite: false });
+    const midMat = new THREE.MeshBasicMaterial({ color: 0x24d2ff, transparent: true, opacity: 0.84, blending: THREE.AdditiveBlending, depthWrite: false });
+    const auraMat = new THREE.MeshBasicMaterial({ color: 0xffe46b, transparent: true, opacity: 0.56, blending: THREE.AdditiveBlending, wireframe: true, depthWrite: false });
+
+    const core = new THREE.Mesh(new THREE.SphereGeometry(2.8, 22, 18), coreMat);
+    const mid = new THREE.Mesh(new THREE.SphereGeometry(4.4, 22, 18), midMat);
+    const aura = new THREE.Mesh(new THREE.IcosahedronGeometry(5.1, 2), auraMat);
+    const ring1 = new THREE.Mesh(new THREE.TorusGeometry(5.6, 0.22, 8, 32), midMat);
+    const ring2 = new THREE.Mesh(new THREE.TorusGeometry(5.9, 0.16, 8, 32), auraMat);
+    ring2.rotation.x = Math.PI / 2;
+    sphereGrp.add(mid, core, aura, ring1, ring2);
+    sphereGrp.scale.setScalar(0.08);
+    grp.add(sphereGrp);
+
+    // 22 Gathering Energy Motes pulled from across the entire arena into the giant Spirit Bomb!
+    const motes = [];
+    const moteMat = new THREE.MeshBasicMaterial({ color: 0x7ef5ff, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false });
+    for (let i = 0; i < 22; i++) {
+      const m = new THREE.Mesh(this.geoOrb, moteMat);
+      const a = Math.random() * Math.PI * 2;
+      const r = 9.0 + Math.random() * 11.0;
+      const sy = 0.5 + Math.random() * 12.0;
+      m.position.set(startP.x + Math.cos(a) * r, sy, startP.z + Math.sin(a) * r);
+      m.scale.setScalar(0.42);
+      grp.add(m);
+      motes.push({ m, sx: m.position.x, sy: m.position.y, sz: m.position.z });
+    }
+
+    this.spawnMagicCircle(targetPos, 'plasma', 12.0, 2.2);
+    this.flashLight(startP, 0x38d8ff, 14.0, 0.8);
+
+    let detonated = false;
+    this.addEffect(grp, 2.55, (p, dt) => {
+      const age = p * 2.55;
+      aura.rotation.y += dt * 3.8; aura.rotation.x += dt * 2.2;
+      ring1.rotation.z += dt * 4.5; ring2.rotation.y -= dt * 5.0;
+
+      if (age < chargeDelay) {
+        // Phase 1: Condense giant 10m Spirit Bomb pulling energy from all around!
+        const t = easeOutQuad(age / chargeDelay);
+        sphereGrp.scale.setScalar(0.12 + t * 0.96);
+        for (const mt of motes) {
+          mt.m.position.x = THREE.MathUtils.lerp(mt.sx, startP.x, t);
+          mt.m.position.y = THREE.MathUtils.lerp(mt.sy, startP.y, t);
+          mt.m.position.z = THREE.MathUtils.lerp(mt.sz, startP.z, t);
+        }
+        moteMat.opacity = (1 - t * 0.5) * 0.95;
+      } else if (age < impactDelay) {
+        // Phase 2: Hurl the colossal roaring Spirit Bomb straight into the enemy!
+        const t = (age - chargeDelay) / Math.max(0.08, impactDelay - chargeDelay);
+        const accel = t * t;
+        sphereGrp.position.lerpVectors(startP, endP, accel);
+        sphereGrp.scale.setScalar(1.08 + Math.sin(age * 24) * 0.06);
+        moteMat.opacity = 0;
+      } else {
+        // Phase 3: CATACLYSMIC 18-METER SPIRIT BOMB DETONATION!
+        if (!detonated) {
+          detonated = true;
+          this.spawnPlungeShockwave(targetPos, 'plasma', 16.5);
+          this.spawnGroundCrater(targetPos, 'plasma', 13.5, 6.0);
+          this.spawnWindGust(targetPos, 0, 'plasma', 5.2, true);
+          this.flashLight(targetPos, 0x7ef5ff, 22.0, 0.72);
+        }
+        const f = Math.min(1, (age - impactDelay) / (2.55 - impactDelay));
+        sphereGrp.position.copy(endP);
+        sphereGrp.scale.setScalar(1.1 + f * 2.4);
+        coreMat.opacity = (1 - f) * 0.96;
+        midMat.opacity = (1 - f) * 0.80;
+        auraMat.opacity = (1 - f) * 0.52;
+      }
+    });
+  }
+
+  // RENJI (SASUKE) I: PITCH-BLACK AMATERASU FLAMES WITH CRIMSON-VIOLET EDGES!
+  spawnAmaterasuFlames(centerPos, radius = 4.6, duration = 4.5) {
+    const grp = new THREE.Group();
+    grp.position.set(centerPos.x, 0.05, centerPos.z);
+    const blackMat = new THREE.MeshBasicMaterial({ color: 0x050208, transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false });
+    const edgeMat = new THREE.MeshBasicMaterial({ color: 0xff2244, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+    const baseDisc = new THREE.Mesh(new THREE.CircleGeometry(radius, 24).rotateX(-Math.PI / 2), blackMat);
+    const baseRing = new THREE.Mesh(new THREE.RingGeometry(radius * 0.88, radius * 1.06, 24).rotateX(-Math.PI / 2), edgeMat);
+    baseRing.position.y = 0.03;
+    grp.add(baseDisc, baseRing);
+    const flames = [];
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2 + Math.random() * 0.4;
+      const r = Math.sqrt(Math.random()) * radius * 0.86;
+      const h = 1.6 + Math.random() * 2.2;
+      const fBlack = new THREE.Mesh(new THREE.ConeGeometry(0.42, h, 4), blackMat);
+      fBlack.position.set(Math.cos(a) * r, h * 0.5, Math.sin(a) * r);
+      const fRim = new THREE.Mesh(new THREE.ConeGeometry(0.54, h * 1.08, 4), edgeMat);
+      fRim.position.copy(fBlack.position);
+      grp.add(fRim, fBlack);
+      flames.push({ fBlack, fRim, phase: Math.random() * 6, baseH: h });
+    }
+    this.addEffect(grp, duration, (p, dt) => {
+      const t = p * duration;
+      const fade = p < 0.82 ? 1.0 : (1 - (p - 0.82) / 0.18);
+      blackMat.opacity = fade * 0.95; edgeMat.opacity = fade * 0.78;
+      for (const fl of flames) {
+        const sc = 0.82 + Math.sin(t * 14 + fl.phase) * 0.25;
+        fl.fBlack.scale.set(1, sc, 1); fl.fRim.scale.set(1, sc, 1);
+        fl.fBlack.rotation.y += dt * 3.0;
+      }
+    });
+  }
+
+  spawnSusanooAwakenBurst(originPos, yaw) {
+    this.spawnMagicCircle(originPos, 'uchiha', 13.0, 2.2);
+    this.spawnPlungeShockwave(originPos, 'uchiha', 14.5);
+    this.spawnElementalZone(originPos, 'uchiha', 5.2, 'bolt');
+    this.spawnSlash(new THREE.Vector3(originPos.x, originPos.y + 1.4, originPos.z), yaw, 'uchiha', 4.6, 0.18, true);
+    this.flashLight(originPos, 0xc25cff, 18.0, 0.65);
+  }
+
+  spawnSusanooWingQuake(originPos, radius = 9.0) {
+    this.spawnPlungeShockwave(originPos, 'uchiha', radius);
+    this.spawnWindGust(originPos, 0, 'uchiha', 4.0, true);
+    this.spawnGroundCrater(originPos, 'uchiha', radius * 0.85, 3.8);
+    this.flashLight(originPos, 0xd078ff, 14.0, 0.45);
+  }
+
+  // CHRONOS U: SPINNING 3D EVENT-HORIZON BLACK HOLE!
+  spawnBlackHole(centerPos, radius = 5.8, duration = 2.6) {
+    const grp = new THREE.Group();
+    grp.position.set(centerPos.x, 1.8, centerPos.z);
+    const core = new THREE.Mesh(new THREE.SphereGeometry(1.25, 18, 14), new THREE.MeshBasicMaterial({ color: 0x03030a }));
+    const discMat = new THREE.MeshBasicMaterial({ color: 0x52d8ff, transparent: true, opacity: 0.86, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+    const goldMat = new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+    const disc = new THREE.Mesh(new THREE.RingGeometry(1.35, radius * 0.86, 32), discMat);
+    disc.rotation.x = Math.PI * 0.42;
+    const goldRing = new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.12, 8, 28), goldMat);
+    goldRing.rotation.x = Math.PI * 0.35;
+    grp.add(core, disc, goldRing);
+    this.spawnMagicCircle(centerPos, 'cosmos', radius, duration);
+    let popped = false;
+    this.addEffect(grp, duration, (p, dt) => {
+      disc.rotation.z += dt * 7.5;
+      goldRing.rotation.z -= dt * 5.0;
+      const sc = p < 0.85 ? (0.4 + Math.min(1, p * 4) * 0.65) : (1.05 - (p - 0.85) * 5.5);
+      grp.scale.setScalar(Math.max(0.05, sc));
+      if (p >= 0.90 && !popped) {
+        popped = true;
+        this.spawnPlungeShockwave(centerPos, 'cosmos', radius * 1.25);
+        this.flashLight(centerPos, 0x6ceeff, 14.0, 0.42);
+      }
+    });
+  }
+
+  // CHRONOS I: GOLDEN CELESTIAL TIME-REWIND CLOCK FACE!
+  spawnTimeClockRewind(pos) {
+    const grp = new THREE.Group();
+    grp.position.set(pos.x, 0.08, pos.z);
+    const goldMat = new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+    const cyanMat = new THREE.MeshBasicMaterial({ color: 0x5ce8ff, transparent: true, opacity: 0.82, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+    const face = new THREE.Mesh(new THREE.RingGeometry(2.8, 3.3, 32).rotateX(-Math.PI / 2), goldMat);
+    const inner = new THREE.Mesh(new THREE.RingGeometry(1.5, 1.75, 24).rotateX(-Math.PI / 2), cyanMat);
+    const handLong = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.06, 2.7), goldMat); handLong.position.z = -1.2;
+    const handShort = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.06, 1.7), cyanMat); handShort.position.z = -0.75;
+    const handGrp1 = new THREE.Group(); handGrp1.add(handLong);
+    const handGrp2 = new THREE.Group(); handGrp2.add(handShort);
+    grp.add(face, inner, handGrp1, handGrp2);
+    this.addEffect(grp, 1.15, (p, dt) => {
+      handGrp1.rotation.y += dt * 14.0; // Spins counter-clockwise rewinding time!
+      handGrp2.rotation.y += dt * 5.2;
+      const fade = 1 - p;
+      goldMat.opacity = fade * 0.92; cyanMat.opacity = fade * 0.82;
+    });
+  }
+
+  // CHRONOS ULTIMATE (R): 18-METER GALAXY SUPERNOVA COLLAPSE!
+  spawnSupernova(centerPos) {
+    const grp = new THREE.Group();
+    grp.position.set(centerPos.x, 7.2, centerPos.z);
+    const galMat = new THREE.MeshBasicMaterial({ map: this.texCircle, color: 0x52c4ff, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+    const goldMat = new THREE.MeshBasicMaterial({ color: 0xffe266, transparent: true, opacity: 0.94, blending: THREE.AdditiveBlending, depthWrite: false });
+    const galaxy = new THREE.Mesh(this.geoPlane, galMat);
+    galaxy.rotation.x = -Math.PI / 2; galaxy.scale.setScalar(18.0);
+    const starCore = new THREE.Mesh(new THREE.SphereGeometry(1.8, 18, 14), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.98, blending: THREE.AdditiveBlending }));
+    const planets = [];
+    for (let i = 0; i < 6; i++) {
+      const pMesh = new THREE.Mesh(new THREE.SphereGeometry(0.42 + (i % 2) * 0.22, 10, 8), i % 2 === 0 ? goldMat : galMat);
+      grp.add(pMesh);
+      planets.push({ m: pMesh, a: (i / 6) * Math.PI * 2, r: 3.8 + i * 1.15 });
+    }
+    grp.add(galaxy, starCore);
+    this.spawnMagicCircle(centerPos, 'cosmos', 13.0, 2.2);
+    let boom = false;
+    this.addEffect(grp, 2.2, (p, dt) => {
+      galaxy.rotation.z += dt * 4.5;
+      const pull = p < 0.48 ? (1 - p * 1.8) : 0.1;
+      for (const pl of planets) {
+        pl.a += dt * (4.0 + p * 8.0);
+        const rr = Math.max(0.2, pl.r * pull);
+        pl.m.position.set(Math.cos(pl.a) * rr, Math.sin(pl.a * 2) * 0.6, Math.sin(pl.a) * rr);
+      }
+      if (p >= 0.48 && !boom) {
+        boom = true;
+        this.spawnPlungeShockwave(centerPos, 'cosmos', 15.5);
+        this.spawnGroundCrater(centerPos, 'cosmos', 12.5, 5.5);
+        this.flashLight(centerPos, 0x8ef5ff, 20.0, 0.68);
+      }
+      if (p >= 0.48) {
+        const f = (p - 0.48) / 0.52;
+        starCore.scale.setScalar(1.0 + f * 5.2);
+        starCore.material.opacity = (1 - f) * 0.96;
+        galMat.opacity = (1 - f) * 0.92;
+      }
+    });
   }
 
   spawnHealSparks(pos, colorHex = 0x4dff9e) {
