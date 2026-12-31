@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Aether Blade 3D — Vào Solo 1v1 Online Ngay</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      color: #eef5ff;
+      background:
+        radial-gradient(circle at 20% 20%, rgba(92, 225, 255, 0.22), transparent 45%),
+        radial-gradient(circle at 80% 80%, rgba(255, 198, 92, 0.18), transparent 45%),
+        linear-gradient(145deg, #091224 0%, #101c38 55%, #161433 100%);
+    }
+    .card {
+      width: 100%;
+      max-width: 440px;
+      background: rgba(13, 22, 44, 0.86);
+      border: 1px solid rgba(130, 210, 255, 0.32);
+      border-radius: 22px;
+      padding: 26px 22px;
+      box-shadow: 0 22px 60px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(14px);
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      background: rgba(74, 222, 128, 0.15);
+      border: 1px solid rgba(74, 222, 128, 0.45);
+      color: #86efac;
+      margin-bottom: 12px;
+    }
+    .badge.offline {
+      background: rgba(248, 113, 113, 0.16);
+      border-color: rgba(248, 113, 113, 0.48);
+      color: #fca5a5;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; }
+    h1 {
+      font-size: 26px;
+      font-weight: 900;
+      letter-spacing: 0.6px;
+      background: linear-gradient(90deg, #fff6d1, #7be6ff);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 6px;
+    }
+    .sub { font-size: 13.5px; color: #a9c0df; line-height: 1.45; margin-bottom: 18px; }
+    .btn-play {
+      width: 100%;
+      padding: 15px 18px;
+      border: none;
+      border-radius: 14px;
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      color: #071222;
+      cursor: pointer;
+      background: linear-gradient(135deg, #ffe284 0%, #6ef2ff 100%);
+      box-shadow: 0 10px 26px rgba(110, 242, 255, 0.32);
+      transition: transform 0.12s ease, filter 0.12s ease;
+    }
+    .btn-play:active { transform: scale(0.98); filter: brightness(0.95); }
+    .divider {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 16px 0 12px;
+      color: #7c96bd;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+    }
+    .divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: rgba(140, 180, 235, 0.2); }
+    .room-row { display: flex; gap: 8px; }
+    input {
+      flex: 1;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(130, 200, 255, 0.28);
+      background: rgba(7, 13, 28, 0.8);
+      color: #fff;
+      font-size: 15px;
+      font-weight: 700;
+      outline: none;
+    }
+    input:focus { border-color: #7be6ff; }
+    .room-input { text-transform: uppercase; letter-spacing: 3px; text-align: center; }
+    .btn-join {
+      padding: 12px 16px;
+      border-radius: 12px;
+      border: 1px solid rgba(123, 230, 255, 0.48);
+      background: rgba(56, 189, 248, 0.2);
+      color: #dff6ff;
+      font-weight: 800;
+      font-size: 14px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .tips {
+      margin-top: 16px;
+      padding: 11px 13px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 12.5px;
+      color: #b7cae6;
+      line-height: 1.5;
+    }
+    .tips b { color: #ffe48d; }
+    details { margin-top: 14px; font-size: 12.5px; color: #8faad0; }
+    summary { cursor: pointer; user-select: none; }
+    .cfg-box { margin-top: 8px; display: flex; gap: 6px; }
+    .cfg-box input { font-size: 12px; font-weight: 500; padding: 9px 10px; }
+    .cfg-box button {
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: none;
+      background: rgba(255, 255, 255, 0.14);
+      color: #fff;
+      font-weight: 700;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div id="status-badge" class="badge"><span class="dot"></span><span id="status-txt">Đang kiểm tra máy chủ tốc độ cao...</span></div>
+    <h1>⚔ AETHER BLADE 3D</h1>
+    <p class="sub">Game Solo 1v1 3D Phong Cách Anime — 8 Tướng · 8 Chiêu Nộ Điện Ảnh · Chơi Ngay Trên Điện Thoại &amp; Máy Tính Không Cần Cài Đặt!</p>
+
+    <button id="btn-go" class="btn-play">⚔ VÀO CHƠI SOLO ONLINE NGAY</button>
+
+    <div class="divider">Hoặc vào thẳng phòng của bạn bè</div>
+    <div class="room-row">
+      <input id="room-code" class="room-input" type="text" maxlength="4" placeholder="MÃ 4 KÝ TỰ" />
+      <button id="btn-join" class="btn-join">Vào Solo</button>
+    </div>
+
+    <div class="tips">
+      <b>Mẹo chơi mượt trên điện thoại:</b> Xoay ngang màn hình · Bấm <b>🌐 Solo 1v1 Online</b> → <b>Tạo Phòng</b> hoặc <b>Ghép Nhanh</b>.<br />
+      <b>Phím PC:</b> <b>WASD</b> Di chuyển · <b>J / Chuột Trái</b> Đánh (Giữ = Trọng Kích) · <b>U / I / O</b> Chiêu · <b>R</b> Nộ · <b>L</b> Lướt Né · <b>Space</b> Nhảy.
+    </div>
+
+    <details>
+      <summary>⚙ Đổi địa chỉ Server (khi chủ phòng khởi động lại máy)</summary>
+      <div class="cfg-box">
+        <input id="srv-url" type="url" placeholder="https://....trycloudflare.com" />
+        <button id="btn-save-srv">Lưu</button>
+      </div>
+    </details>
+  </div>
+
+  <script>
+    // Địa chỉ Cloudflare Tunnel tốc độ cao mặc định (tự động cập nhật bởi Bat_Server_Online.bat)
+    const DEFAULT_SERVER_URL = 'https://studied-charging-sleeve-angeles.trycloudflare.com';
+    const STORAGE_KEY = 'ab3d_launcher_server';
+
+    const srvInput = document.getElementById('srv-url');
+    const roomInput = document.getElementById('room-code');
+    const badge = document.getElementById('status-badge');
+    const statusTxt = document.getElementById('status-txt');
+
+    function getServerUrl() {
+      const saved = (localStorage.getItem(STORAGE_KEY) || '').trim();
+      if (saved && /^https?:\/\//i.test(saved)) return saved.replace(/\/+$/, '');
+      return DEFAULT_SERVER_URL.replace(/\/+$/, '');
+    }
+
+    srvInput.value = getServerUrl();
+
+    async function checkHealth() {
+      const base = getServerUrl();
+      const t0 = performance.now();
+      try {
+        const res = await fetch(base + '/api/health', { cache: 'no-store' });
+        const data = await res.json();
+        const ms = Math.max(1, Math.round(performance.now() - t0));
+        if (data && data.ok) {
+          badge.classList.remove('offline');
+          statusTxt.textContent = `Server Online · Ping ${ms}ms · ${data.online || 0} người đang online`;
+          return;
+        }
+      } catch (_) {}
+      badge.classList.add('offline');
+      statusTxt.textContent = 'Chưa kết nối được Server — Nhờ chủ phòng bật Bat_Server_Online.bat';
+    }
+
+    function launchGame(roomCode) {
+      const base = getServerUrl();
+      const code = (roomCode || '').trim().toUpperCase().slice(0, 4);
+      const target = code ? `${base}/?room=${encodeURIComponent(code)}` : `${base}/`;
+      window.location.href = target;
+    }
+
+    document.getElementById('btn-go').addEventListener('click', () => launchGame(''));
+    document.getElementById('btn-join').addEventListener('click', () => launchGame(roomInput.value));
+    roomInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') launchGame(roomInput.value); });
+
+    document.getElementById('btn-save-srv').addEventListener('click', () => {
+      const val = srvInput.value.trim().replace(/\/+$/, '');
+      if (!/^https?:\/\//i.test(val)) {
+        alert('Vui lòng nhập link bắt đầu bằng https:// hoặc http://');
+        return;
+      }
+      localStorage.setItem(STORAGE_KEY, val);
+      checkHealth();
+    });
+
+    checkHealth();
+  </script>
+</body>
+</html>

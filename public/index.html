@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#1e6bb8" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="manifest.json" />
+  <title>Aether Blade 3D — Đấu Trường Solo Kỹ Năng Phong Cách Genshin</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "./vendor/three.module.js",
+      "three/addons/": "./vendor/addons/",
+      "@pixiv/three-vrm": "./vendor/three-vrm.module.js"
+    }
+  }
+  </script>
+</head>
+<body>
+  <!-- Full-Viewport 3D WebGL Mondstadt Arena -->
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Perfect Dodge Cyan Slow-Motion Vignette & Wuthering Waves Screen-Slash Flash -->
+  <div id="slowmo-fx"></div>
+  <div id="slash-cut-fx"></div>
+
+  <!-- Floating 3D->2D Damage Popups & Toasts -->
+  <div id="fx-layer"></div>
+  <div id="toast-wrap"></div>
+
+  <!-- Cinematic Elemental Burst Banner -->
+  <div id="burst-banner" class="hidden">
+    <div id="burst-banner-sub">KAEL · VIÊM ĐẾ PHÁP TƯỚNG</div>
+    <div id="burst-banner-title">BÌNH MINH THẦN HỎA</div>
+  </div>
+
+  <!-- ================= LOBBY / HERO SELECT OVERLAY ================= -->
+  <div id="lobby-ui">
+    <header class="lobby-top">
+      <div class="brand-box">
+        <div class="brand-emblem">✦</div>
+        <div>
+          <div class="brand-title">AETHER BLADE 3D</div>
+          <div class="brand-sub">MONDSTADT SKILL DUEL ARENA · 1V1 ONLINE</div>
+        </div>
+      </div>
+
+      <div class="lobby-top-right">
+        <input id="player-name-input" type="text" maxlength="20" placeholder="Tên Lữ Khách..." />
+        <div class="net-pill">
+          <span id="net-dot" class="net-dot"></span>
+          <span id="net-label">Đang nối...</span>
+          <span class="net-sep">·</span>
+          <span id="net-online-count">1 Online</span>
+        </div>
+        <button id="btn-toggle-sheathe" class="icon-pill" title="Cất sau lưng / Rút vũ khí">⚔ Rút</button>
+        <button id="btn-quality" class="icon-pill" title="Đổi mức đồ họa tối ưu FPS">⚡ Mượt</button>
+        <button id="btn-load-vrm" class="icon-pill" title="Nạp file .VRM anime riêng của bạn">📂 .VRM</button>
+        <input id="vrm-file-input" type="file" accept=".vrm,.glb" class="hidden" />
+        <button id="btn-photo-mode" class="icon-pill" title="Ngắm tướng 360° & Chụp ảnh">📷 360°</button>
+        <button id="btn-landscape" class="icon-pill" title="Bật Toàn Màn Hình & Khóa Xoay Ngang">⛶ Ngang</button>
+        <button id="btn-server-cfg" class="icon-pill" title="Đổi địa chỉ Server">SV</button>
+        <button id="btn-mute" class="icon-pill" title="Bật/Tắt âm thanh">🔊</button>
+      </div>
+    </header>
+
+    <!-- Left: Roster Strip -->
+    <aside class="lobby-left">
+      <div class="panel-label">CHỌN 1 TƯỚNG SOLO</div>
+      <div id="hero-roster" class="hero-roster"></div>
+    </aside>
+
+    <!-- Right: Hero Kit & Match Launch Panel -->
+    <aside class="lobby-right">
+      <div class="hero-info-card">
+        <div class="hero-info-head">
+          <span id="info-hero-el" class="hero-el-badge">NGUYÊN TỐ HỎA</span>
+          <span class="rotate-hint">↔ Kéo chuột để xoay 3D</span>
+        </div>
+        <h1 id="info-hero-name">Kael</h1>
+        <div id="info-hero-title" class="hero-subtitle">Xích Diệm Đại Kiếm Sĩ</div>
+        <p id="info-hero-desc" class="hero-desc"></p>
+        <div id="info-hero-stats" class="hero-stats-row"></div>
+        <div id="info-hero-skills" class="skill-preview-list"></div>
+      </div>
+
+      <div class="launch-card">
+        <div class="diff-row map-grid">
+          <span class="diff-caption">Bản đồ 360°:</span>
+          <button class="map-pill active" data-map="mondstadt">🌿 Mondstadt</button>
+          <button class="map-pill" data-map="huanglong">🏔 Hoàng Long</button>
+          <button class="map-pill" data-map="moonlit">🌙 Ánh Trăng</button>
+          <button class="map-pill" data-map="snowpeak">❄ Đỉnh Tuyết</button>
+        </div>
+        <div class="diff-row">
+          <span class="diff-caption">Độ khó AI:</span>
+          <button class="diff-pill" data-diff="easy">Dễ</button>
+          <button class="diff-pill active" data-diff="normal">Thường</button>
+          <button class="diff-pill" data-diff="hard">Khó</button>
+          <button class="diff-pill" data-diff="insane">Siêu Khó</button>
+        </div>
+
+        <div class="launch-btns">
+          <button id="btn-open-online" class="btn-primary online">🌐 SOLO 1V1 ONLINE</button>
+          <button id="btn-play-tower" class="btn-primary tower">🗼 LEO THÁP (Tầng 1/10)</button>
+          <button id="btn-play-ai" class="btn-primary ai">⚔ SOLO AI 3D</button>
+          <button id="btn-play-dojo" class="btn-secondary">🎯 PHÒNG TẬP DPS</button>
+        </div>
+      </div>
+    </aside>
+
+    <footer class="lobby-footer">
+      <span>PC: <b>WASD</b> Di chuyển · <b>J / Chuột Trái</b> Combo 4 Nhịp (Giữ = <b>Trọng Kích</b>) · <b>Space</b> Nhảy + Đánh = <b>Bổ Không</b> · <b>L / Chuột Phải</b> Lướt Né · <b>U / I / O</b> Kỹ Năng · <b>R / P</b> Chiêu Nộ · <b>Tab</b> Khóa Mục Tiêu</span>
+    </footer>
+  </div>
+
+  <!-- ================= COMBAT HUD ================= -->
+  <div id="combat-hud" class="hidden">
+    <!-- Top Duel Status Bars -->
+    <div class="hud-top">
+      <div class="fighter-bar p1">
+        <div class="fb-meta">
+          <span id="hud-p1-name" class="fb-name">Bạn · Kael</span>
+          <span id="hud-p1-immune" class="immune-pill hidden">🛡 MIỄN CHOÁNG</span>
+          <span id="hud-p1-hp-txt" class="fb-hp-txt">3950 / 3950</span>
+        </div>
+        <div class="hp-track">
+          <div id="hud-p1-hp" class="hp-fill p1"></div>
+          <div id="hud-p1-shield" class="shield-fill"></div>
+        </div>
+        <div class="sub-tracks">
+          <div class="stam-track"><div id="hud-p1-stam" class="stam-fill"></div></div>
+          <div class="en-track"><div id="hud-p1-en" class="en-fill"></div></div>
+        </div>
+      </div>
+
+      <div class="hud-center-box">
+        <div id="hud-mode-tag" class="mode-tag">⚔ SOLO AI</div>
+        <div id="hud-timer" class="timer-txt">00:00</div>
+        <div id="hud-fps" class="fps-txt">60 FPS</div>
+      </div>
+
+      <div class="fighter-bar p2">
+        <div class="fb-meta">
+          <span id="hud-p2-hp-txt" class="fb-hp-txt">3550 / 3550</span>
+          <span id="hud-p2-immune" class="immune-pill hidden">🛡 MIỄN CHOÁNG</span>
+          <span id="hud-p2-name" class="fb-name">AI Raijin</span>
+        </div>
+        <div class="hp-track">
+          <div id="hud-p2-hp" class="hp-fill p2"></div>
+          <div id="hud-p2-shield" class="shield-fill"></div>
+        </div>
+        <div class="sub-tracks">
+          <div class="stam-track"><div id="hud-p2-stam" class="stam-fill p2"></div></div>
+          <div class="en-track"><div id="hud-p2-en" class="en-fill p2"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Live Dojo DPS & 4-Beat Combo Rhythm Analytics Panel -->
+    <div id="dojo-dps-panel" class="dojo-dps-panel hidden">
+      <div class="dps-head">
+        <span>📊 PHÒNG TẬP DPS</span>
+        <button id="btn-dps-reset" class="dps-reset-btn">↻</button>
+      </div>
+      <div class="dps-grid">
+        <div><small>DPS</small><b id="dps-val">0</b></div>
+        <div><small>TỔNG ST</small><b id="dps-total">0</b></div>
+        <div><small>MAX HIT</small><b id="dps-combo">0</b></div>
+        <div><small>ĐÒN CUỐI</small><b id="dps-last">0</b></div>
+      </div>
+      <div class="rhythm-bar">
+        <span class="rbeat" data-beat="1">1</span>
+        <span class="rbeat" data-beat="2">2</span>
+        <span class="rbeat" data-beat="3">3</span>
+        <span class="rbeat" data-beat="4">4</span>
+      </div>
+    </div>
+
+    <!-- Live Esports Combo Scaling Counter -->
+    <div id="combo-counter" class="combo-counter hidden">
+      <div id="combo-hits" class="combo-hits">4 HITS</div>
+      <div id="combo-scale" class="combo-scale">Sát thương: 76%</div>
+    </div>
+
+    <!-- Top-Right Utility Controls -->
+    <div class="hud-utils">
+      <button id="btn-lock" class="util-btn active">🎯 Đã Khóa</button>
+      <button id="btn-cam-reset" class="util-btn">🎥 Cam 10.5m</button>
+      <button id="btn-hud-landscape" class="util-btn">⛶ Ngang</button>
+      <div id="dojo-tools" class="hidden">
+        <button id="btn-dojo-energy" class="util-btn accent">⚡ Đầy Nộ</button>
+      </div>
+      <button id="btn-exit-match" class="util-btn danger">✕ Thoát</button>
+    </div>
+
+    <!-- Active Spirit Avatar Empowerment Indicator -->
+    <div id="hud-awake-badge" class="awake-badge hidden">✦ VIÊM ĐẾ PHÁP TƯỚNG 14.0s</div>
+
+    <!-- Bottom-Left Dynamic Floating Virtual Joystick Zone -->
+    <div id="joystick-zone">
+      <div id="joystick-base">
+        <div id="joystick-knob"></div>
+      </div>
+      <div class="joy-hint">Di chuyển</div>
+    </div>
+
+    <!-- Bottom-Right Genshin-Style Circular Action & Skill Cluster -->
+    <div class="combat-controls">
+      <div class="skill-arc">
+        <button id="btn-skill-0" class="act-btn skill">
+          <span class="key-badge">U</span>
+          <span id="lbl-skill-0" class="act-lbl">Skill 1</span>
+          <span id="cd-skill-0" class="cd-mask hidden">0.0</span>
+        </button>
+        <button id="btn-skill-1" class="act-btn skill">
+          <span class="key-badge">I</span>
+          <span id="lbl-skill-1" class="act-lbl">Skill 2</span>
+          <span id="cd-skill-1" class="cd-mask hidden">0.0</span>
+        </button>
+        <button id="btn-skill-2" class="act-btn skill">
+          <span class="key-badge">O</span>
+          <span id="lbl-skill-2" class="act-lbl">Skill 3</span>
+          <span id="cd-skill-2" class="cd-mask hidden">0.0</span>
+        </button>
+        <button id="btn-skill-3" class="act-btn burst">
+          <div id="burst-fill" class="burst-fill"></div>
+          <span class="key-badge">R/P</span>
+          <span id="lbl-skill-3" class="act-lbl">NỘ</span>
+          <span id="cd-skill-3" class="cd-mask hidden">0.0</span>
+        </button>
+      </div>
+
+      <div class="primary-cluster">
+        <button id="btn-dodge" class="act-btn dodge">
+          <span class="key-badge">L</span>
+          <span class="act-lbl">NÉ</span>
+          <span id="dodge-charges" class="charge-badge">3/3</span>
+        </button>
+        <button id="btn-jump" class="act-btn jump">
+          <span class="key-badge">Space</span>
+          <span class="act-lbl">NHẢY</span>
+        </button>
+        <button id="btn-attack" class="act-btn attack">
+          <span class="attack-icon">⚔</span>
+          <span id="attack-label" class="act-lbl">ĐÁNH</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= ONLINE 1V1 MODAL ================= -->
+  <div id="online-modal" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <h2>🌐 SOLO 1V1 ONLINE TRỰC TUYẾN</h2>
+      <p id="online-status-msg" class="modal-sub">Kết nối trực tiếp qua WebSocket độ trễ thấp!</p>
+      <div id="room-code-display" class="room-code-big hidden">ABCD</div>
+      <button id="btn-copy-invite" class="btn-primary online hidden" style="margin-bottom:10px;width:100%;">🔗 Chép Link Mời Solo (1 Chạm Vào Phòng)</button>
+
+      <div class="modal-actions-col">
+        <button id="btn-quick-match" class="btn-primary online">🌐 Ghép Trận Nhanh 1v1</button>
+        <button id="btn-create-room" class="btn-primary ai">🔑 Tạo Phòng Riêng (Mã 4 Ký Tự)</button>
+        <div class="join-room-row">
+          <input id="room-code-input" type="text" maxlength="4" placeholder="Nhập mã phòng (VD: A7K2)" />
+          <button id="btn-join-room" class="btn-secondary">Vào Phòng</button>
+        </div>
+        <button id="btn-close-online" class="btn-ghost">Đóng</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Floating Exit Photo / Free-Inspect Mode Pill -->
+  <button id="btn-exit-photo" class="exit-photo-pill hidden">✕ Hiện Giao Diện · Lăn/Kéo để Zoom 2.2m–22m</button>
+
+  <!-- Mobile Portrait Auto-Prompt to Lock Fullscreen Landscape -->
+  <div id="rotate-overlay" class="rotate-overlay">
+    <div class="rotate-card">
+      <div class="rotate-icon">📱 ↻</div>
+      <h2>XOAY NGANG ĐỂ CHƠI MƯỢT 3D</h2>
+      <p>Bấm nút bên dưới để ép điện thoại bật <b>Toàn Màn Hình + Xoay Ngang</b> ngay lập tức (kể cả khi đang khóa xoay):</p>
+      <button id="btn-force-landscape" class="btn-primary online" style="width:100%;padding:14px;font-size:15px;">⛶ BẤM XOAY NGANG TOÀN MÀN HÌNH</button>
+      <p class="rotate-hint-sub">💡 Nếu mở trong <b>Zalo / iPhone</b> mà không tự xoay: bấm dấu <b>⋯</b> chọn <b>Mở bằng Chrome / Safari</b>, tắt <b>Khóa xoay màn hình</b> trên điện thoại rồi xoay ngang máy.</p>
+      <button id="btn-dismiss-rotate" class="btn-ghost" style="margin-top:8px;">Bỏ qua (Tự xoay sau)</button>
+    </div>
+  </div>
+
+  <!-- ================= MATCH RESULT MODAL ================= -->
+  <div id="result-modal" class="modal-backdrop hidden">
+    <div class="modal-box result-box">
+      <h2 id="result-title" class="win">CHIẾN THẮNG!</h2>
+      <p id="result-sub" class="modal-sub">Trận đấu kết thúc sau 00:32</p>
+      <div class="modal-actions-row">
+        <button id="btn-rematch" class="btn-primary online">⚔ Đấu Lại Ngay</button>
+        <button id="btn-back-lobby" class="btn-secondary">Về Sảnh Chọn Tướng</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

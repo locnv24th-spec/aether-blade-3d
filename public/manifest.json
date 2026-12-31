@@ -1,0 +1,9 @@
+{
+  "name": "Aether Blade 3D — Solo 1v1 Online",
+  "short_name": "Aether Blade 3D",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#091224",
+  "theme_color": "#1e6bb8"
+}

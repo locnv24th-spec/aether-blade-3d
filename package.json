@@ -1,0 +1,17 @@
+{
+  "name": "aether-blade-3d",
+  "version": "2.1.0",
+  "description": "Aether Blade 3D — 3D Anime Skill-Based 1v1 Online Duel Arena",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "ws": "^8.23.4"
+  }
+}

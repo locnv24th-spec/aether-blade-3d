@@ -1,0 +1,1791 @@
+// Aether Blade 3D v4 — Wuthering Waves × Genshin Impact 3D Combat Engine
+// Fixes: 100% Foolproof Camera-Forward 360° WASD/Joystick Movement, Soft Non-Whipping Lock-On Camera,
+// Dual 360° Sealed Maps (Mondstadt & Huanglong), Wuthering Waves Parry KENG! + Hitstop Freeze-Frames,
+// and 4 Unique Hero Forte Mechanics (Kael Ember Clone, Raijin Thunder Clone + Time-Stop, Selene Frost Mark Laser, Sylph 3D Jade Dragon)!
+
+import * as THREE from 'three';
+import { ELEMENTS, HEROES } from './heroes-data.js';
+import { ARENA_RADIUS, buildWorld, createToonGradient, getGroundHeight } from './world-mondstadt.js';
+import { createHeroRig, setCustomVrmUrl } from './hero-rig-3d.js';
+import { SoundEngine, VfxManager3D } from './vfx-3d.js';
+
+const GRAVITY = 27.5;
+const PLAY_LIMIT = ARENA_RADIUS - 0.9;
+const UP_VEC = new THREE.Vector3(0, 1, 0);
+
+function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+function angleDiff(a, b) {
+  let d = b - a;
+  while (d > Math.PI) d -= Math.PI * 2;
+  while (d < -Math.PI) d += Math.PI * 2;
+  return d;
+}
+function lerpAngle(a, b, t) { return a + angleDiff(a, b) * Math.min(1, t); }
+
+export class CombatEngine3D {
+  constructor(canvas, callbacks) {
+    this.canvas = canvas;
+    this.cb = callbacks || {};
+    this.isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || ('ontouchstart' in window && window.innerWidth <= 1024);
+
+    this.renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: false, // Clean 1.0x hardware pipeline -> 45-60 FPS on Intel UHD 620 & Mobile!
+      powerPreference: 'high-performance',
+      alpha: false
+    });
+    this.qualityMode = localStorage.getItem('ab3d_quality') || 'smooth';
+    this._applyQuality();
+    this.renderer.setSize(window.innerWidth, window.innerHeight, false);
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.02;
+    this.renderer.shadowMap.enabled = false;
+
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.2, 540);
+    this.composer = null;
+    this.lobbyCamDist = 3.85;
+    this.lobbyCamYaw = 0;
+    this.lobbyCamPitch = 0.08;
+    this.lobbyWeaponDrawn = true; // Powerful badass combat stance drawn by default!
+    this.photoMode = false;
+    this.activeDomains = [];
+    this.activeObstacles = []; // Real 3D Terrain Rock Pillars (Atlas R!) that physically block movement & projectiles!
+    this.towerFloor = null;
+    this.dojoStats = { totalDmg: 0, maxCombo: 0, lastHit: 0, windowHits: [], dps: 0 };
+
+    this.toonGradient = createToonGradient();
+    this.mapId = localStorage.getItem('ab3d_map') || 'mondstadt';
+    this.world = buildWorld(this.scene, this.toonGradient, this.isMobile, this.mapId);
+    this.vfx = new VfxManager3D(this.scene);
+    this.sfx = new SoundEngine();
+
+    this.mode = 'lobby';
+    this.aiDifficulty = 'normal';
+    this.matchActive = false;
+    this.matchElapsed = 0;
+    this.matchEnded = false;
+    this.localSide = 'p1';
+
+    // Wide Cinematic Camera (NO whipping when running near opponent!)
+    this.camYaw = 0;
+    this.camPitch = 0.29;
+    this.camPreset = 'standard';
+    this.camDist = 10.5;
+    this.skillCamBoost = 0;
+    this.skillCamTimer = 0;
+    this.manualOrbitCooldown = 0;
+    this.lockOn = true;
+    this.camPos = new THREE.Vector3(0, 4.5, 11);
+    this.camLook = new THREE.Vector3(0, 1.4, 0);
+    this.camShake = 0;
+
+    this.burstCam = { active: false, timer: 0, duration: 0.96, fighter: null };
+
+    // Hitstop Freeze-Frame & Slow-Motion
+    this.hitstopTimer = 0;
+    this.slowMoTimer = 0;
+    this.slowMoScale = 1.0;
+
+    this.p1 = null;
+    this.p2 = null;
+    this.projectiles = [];
+    this.lobbyPreview = null;
+    this.lobbyHeroId = 'kael';
+
+    this.input = { moveX: 0, moveZ: 0, attackBuffer: 0 };
+    this.netSend = null;
+    this.netSyncAccum = 0;
+
+    // Scratch vectors for rock-solid camera-relative 360° movement
+    this._camFwd = new THREE.Vector3();
+    this._camRight = new THREE.Vector3();
+
+    this.lockReticle = new THREE.Mesh(
+      new THREE.RingGeometry(0.45, 0.58, 24),
+      new THREE.MeshBasicMaterial({ color: 0xffe266, side: THREE.DoubleSide, transparent: true, opacity: 0.88, depthTest: false })
+    );
+    this.lockReticle.visible = false;
+    this.scene.add(this.lockReticle);
+
+    this.time = 0;
+    this.lastFrameTs = performance.now();
+    this.fpsAccum = 0;
+    this.fpsFrames = 0;
+    this.fpsValue = 60;
+
+    this.setLobbyHero('kael');
+    window.addEventListener('resize', () => this.resize());
+    this._loop = this._loop.bind(this);
+    requestAnimationFrame(this._loop);
+  }
+
+  resize() {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    this.camera.aspect = w / Math.max(1, h);
+    this.camera.updateProjectionMatrix();
+    this.renderer.setSize(w, h, false);
+    if (this.composer) this.composer.setSize(w, h);
+  }
+
+  _applyQuality() {
+    const dpr = window.devicePixelRatio || 1;
+    const scale = this.qualityMode === 'fast' ? 0.80 : (this.qualityMode === 'high' ? Math.min(1.25, dpr) : Math.min(1.0, dpr));
+    this.renderer.setPixelRatio(scale);
+  }
+
+  cycleQualityMode() {
+    this.qualityMode = this.qualityMode === 'smooth' ? 'fast' : (this.qualityMode === 'fast' ? 'high' : 'smooth');
+    localStorage.setItem('ab3d_quality', this.qualityMode);
+    this._applyQuality();
+    this.resize();
+    return this.qualityMode;
+  }
+
+  toggleLobbyWeaponDrawn() {
+    this.lobbyWeaponDrawn = !this.lobbyWeaponDrawn;
+    if (this.lobbyWeaponDrawn) this.sfx.playDrawWeapon();
+    return this.lobbyWeaponDrawn;
+  }
+
+  setMap(mapId) {
+    const valid = ['mondstadt', 'huanglong', 'moonlit', 'snowpeak'];
+    const next = valid.includes(mapId) ? mapId : 'mondstadt';
+    if (next === this.mapId && this.world) return;
+    this.mapId = next;
+    localStorage.setItem('ab3d_map', next);
+    if (this.world) this.world.dispose();
+    this.world = buildWorld(this.scene, this.toonGradient, this.isMobile, this.mapId);
+  }
+
+  loadCustomVrm(heroId, blobUrl) {
+    setCustomVrmUrl(heroId, blobUrl);
+    if (this.mode === 'lobby') this.setLobbyHero(heroId);
+  }
+
+  setPhotoMode(enabled) {
+    this.photoMode = Boolean(enabled);
+  }
+
+  setLobbyHero(heroId) {
+    this.lobbyHeroId = HEROES[heroId] ? heroId : 'kael';
+    if (this.lobbyPreview) {
+      this.scene.remove(this.lobbyPreview.root);
+      if (this.lobbyPreview.dispose) this.lobbyPreview.dispose();
+      this.lobbyPreview = null;
+    }
+    this.clearFighters();
+    this.mode = 'lobby';
+    this.matchActive = false;
+    this.lockReticle.visible = false;
+
+    const rig = createHeroRig(this.lobbyHeroId, this.toonGradient, this.isMobile, this.scene);
+    rig.root.position.set(0, 0, 0);
+    rig.root.rotation.y = 0.22;
+    this.scene.add(rig.root);
+    this.lobbyPreview = rig;
+  }
+
+  clearFighters() {
+    if (this.p1) { this.scene.remove(this.p1.rig.root); if (this.p1.rig.dispose) this.p1.rig.dispose(); this.p1 = null; }
+    if (this.p2) { this.scene.remove(this.p2.rig.root); if (this.p2.rig.dispose) this.p2.rig.dispose(); this.p2 = null; }
+    for (const pr of this.projectiles) this.scene.remove(pr.mesh);
+    this.projectiles = [];
+    this.activeDomains = [];
+    this.activeObstacles = [];
+    this.vfx.clear();
+    this.burstCam.active = false;
+    this.hitstopTimer = 0;
+    this.slowMoTimer = 0;
+    this.slowMoScale = 1.0;
+    this.skillCamBoost = 0;
+    this.skillCamTimer = 0;
+  }
+
+  createFighter(heroId, name, isLocal, startX, startZ, startYaw) {
+    const hero = HEROES[heroId] || HEROES.kael;
+    const rig = createHeroRig(hero.id, this.toonGradient, this.isMobile, this.scene);
+    rig.root.position.set(startX, 0, startZ);
+    rig.root.rotation.y = startYaw;
+    this.scene.add(rig.root);
+
+    return {
+      hero, heroId: hero.id, name: name || hero.name, isLocal, rig,
+      x: startX, y: 0, z: startZ, vx: 0, vy: 0, vz: 0, yaw: startYaw, grounded: true,
+      hp: hero.stats.maxHp, maxHp: hero.stats.maxHp, atkMult: 1.0, shield: 0,
+      stamina: 100, maxStamina: 100, staminaDelay: 0,
+      energy: 35, maxEnergy: 100,
+      gcd: 0, weaponDrawnTimer: 0,
+      turnLean: 0, footstepIndex: -1, sprintWindTimer: 0,
+      charging: false, chargeTime: 0,
+      pendingEvents: [],
+      dodgeCharges: 3, maxDodge: 3, dodgeRegen: 0, dodgeIframes: 0, blinkVanish: 0, counterReady: false,
+      awakeTimer: 0, stunTimer: 0, stunImmunity: 0, hadStun: false,
+      frozenTimer: 0, // Deep Freeze (Selene R) or Time-Freeze (Raijin R)!
+      slowFactor: 1.0,
+      parryWindow: 0,
+      forteStacks: 0,
+      cloneTimer: 0,
+      clonePos: new THREE.Vector3(startX, 0, startZ),
+      frostMarks: 0,
+      comboCount: 0, comboDecayTimer: 0,
+      anim: 'idle', animTime: 0, animDuration: 0, actionLock: 0,
+      comboStep: 0, comboResetTimer: 0, plunging: false, plungeHeight: 0,
+      cds: [0, 0, 0, 0],
+      netX: startX, netY: 0, netZ: startZ, netYaw: startYaw,
+      aiThink: 0.4, aiStrafeDir: 1, aiStrafeTimer: 1.5, attackThreatTimer: 0
+    };
+  }
+
+  startMatch({ mode, selfHeroId, oppHeroId, selfName, oppName, aiDifficulty, localSide, towerFloor }) {
+    this.sfx.unlock();
+    if (this.lobbyPreview) {
+      this.scene.remove(this.lobbyPreview.root);
+      if (this.lobbyPreview.dispose) this.lobbyPreview.dispose();
+      this.lobbyPreview = null;
+    }
+    this.clearFighters();
+
+    this.mode = mode || 'ai';
+    this.towerFloor = towerFloor || null;
+    this.aiDifficulty = towerFloor ? towerFloor.diff : (aiDifficulty || 'normal');
+    this.localSide = localSide || 'p1';
+    this.matchActive = true;
+    this.matchEnded = false;
+    this.matchElapsed = 0;
+    this.lockOn = true;
+    this.dojoStats = { totalDmg: 0, maxCombo: 0, lastHit: 0, windowHits: [], dps: 0 };
+
+    if (towerFloor && towerFloor.mapId) this.setMap(towerFloor.mapId);
+
+    const p1Z = this.localSide === 'p1' ? 9.5 : -9.5;
+    const p2Z = -p1Z;
+    const p1Yaw = this.localSide === 'p1' ? Math.PI : 0;
+    const p2Yaw = this.localSide === 'p1' ? 0 : Math.PI;
+
+    this.p1 = this.createFighter(selfHeroId, selfName || 'Bạn', true, 0, p1Z, p1Yaw);
+    this.p2 = this.createFighter(oppHeroId, oppName || (mode === 'dojo' ? 'Hình Nộm Luyện Tập' : `AI ${HEROES[oppHeroId]?.name || 'Raijin'}`), false, 0, p2Z, p2Yaw);
+
+    if (towerFloor) {
+      this.p2.maxHp = Math.round(this.p2.maxHp * (towerFloor.hpMult || 1.0));
+      this.p2.hp = this.p2.maxHp;
+      this.p2.atkMult = towerFloor.atkMult || 1.0;
+    }
+    if (mode === 'dojo') this.p1.energy = 100;
+
+    this.camYaw = p1Yaw + Math.PI;
+    this.camPitch = 0.29;
+    this.camDist = this.getPresetDist();
+    this.camPos.set(this.p1.x + Math.sin(this.camYaw) * this.camDist, 4.6, this.p1.z + Math.cos(this.camYaw) * this.camDist);
+    this.camLook.set(this.p2.x, 1.4, this.p2.z);
+
+    if (this.cb.onMatchStarted) this.cb.onMatchStarted({ p1: this.p1, p2: this.p2, mode: this.mode, towerFloor: this.towerFloor });
+  }
+
+  resetDojoStats() {
+    this.dojoStats = { totalDmg: 0, maxCombo: 0, lastHit: 0, windowHits: [], dps: 0 };
+  }
+
+  getPresetDist() {
+    if (this.camPreset === 'wide') return 17.0;
+    if (this.camPreset === 'close') return 4.2;
+    return 10.5;
+  }
+
+  cycleCameraPreset() {
+    if (this.camPreset === 'standard') this.camPreset = 'wide';
+    else if (this.camPreset === 'wide') this.camPreset = 'close';
+    else this.camPreset = 'standard';
+    this.camDist = this.getPresetDist();
+    return this.camPreset;
+  }
+
+  orbitCamera(dx, dy) {
+    if (this.mode === 'lobby') {
+      this.lobbyCamYaw -= dx * 0.008;
+      this.lobbyCamPitch = clamp(this.lobbyCamPitch + dy * 0.005, -0.25, 0.72);
+      return;
+    }
+    this.camYaw -= dx * 0.0055;
+    this.camPitch = clamp(this.camPitch + dy * 0.0042, 0.04, 1.02);
+    this.manualOrbitCooldown = 1.8;
+  }
+
+  zoomCamera(delta) {
+    if (this.mode === 'lobby') {
+      this.lobbyCamDist = clamp(this.lobbyCamDist + delta * 0.004, 1.8, 12.0);
+      return;
+    }
+    this.camDist = clamp(this.camDist + delta * 0.007, 2.2, 22.0);
+  }
+  toggleLockOn() { this.lockOn = !this.lockOn; return this.lockOn; }
+  triggerSkillCamPullback(extraDist = 3.0, duration = 1.25) {
+    this.skillCamBoost = Math.max(this.skillCamBoost, extraDist);
+    this.skillCamTimer = Math.max(this.skillCamTimer, duration);
+  }
+
+  // ---------- Wuthering Waves Parry Clash Check! ----------
+  tryParry(defender, attacker) {
+    if (!defender || !attacker || attacker.parryWindow <= 0) return false;
+    const dist = Math.hypot(attacker.x - defender.x, attacker.z - defender.z);
+    if (dist > 6.2) return false;
+
+    attacker.parryWindow = 0;
+    attacker.actionLock = 1.15;
+    attacker.stunTimer = 1.10;
+    attacker.anim = 'stun'; attacker.animTime = 0; attacker.animDuration = 1.10;
+    // Knock attacker back
+    const dx = attacker.x - defender.x; const dz = attacker.z - defender.z;
+    const d = Math.hypot(dx, dz) || 1;
+    attacker.vx = (dx / d) * 14.0; attacker.vz = (dz / d) * 14.0;
+
+    defender.dodgeIframes = 0.55;
+    defender.energy = Math.min(defender.maxEnergy, defender.energy + 25);
+    defender.stamina = Math.min(defender.maxStamina, defender.stamina + 35);
+    defender.counterReady = true;
+
+    const mid = new THREE.Vector3((defender.x + attacker.x) * 0.5, defender.y, (defender.z + attacker.z) * 0.5);
+    this.vfx.spawnParryClash(mid);
+    this.sfx.playParry();
+    this.hitstopTimer = 0.11; // Crisp Wuthering Waves Parry Freeze!
+    this.camShake = 0.52;
+    if (this.cb.onSlashFlash) this.cb.onSlashFlash('#ffe45c');
+    this.spawnPopup(mid.x, mid.y + 2.3, mid.z, '⚔ PHẢN KIẾM KENG!', '#ffe45c', true);
+    return true;
+  }
+
+  // ---------- Player Actions ----------
+  requestAttack() {
+    if (!this.matchActive || this.matchEnded || !this.p1) return;
+    this.sfx.unlock();
+    const f = this.p1;
+    if (f.stunTimer > 0) return;
+
+    if (this.p2 && this.tryParry(f, this.p2)) return;
+
+    if (!f.grounded && f.y > 1.15 && !f.plunging) {
+      this.startPlungeAttack(f);
+      return;
+    }
+    if (f.actionLock > 0.06) { this.input.attackBuffer = 0.22; return; }
+    this.executeBasicAttack(f, this.p2);
+  }
+
+  // ---------- CHARGED ATTACK (TRỌNG KÍCH — Hold Attack Button/Mouse/J >= 0.36s!) ----------
+  beginChargeAttack() {
+    if (!this.matchActive || this.matchEnded || !this.p1) return;
+    const f = this.p1;
+    if (f.stunTimer > 0 || !f.grounded || f.actionLock > 0.08 || f.stamina < 20) return;
+    this.sfx.unlock();
+    if (f.weaponDrawnTimer <= 0.05) this.sfx.playDrawWeapon();
+    f.weaponDrawnTimer = 2.8;
+    f.charging = true;
+    f.chargeTime = 0;
+    f.anim = 'charging';
+    f.animTime = 0;
+    f.animDuration = 0.55;
+    this.sfx.playChargeHum();
+    this.vfx.spawnChargeBurstAura(new THREE.Vector3(f.x, f.y, f.z), f.hero.element);
+  }
+
+  releaseChargeAttack() {
+    const f = this.p1;
+    if (!f || !f.charging) return;
+    const held = f.chargeTime;
+    f.charging = false;
+    f.chargeTime = 0;
+    if (held >= 0.32 && f.stamina >= 18) {
+      this.executeChargedAttack(f, this.p2);
+    } else {
+      this.requestAttack();
+    }
+  }
+
+  executeChargedAttack(f, opp) {
+    this.faceTarget(f, opp);
+    f.stamina = Math.max(0, f.stamina - 22); f.staminaDelay = 0.90;
+    f.weaponDrawnTimer = 3.2;
+    f.pendingEvents = [];
+    f.anim = 'charged_release'; f.animTime = 0; f.animDuration = 0.56; f.actionLock = 0.38;
+    f.attackThreatTimer = 0.42; f.parryWindow = 0.32;
+    f.comboStep = 0;
+    this.sfx.playChargedRelease();
+
+    const dirX = Math.sin(f.yaw); const dirZ = Math.cos(f.yaw);
+    const awakeBonus = f.awakeTimer > 0 ? 1.24 : 1.0;
+    const dmg = Math.round(f.hero.stats.atk * (f.atkMult || 1.0) * 1.65 * awakeBonus);
+    const isDasher = f.heroId === 'kuro' || f.heroId === 'raijin' || f.heroId === 'sylph';
+    const isRanged = f.hero.stats.rangedBasic;
+
+    // Schedule EXACT Impact Event at p ~ 0.10s (when blade whips across!)
+    f.pendingEvents.push({
+      time: 0.10,
+      fired: false,
+      fn: () => {
+        const pos = new THREE.Vector3(f.x, f.y, f.z);
+        if (isRanged) {
+          this.vfx.spawnSlash(pos, f.yaw, f.hero.element, 1.85, 0.12, true);
+          this.spawnProjectile(f, opp, {
+            speed: 34, range: 18.0, dmg, stun: 0.45, knockback: 3.4,
+            style: f.hero.weaponType === 'spiritswords' ? 'swordwave' : 'frostflake',
+            heavy: true, applyMark: f.heroId === 'selene', label: '⚡ TRỌNG KÍCH!'
+          });
+        } else {
+          if (isDasher) {
+            f.vx = dirX * 16.5; f.vz = dirZ * 16.5;
+          } else {
+            f.vx = dirX * 7.5; f.vz = dirZ * 7.5;
+          }
+          this.vfx.spawnSlash(pos, f.yaw, f.hero.element, 2.35, 0.08, true);
+          this.vfx.spawnGroundCrater(new THREE.Vector3(f.x + dirX * 2.5, 0, f.z + dirZ * 2.5), f.hero.element, 4.2, 3.0);
+          this.spawnProjectile(f, opp, {
+            speed: 26, range: 15.0, dmg: Math.round(dmg * 0.55), stun: 0.25, knockback: 2.8,
+            style: 'swordwave', heavy: true, label: '⚡ TRỌNG KÍCH!'
+          });
+          if (opp && (f.isLocal || this.mode !== 'online') && Math.hypot(opp.x - f.x, opp.z - f.z) <= f.hero.stats.attackRange + 2.2) {
+            this.applyDamage(f, opp, dmg, 0.48, 4.0, true, '⚡ TRỌNG KÍCH!');
+            if (f.heroId === 'nyx') {
+              const drain = Math.round(f.maxHp * 0.05);
+              f.hp = Math.min(f.maxHp, f.hp + drain);
+              if (f.isLocal) this.spawnPopup(f.x, f.y + 2.2, f.z, `+${drain}`, '#ff6e85', false);
+            }
+          }
+        }
+        this.camShake = Math.max(this.camShake, 0.28);
+      }
+    });
+  }
+
+  requestJump() {
+    if (!this.matchActive || this.matchEnded || !this.p1) return;
+    this.sfx.unlock();
+    const f = this.p1;
+    if (f.stunTimer > 0 || f.plunging || !f.grounded) return;
+    const boost = (f.heroId === 'sylph' && f.awakeTimer > 0) ? 1.30 : 1.0;
+    f.vy = f.hero.stats.jumpPower * boost;
+    f.grounded = false; f.actionLock = 0;
+    f.anim = 'jump_up'; f.animTime = 0; f.animDuration = 0.45;
+    this.sfx.playJump();
+    this.vfx.spawnMagicCircle(new THREE.Vector3(f.x, f.y, f.z), f.hero.element, 1.4, 0.36);
+  }
+
+  requestDodge() {
+    if (!this.matchActive || this.matchEnded || !this.p1) return;
+    this.sfx.unlock();
+    this.executeDodge(this.p1, this.p2, this.input.moveX, this.input.moveZ);
+  }
+
+  requestSkill(slotIdx) {
+    if (!this.matchActive || this.matchEnded || !this.p1) return;
+    this.sfx.unlock();
+    this.executeSkill(this.p1, this.p2, slotIdx);
+  }
+
+  faceTarget(attacker, target) {
+    if (!target) return;
+    const dx = target.x - attacker.x; const dz = target.z - attacker.z;
+    if (dx * dx + dz * dz > 0.01) attacker.yaw = Math.atan2(dx, dz);
+  }
+
+  // Compute 100% foolproof screen-relative XZ vector from camera look direction!
+  getCameraRelativeDir(moveX, moveZ) {
+    this.camera.getWorldDirection(this._camFwd);
+    this._camFwd.y = 0;
+    if (this._camFwd.lengthSq() < 0.0001) this._camFwd.set(0, 0, -1);
+    this._camFwd.normalize();
+    this._camRight.crossVectors(this._camFwd, UP_VEC).normalize();
+    // moveZ = -1 (W / Joystick UP) -> +camFwd (straight into screen!)
+    // moveX = +1 (D / Joystick RIGHT) -> +camRight (straight right on screen!)
+    const wx = this._camFwd.x * (-moveZ) + this._camRight.x * moveX;
+    const wz = this._camFwd.z * (-moveZ) + this._camRight.z * moveX;
+    const len = Math.hypot(wx, wz) || 1;
+    return { x: wx / len, z: wz / len };
+  }
+
+  startPlungeAttack(f) {
+    if (f.stamina < 16) return;
+    f.stamina = Math.max(0, f.stamina - 18); f.staminaDelay = 0.85;
+    f.plunging = true; f.plungeHeight = f.y; f.vy = -27.5;
+    f.vx *= 0.25; f.vz *= 0.25;
+    f.anim = 'plunge'; f.animTime = 0; f.animDuration = 0.9; f.actionLock = 0.42;
+    f.attackThreatTimer = 0.36; f.parryWindow = 0.32;
+    this.sfx.playSlash(3);
+    this.vfx.spawnSlash(new THREE.Vector3(f.x, f.y, f.z), f.yaw, f.hero.element, 1.45, 0.3, true);
+  }
+
+  onPlungeLand(f, opp) {
+    f.plunging = false;
+    const heightBonus = clamp(f.plungeHeight / 5.5, 0.72, 1.60);
+    const awakeBonus = (f.heroId === 'sylph' && f.awakeTimer > 0) ? 1.38 : (f.awakeTimer > 0 ? 1.20 : 1.0);
+    const radius = 5.4 + (f.awakeTimer > 0 ? 1.2 : 0);
+    const dmg = Math.round(f.hero.stats.atk * 1.72 * heightBonus * awakeBonus);
+    this.vfx.spawnPlungeShockwave(new THREE.Vector3(f.x, f.y, f.z), f.hero.element, radius);
+    if (f.heroId === 'sylph') {
+      f.forteStacks = Math.min(3, f.forteStacks + 1);
+      this.vfx.spawnJadeSpearRing(new THREE.Vector3(f.x, f.y, f.z), radius * 0.85);
+    }
+    this.sfx.playPlunge(); this.camShake = Math.max(this.camShake, 0.44);
+    if (f.isLocal) this.triggerSkillCamPullback(2.6, 0.85);
+    f.actionLock = 0.26; f.anim = 'strike4'; f.animTime = 0.14; f.animDuration = 0.36;
+
+    if (f.isLocal) {
+      this.spawnPopup(f.x, f.y + 2.2, f.z, 'BỔ KHÔNG!', ELEMENTS[f.hero.element].lightHex, true);
+      if (this.mode === 'online' && this.netSend) this.netSend({ type: 'fx', kind: 'plunge_land', x: f.x, y: f.y, z: f.z, radius, el: f.hero.element });
+      if (opp && Math.hypot(opp.x - f.x, opp.z - f.z) <= radius) this.applyDamage(f, opp, dmg, 0.46, 3.6, true, 'BỔ KHÔNG!');
+    } else if (this.mode !== 'online' && opp && Math.hypot(opp.x - f.x, opp.z - f.z) <= radius) {
+      this.applyDamage(f, opp, dmg, 0.46, 3.6, true, 'BỔ KHÔNG!');
+    }
+  }
+
+  executeBasicAttack(f, opp) {
+    this.faceTarget(f, opp);
+    if (f.weaponDrawnTimer <= 0.05) this.sfx.playDrawWeapon();
+    f.weaponDrawnTimer = 2.6; // Auto-sheathes smoothly behind back after 2.6s of free running/idle!
+    f.pendingEvents = [];
+
+    const step = f.comboStep % 4;
+    const cadence = f.hero.stats.comboCadence[step];
+    const mult = f.hero.stats.comboMult[step];
+    const isCounter = f.counterReady;
+    f.counterReady = false;
+
+    f.comboStep = (step + 1) % 4;
+    f.comboResetTimer = 1.35;
+    // Play full 3-phase keyframe martial-arts clip (Wind-up -> Exact Impact -> Follow-Through!)
+    f.anim = `strike${step + 1}`;
+    f.animTime = 0;
+    f.animDuration = Math.max(0.44, cadence * 1.42);
+    f.actionLock = cadence * 0.80;
+    f.attackThreatTimer = 0.34;
+    if (step === 3) f.parryWindow = 0.30;
+
+    const lunge = f.hero.stats.rangedBasic ? (step === 3 ? -1.8 : 0.3) : (step === 3 ? 4.4 : 2.5);
+    f.vx = Math.sin(f.yaw) * lunge; f.vz = Math.cos(f.yaw) * lunge;
+
+    const heavy = step === 3 || isCounter;
+    const awakeBonus = f.awakeTimer > 0 ? 1.24 : 1.0;
+    const counterBonus = isCounter ? 1.48 : 1.0;
+    const dmg = Math.round(f.hero.stats.atk * (f.atkMult || 1.0) * mult * awakeBonus * counterBonus);
+    const impactDelay = (f.hero.weaponType === 'greatsword' || f.hero.weaponType === 'scythe') ? 0.11 : 0.085;
+
+    // ANIMATION-EVENT SYNC: Fire Slash VFX, Sword Wave, Sound & Hit EXACTLY as the blade sweeps through the strike arc!
+    f.pendingEvents.push({
+      time: impactDelay,
+      fired: false,
+      fn: () => {
+        if (f.stunTimer > 0 || f.hp <= 0) return;
+        this.sfx.playSlash(step, f.hero.weaponType);
+
+        if (f.heroId === 'raijin' && f.cloneTimer > 0 && opp && (f.isLocal || this.mode !== 'online')) {
+          this.vfx.spawnQuickSlash(f.clonePos, Math.atan2(opp.x - f.clonePos.x, opp.z - f.clonePos.z), 'electro', 1.25, 0.3);
+          if (Math.hypot(opp.x - f.clonePos.x, opp.z - f.clonePos.z) < 8.5) {
+            this.applyDamage(f, opp, Math.round(dmg * 0.28), 0, 0.3, false, '⚡ ẢNH LÔI', true);
+          }
+        }
+
+        if (f.hero.stats.rangedBasic) {
+          const isFinisher = step === 3;
+          const projStyle = f.hero.weaponType === 'spiritswords' ? 'spiritsword' : (isFinisher ? 'frostflake' : 'arrow');
+          this.vfx.spawnSlash(new THREE.Vector3(f.x, f.y, f.z), f.yaw, f.hero.element, isFinisher ? 1.35 : 0.95, [0.14, -0.45, 0.05, 1.3][step], heavy);
+          if (step === 2) {
+            for (const off of [-0.07, 0.07]) {
+              this.spawnProjectile(f, opp, { speed: 29, range: f.hero.stats.attackRange + 3, dmg: Math.round(dmg * 0.56), stun: 0.08, knockback: 0.8, style: projStyle, yawOffset: off, heavy: false, isBasic: true });
+            }
+          } else {
+            this.spawnProjectile(f, opp, {
+              speed: isFinisher ? 32 : 28, range: f.hero.stats.attackRange + 4, dmg,
+              stun: heavy ? 0.22 : 0.06, knockback: heavy ? 2.0 : 0.8,
+              style: projStyle, heavy, applyMark: f.heroId === 'selene' && isFinisher,
+              label: isCounter ? '⚡ PHẢN KÍCH!' : null, isBasic: true
+            });
+          }
+          if (f.isLocal && this.mode === 'online' && this.netSend) this.netSend({ type: 'fx', kind: 'slash', x: f.x, y: f.y, z: f.z, yaw: f.yaw, el: f.hero.element, scale: 0.95, tilt: 0, heavy });
+          return;
+        }
+
+        // Exact Blade-Aligned 4-Stance Slash Angles + Giant Crescent Sword Wave on Hit 4!
+        const tilts = [0.22, -0.62, 0.04, 1.52];
+        const slashScale = (step === 3 ? 2.15 : (step === 2 ? 1.78 : 1.52)) * (f.awakeTimer > 0 ? 1.25 : 1.0);
+        this.vfx.spawnSlash(new THREE.Vector3(f.x, f.y, f.z), f.yaw, f.hero.element, slashScale, tilts[step], heavy);
+        if (f.hero.weaponType === 'dualblades' && (step === 1 || step === 3)) {
+          this.vfx.spawnSlash(new THREE.Vector3(f.x, f.y, f.z), f.yaw, f.hero.element, slashScale * 0.94, -tilts[step], heavy);
+        }
+        if (step === 3) {
+          this.spawnProjectile(f, opp, {
+            speed: 24, range: 13.5, dmg: Math.round(dmg * 0.45), stun: 0.16, knockback: 2.2,
+            style: 'swordwave', heavy: true, isBasic: true
+          });
+          this.vfx.spawnGroundCrater(new THREE.Vector3(f.x + Math.sin(f.yaw) * 2.4, 0, f.z + Math.cos(f.yaw) * 2.4), f.hero.element, 3.6, 2.6);
+        }
+        if (f.isLocal && this.mode === 'online' && this.netSend) this.netSend({ type: 'fx', kind: 'slash', x: f.x, y: f.y, z: f.z, yaw: f.yaw, el: f.hero.element, scale: slashScale, tilt: tilts[step], heavy });
+
+        if (f.heroId === 'kael' && f.awakeTimer > 0 && step !== 3) {
+          this.spawnProjectile(f, opp, {
+            speed: 25, range: 16.5, dmg: Math.round(dmg * 0.56), stun: 0.14, knockback: 2.0,
+            style: 'swordwave', heavy: false, label: '🔥 SÓNG KIẾM LỬA', isBasic: true
+          });
+        }
+
+        if (opp) {
+          const dist = Math.hypot(opp.x - f.x, opp.z - f.z);
+          const reach = f.hero.stats.attackRange + (f.awakeTimer > 0 ? 0.85 : 0) + (step === 3 ? 0.65 : 0);
+          if (dist <= reach && Math.abs(opp.y - f.y) < 3.0) {
+            if (f.isLocal || this.mode !== 'online') {
+              if (step === 3 && (f.heroId === 'kael' || f.heroId === 'sylph')) f.forteStacks = Math.min(3, f.forteStacks + 1);
+              if (f.heroId === 'nyx' && step === 3) f.hp = Math.min(f.maxHp, f.hp + Math.round(f.maxHp * 0.02));
+              this.applyDamage(f, opp, dmg, heavy ? 0.24 : 0.08, heavy ? 2.6 : 1.0, heavy, isCounter ? '⚡ PHẢN KÍCH!' : null, true);
+            }
+          }
+        }
+      }
+    });
+  }
+
+  // ---------- 7.0m TELEPORT BLINK DODGE (Camera-Relative 360°!) ----------
+  executeDodge(f, opp, moveX, moveZ) {
+    if (f.dodgeCharges <= 0 || f.stamina < 24) return false;
+    const brokeStun = f.stunTimer > 0;
+    f.dodgeCharges -= 1;
+    f.stamina = Math.max(0, f.stamina - 28); f.staminaDelay = 0.90;
+    f.stunTimer = 0;
+    if (brokeStun) f.stunImmunity = Math.max(f.stunImmunity, 2.5);
+    f.actionLock = 0.16; f.plunging = false; f.dodgeIframes = 0.42; f.blinkVanish = 0.09;
+    f.anim = 'dodge'; f.animTime = 0; f.animDuration = 0.28;
+
+    let dirX = 0, dirZ = 0;
+    if (Math.hypot(moveX, moveZ) > 0.12) {
+      const d = this.getCameraRelativeDir(moveX, moveZ);
+      dirX = d.x; dirZ = d.z;
+    } else {
+      dirX = Math.sin(f.yaw); dirZ = Math.cos(f.yaw);
+    }
+
+    let isPerfect = false;
+    if (opp && opp.attackThreatTimer > 0 && Math.hypot(opp.x - f.x, opp.z - f.z) < 7.8) isPerfect = true;
+    for (const pr of this.projectiles) {
+      if (pr.owner !== f && Math.hypot(pr.x - f.x, pr.z - f.z) < 4.4) { isPerfect = true; break; }
+    }
+
+    const fromPos = new THREE.Vector3(f.x, f.y, f.z);
+    let nx = f.x + dirX * 7.0; let nz = f.z + dirZ * 7.0;
+    const distC = Math.hypot(nx, nz);
+    if (distC > PLAY_LIMIT) { nx *= PLAY_LIMIT / distC; nz *= PLAY_LIMIT / distC; }
+    f.x = nx; f.z = nz;
+    f.yaw = Math.atan2(dirX, dirZ);
+    f.vx = dirX * 5.0; f.vz = dirZ * 5.0;
+
+    const toPos = new THREE.Vector3(f.x, f.y, f.z);
+    this.vfx.spawnTeleportBlink(fromPos, toPos, f.hero.element, isPerfect);
+    this.sfx.playTeleport(isPerfect);
+
+    if (brokeStun && f.isLocal) this.spawnPopup(f.x, f.y + 2.4, f.z, 'PHÁ CHOÁNG!', '#7ef9ff', true);
+    if (isPerfect) {
+      f.energy = Math.min(f.maxEnergy, f.energy + 22);
+      f.counterReady = true;
+      for (let i = 0; i < 3; i++) f.cds[i] = Math.max(0, f.cds[i] - 1.8);
+      if (f.isLocal) {
+        this.slowMoTimer = 0.68; this.slowMoScale = 0.26;
+        if (this.cb.onPerfectDodge) this.cb.onPerfectDodge();
+        this.spawnPopup(f.x, f.y + 2.3, f.z, '⚡ NÉ HOÀN HẢO!', '#7ef9ff', true);
+      }
+    }
+    if (f.isLocal && this.mode === 'online' && this.netSend) {
+      this.netSend({ type: 'dodge', fx: fromPos.x, fz: fromPos.z, x: f.x, y: f.y, z: f.z, el: f.hero.element, perfect: isPerfect });
+    }
+    return true;
+  }
+
+  // ---------- 16 UNIQUE WUTHERING WAVES FORTE SKILLS & BURSTS ----------
+  executeSkill(f, opp, slotIdx) {
+    const sk = f.hero.skills[slotIdx];
+    if (!sk || f.stunTimer > 0 || f.gcd > 0.01) return false;
+    if (!f.grounded && !sk.allowAir && slotIdx !== 3) return false;
+    if (f.cds[slotIdx] > 0.01) return false;
+    if (sk.energyCost && f.energy < sk.energyCost) return false;
+
+    this.faceTarget(f, opp);
+    if (f.weaponDrawnTimer <= 0.05) this.sfx.playDrawWeapon();
+    f.weaponDrawnTimer = 3.8;
+    f.gcd = 0.45;
+    f.cds[slotIdx] = sk.cd;
+    if (sk.energyCost) f.energy = 0;
+    else if (sk.energyGain) f.energy = Math.min(f.maxEnergy, f.energy + sk.energyGain);
+
+    f.plunging = false;
+    f.pendingEvents = [];
+    f.anim = slotIdx === 3 ? 'burst' : `skill${slotIdx + 1}`;
+    f.animTime = 0; f.animDuration = slotIdx === 3 ? sk.castTime : Math.max(0.48, sk.castTime * 1.45);
+    f.actionLock = sk.castTime * 0.78;
+    f.weaponDrawnTimer = 3.2;
+    f.attackThreatTimer = sk.castTime + 0.18;
+    if (slotIdx === 0 || slotIdx === 1) f.parryWindow = 0.30;
+
+    const awakeBonus = f.awakeTimer > 0 ? 1.24 : 1.0;
+    const dmg = Math.round(f.hero.stats.atk * (f.atkMult || 1.0) * sk.dmgMult * awakeBonus);
+    const dirX = Math.sin(f.yaw); const dirZ = Math.cos(f.yaw);
+    const canHit = (f.isLocal || this.mode !== 'online');
+
+    if (sk.shieldPct) f.shield = Math.min(f.maxHp * 0.35, f.shield + Math.round(f.maxHp * sk.shieldPct));
+    if (sk.healPct) {
+      const heal = Math.round(f.maxHp * sk.healPct);
+      f.hp = Math.min(f.maxHp, f.hp + heal);
+      if (f.isLocal) this.spawnPopup(f.x, f.y + 2.1, f.z, `+${heal}`, '#6effa8', false);
+    }
+
+    if (f.isLocal) this.triggerSkillCamPullback(slotIdx === 3 ? 3.4 : 2.6, slotIdx === 3 ? 2.2 : 1.15);
+
+    // ================= 4 COLOSSAL, WORLD-SHAKING, 100% DIFFERENT ELEMENTAL BURSTS (NO OLD SUSANOO!) =================
+    if (slotIdx === 3) {
+      f.awakeTimer = f.heroId === 'kael' ? 10.0 : 8.0;
+      f.dodgeIframes = 1.25;
+      this.sfx.playBurst(); this.camShake = 0.62;
+      this.world.triggerElementalSky(f.hero.element, 4.0);
+      if (this.cb.onSlashFlash) this.cb.onSlashFlash(ELEMENTS[f.hero.element].hex);
+
+      if (f.isLocal) {
+        // Crisp 0.42s anime close-up, then pulls out WIDE (18m) so you witness the ENTIRE colossal arena Ultimate!
+        this.burstCam = { active: true, timer: 0, duration: 0.42, fighter: f };
+        this.triggerSkillCamPullback(7.8, 3.0);
+        if (this.cb.onBurstBanner) this.cb.onBurstBanner(f.hero, sk);
+      }
+
+      const heroPos = new THREE.Vector3(f.x, f.y, f.z);
+      const tgtPos = opp ? new THREE.Vector3(opp.x, 0, opp.z) : new THREE.Vector3(f.x + dirX * 6.5, 0, f.z + dirZ * 6.5);
+
+      if (sk.type === 'burst_phoenix_flight') {
+        // KAEL R: 14-METER BLAZING SOLAR GREATSWORD + 6S LAVA DOMAIN + SHARK-FIN FLAME WAVES!
+        this.vfx.spawnColossalSolarSword(tgtPos);
+        this.activeDomains.push({
+          kind: 'lava', owner: f, target: opp, pos: tgtPos.clone(), radius: 9.2,
+          timer: 6.0, tickAccum: 0.6, dmgPerTick: Math.round(f.hero.stats.atk * 0.42)
+        });
+        if (opp && canHit && Math.hypot(opp.x - tgtPos.x, opp.z - tgtPos.z) <= 9.5) {
+          this.applyDamage(f, opp, Math.round(dmg * 0.85), sk.stun, sk.knockback, true, '☀ CỰ KIẾM MẶT TRỜI!');
+        }
+      } else if (sk.type === 'burst_murad_phantom' || sk.type === 'burst_dimension_cuts') {
+        // RAIJIN R: MURAD-STYLE "ẢO ẢNH LÔI TRẢM" — 5 Untargetable Phantom Star Blink-Slashes + Center Detonation!
+        const center = opp ? tgtPos.clone() : new THREE.Vector3(f.x + dirX * 5.5, 0, f.z + dirZ * 5.5);
+        const startPos = new THREE.Vector3(f.x, 0, f.z);
+        const starPts = [];
+        for (let k = 0; k < 5; k++) {
+          const a = f.yaw + (k / 5) * Math.PI * 2;
+          let sx = center.x + Math.sin(a) * 6.6;
+          let sz = center.z + Math.cos(a) * 6.6;
+          const dc = Math.hypot(sx, sz);
+          if (dc > PLAY_LIMIT) { sx *= PLAY_LIMIT / dc; sz *= PLAY_LIMIT / dc; }
+          starPts.push(new THREE.Vector3(sx, 0, sz));
+        }
+        f.dodgeIframes = 1.55;
+        f.blinkVanish = 1.25; // Completely untargetable phantom state!
+        f.actionLock = 1.28;
+        this.vfx.spawnMuradPhantomArena(center, starPts);
+
+        const order = [0, 2, 4, 1, 3];
+        const perHitDmg = Math.round(dmg * 0.19);
+        for (let s = 0; s < 5; s++) {
+          const ptFrom = s === 0 ? startPos : starPts[order[s - 1]];
+          const ptTo = starPts[order[s]];
+          f.pendingEvents.push({
+            time: 0.16 + s * 0.21,
+            fired: false,
+            fn: () => {
+              f.x = ptTo.x; f.z = ptTo.z;
+              this.faceTarget(f, opp);
+              this.vfx.spawnMuradPhantomStrike(ptFrom, ptTo, center);
+              this.sfx.playSlash(s % 4, 'dualblades');
+              this.camShake = Math.max(this.camShake, 0.24);
+              if (opp && canHit && Math.hypot(opp.x - center.x, opp.z - center.z) <= 9.5) {
+                this.applyDamage(f, opp, perHitDmg, 0.30, 0.6, false, `⚡ ẢO ẢNH ${s + 1}/5`, true);
+              }
+            }
+          });
+        }
+        // Final 5-way lightning detonation as Raijin materializes!
+        f.pendingEvents.push({
+          time: 1.22,
+          fired: false,
+          fn: () => {
+            f.blinkVanish = 0;
+            this.sfx.playParry();
+            this.vfx.spawnPlungeShockwave(center, 'electro', 10.5);
+            this.vfx.spawnGroundCrater(center, 'electro', 8.5, 4.5);
+            this.camShake = 0.56;
+            if (opp && canHit && Math.hypot(opp.x - center.x, opp.z - center.z) <= 9.8) {
+              this.applyDamage(f, opp, Math.round(dmg * 0.38), sk.stun, sk.knockback, true, '⚡ ẢO ẢNH BỘC PHÁT!');
+            }
+          }
+        });
+      } else if (sk.type === 'burst_celestial_ice') {
+        // SELENE R: 14M SNOWFLAKE MIRROR DOMAIN (6s SLOW) + 1.4s DEEP FREEZE ICE PRISON + 12M CRYSTAL SPIRE SHATTER!
+        this.vfx.spawnAbsoluteZeroDomain(tgtPos);
+        const heal = Math.round(f.maxHp * 0.12);
+        f.hp = Math.min(f.maxHp, f.hp + heal);
+        f.shield = Math.min(f.maxHp * 0.35, f.shield + Math.round(f.maxHp * 0.15));
+        if (f.isLocal) this.spawnPopup(f.x, f.y + 2.2, f.z, `+${heal} HP & KHIÊN BĂNG`, '#8ef5ff', false);
+        this.activeDomains.push({
+          kind: 'frost_domain', owner: f, target: opp, pos: tgtPos.clone(), radius: 13.5, timer: 6.0
+        });
+        if (opp && canHit && Math.hypot(opp.x - tgtPos.x, opp.z - tgtPos.z) <= 11.5) {
+          opp.frozenTimer = Math.max(opp.frozenTimer, 1.4);
+          opp.frostMarks = 3;
+          this.applyDamage(f, opp, dmg, 1.2, 3.2, true, '❄ TUYỆT ĐỐI LINH ĐỘ!');
+        }
+      } else if (sk.type === 'burst_rift_susanoo' || sk.type === 'burst_void_cleave') {
+        // KURO R: 1 SLASH TEARS 16M SPACE RIFT -> COLOSSAL SUSANOO ARM WITH 18M GREATBLADE SWEEPS ENTIRE ARENA!
+        this.sfx.playVoidSlash();
+        this.vfx.spawnSlash(heroPos, f.yaw, 'void', 2.4, 1.45, true);
+        this.vfx.spawnRiftSusanooArmSweep(heroPos, f.yaw);
+        const sweepCenter = new THREE.Vector3(f.x + dirX * 7.5, 0, f.z + dirZ * 7.5);
+        f.pendingEvents.push({
+          time: 0.96,
+          fired: false,
+          fn: () => {
+            this.sfx.playPlunge();
+            this.camShake = 0.68;
+            if (this.cb.onSlashFlash) this.cb.onSlashFlash('#ff2e74');
+            if (opp && canHit && Math.hypot(opp.x - sweepCenter.x, opp.z - sweepCenter.z) <= 14.5) {
+              this.applyDamage(f, opp, dmg, sk.stun, sk.knockback, true, '⚔ TAY SUSANOO QUÉT NGANG!');
+            }
+          }
+        });
+      } else if (sk.type === 'burst_myriad_swords') {
+        // AURELIA R: 20M GOLDEN SKY ARRAY + 36 GIANT SPIRIT SWORDS RAINING DOWN!
+        this.vfx.spawnMyriadSwordsArray(tgtPos);
+        if (opp && canHit && Math.hypot(opp.x - tgtPos.x, opp.z - tgtPos.z) <= 11.0) {
+          this.applyDamage(f, opp, dmg, sk.stun, sk.knockback, true, '✨ VẠN KIẾM QUY TÔNG!');
+        }
+      } else if (sk.type === 'burst_terrain_pillars' || sk.type === 'burst_planet_befall') {
+        // ATLAS R: GROUND SLAM ERUPTING 7 RANDOM PHYSICAL 3D ROCK TERRAIN OBSTACLES BLOCKING THE ARENA FOR 8s!
+        this.sfx.playMeteor();
+        const pillarsData = [];
+        let attempts = 0;
+        while (pillarsData.length < 7 && attempts < 80) {
+          attempts++;
+          const ang = Math.random() * Math.PI * 2;
+          const dist = 4.8 + Math.random() * 14.5;
+          const px = Math.cos(ang) * dist;
+          const pz = Math.sin(ang) * dist;
+          // Keep safe clearance around caster & avoid stacking pillars on each other
+          if (Math.hypot(px - f.x, pz - f.z) < 3.4) continue;
+          if (pillarsData.some(o => Math.hypot(px - o.x, pz - o.z) < 5.0)) continue;
+          pillarsData.push({ x: px, z: pz, r: 1.7 + Math.random() * 0.6, h: 4.5 + Math.random() * 3.2, timer: 8.0 });
+        }
+        this.vfx.spawnTerrainPillarsEruption(heroPos, pillarsData, 8.0);
+        for (const p of pillarsData) this.activeObstacles.push(p);
+        f.shield = Math.min(f.maxHp * 0.40, f.shield + Math.round(f.maxHp * 0.20));
+        if (opp && canHit && Math.hypot(opp.x - f.x, opp.z - f.z) <= 14.0) {
+          opp.frozenTimer = Math.max(opp.frozenTimer, 1.25);
+          this.applyDamage(f, opp, dmg, sk.stun, sk.knockback, true, '⛰ ĐỊA HÌNH NHAM TRỤ!');
+        }
+      } else if (sk.type === 'burst_blood_moon') {
+        // NYX R: 18M BLOOD MOON + 16M COLOSSAL CRIMSON SCYTHE SWEEP + 18% LIFESTEAL!
+        this.sfx.playBloodScythe();
+        this.vfx.spawnBloodMoonJudgment(tgtPos, f.yaw);
+        if (opp && canHit && Math.hypot(opp.x - tgtPos.x, opp.z - tgtPos.z) <= 11.5) {
+          this.applyDamage(f, opp, dmg, sk.stun, sk.knockback, true, '🌙 HUYẾT NGUYỆT PHÁN XÉT!');
+          const drain = Math.round(f.maxHp * (sk.lifestealPct || 0.18));
+          f.hp = Math.min(f.maxHp, f.hp + drain);
+          if (f.isLocal) this.spawnPopup(f.x, f.y + 2.3, f.z, `+${drain} HÚT MÁU`, '#ff6e85', true);
+        }
+      } else {
+        // SYLPH R: DRAW GIANT 18M MAGIC CIRCLE -> SOAR 14M SKY-HIGH -> METEOR SLAM LAUNCHING ENEMY SKY-HIGH!
+        const slamCenter = tgtPos.clone();
+        this.vfx.spawnSkyHighCircleSlam(slamCenter, 0.72);
+        f.vy = 23.5; // Soar SKY-HIGH (14m+ up!)
+        f.grounded = false;
+        f.actionLock = 0.95;
+        // Mid-air glide right over the target center, then crush straight down!
+        f.pendingEvents.push({
+          time: 0.44,
+          fired: false,
+          fn: () => {
+            f.x = slamCenter.x; f.z = slamCenter.z;
+            f.vy = -34.0;
+            f.anim = 'plunge';
+          }
+        });
+        f.pendingEvents.push({
+          time: 0.72,
+          fired: false,
+          fn: () => {
+            f.y = 0; f.vy = 0; f.grounded = true;
+            this.sfx.playPlunge();
+            this.camShake = 0.68;
+            if (opp && canHit && Math.hypot(opp.x - slamCenter.x, opp.z - slamCenter.z) <= 12.0) {
+              opp.vy = 18.5; // LAUNCH ENEMY SKY-HIGH!
+              opp.grounded = false;
+              this.applyDamage(f, opp, dmg, sk.stun, sk.knockback, true, '🐉 ĐẬP HẤT TUNG TRỜI!');
+            }
+          }
+        });
+      }
+
+      if (f.isLocal && this.mode === 'online' && this.netSend) {
+        this.netSend({ type: 'burst', kind: sk.type, x: f.x, y: f.y, z: f.z, tx: tgtPos.x, tz: tgtPos.z, yaw: f.yaw, el: f.hero.element, radius: sk.radius || 9.0 });
+      }
+      return true;
+    }
+
+    // ================= 12 UNIQUE FORTE SKILLS (E / Q / F) =================
+    this.sfx.playSkill();
+
+    if (sk.type === 'pyro_cross_rush') {
+      f.vx = dirX * 18.0; f.vz = dirZ * 18.0;
+      const pPos = new THREE.Vector3(f.x + dirX * 1.8, f.y, f.z + dirZ * 1.8);
+      this.vfx.spawnSlash(pPos, f.yaw, 'pyro', 1.85, 0.55, true);
+      this.vfx.spawnSlash(pPos, f.yaw, 'pyro', 1.85, -0.55, true);
+      this.vfx.spawnMagicCircle(pPos, 'pyro', 3.2, 0.65);
+      // Kael FORTE: At 3 Ember Stacks, consume to unleash Phantom Shadow Clone double-cleave!
+      let bonus = 1.0;
+      if (f.forteStacks >= 3) {
+        f.forteStacks = 0; bonus = 1.40;
+        this.vfx.spawnPhantomClone(pPos, f.yaw, 'pyro', 0.95);
+        if (f.isLocal) this.spawnPopup(f.x, f.y + 2.4, f.z, '🔥 HỎA ẤN ẢNH ẢO!', '#ffaa44', true);
+      } else {
+        f.forteStacks = Math.min(3, f.forteStacks + 1);
+      }
+      if (opp && canHit && Math.hypot(opp.x - f.x, opp.z - f.z) <= sk.range + 1.0) {
+        this.applyDamage(f, opp, Math.round(dmg * bonus), sk.stun, sk.knockback, true);
+      }
+    } else if (sk.type === 'pyro_fissure') {
+      this.camShake = Math.max(this.camShake, 0.35);
+      let bonus = 1.0;
+      if (f.forteStacks >= 3) {
+        f.forteStacks = 0; bonus = 1.42;
+        this.vfx.spawnPhantomClone(new THREE.Vector3(f.x + dirX * 2.5, 0, f.z + dirZ * 2.5), f.yaw, 'pyro', 0.95);
+        if (f.isLocal) this.spawnPopup(f.x, f.y + 2.4, f.z, '🔥 BỘC PHÁT HỎA ẤN!', '#ffaa44', true);
+      }
+      let hit = false;
+      for (let k = 1; k <= 3; k++) {
+        const px = f.x + dirX * (k * 3.1); const pz = f.z + dirZ * (k * 3.1);
+        this.vfx.spawnElementalZone(new THREE.Vector3(px, 0, pz), 'pyro', 2.5 + k * 0.35, 'pillar');
+        if (!hit && opp && canHit && Math.hypot(opp.x - px, opp.z - pz) <= 3.4) {
+          hit = true; this.applyDamage(f, opp, Math.round(dmg * bonus), sk.stun, sk.knockback, true);
+        }
+      }
+    } else if (sk.type === 'pyro_aegis') {
+      this.vfx.spawnPlungeShockwave(new THREE.Vector3(f.x, f.y, f.z), 'pyro', sk.radius || 5.4);
+      if (opp && canHit && Math.hypot(opp.x - f.x, opp.z - f.z) <= (sk.radius || 5.4) + 0.5) this.applyDamage(f, opp, dmg, sk.stun, sk.knockback, true);
+    } else if (sk.type === 'electro_stiletto_blink') {
+      const fromPos = new THREE.Vector3(f.x, f.y, f.z);
+      // Raijin FORTE: Leave active Thunder Clone at origin for 4.5s!
+      f.clonePos.copy(fromPos); f.cloneTimer = 4.5;
+      this.vfx.spawnPhantomClone(fromPos, f.yaw, 'electro', 1.4);
+      const jumpD = opp ? Math.min(sk.dashDist, Math.max(0, Math.hypot(opp.x - f.x, opp.z - f.z) - 1.5)) : sk.dashDist;
+      f.x = clamp(f.x + dirX * jumpD, -PLAY_LIMIT, PLAY_LIMIT);
+      f.z = clamp(f.z + dirZ * jumpD, -PLAY_LIMIT, PLAY_LIMIT);
+      this.faceTarget(f, opp);
+      const toPos = new THREE.Vector3(f.x, f.y, f.z);
+      this.vfx.spawnTeleportBlink(fromPos, toPos, 'electro', true);
+      this.vfx.spawnSlash(toPos, f.yaw, 'electro', 1.85, 0.5, true);
+      this.vfx.spawnSlash(toPos, f.yaw, 'electro', 1.85, -0.5, true);
+      if (opp && canHit && Math.hypot(opp.x - f.x, opp.z - f.z) <= 4.6) this.applyDamage(f, opp, dmg, sk.stun, sk.knockback, true);
+    } else if (sk.type === 'electro_flurry') {
+      f.vx = dirX * 11.5; f.vz = dirZ * 11.5;
+      const pPos = new THREE.Vector3(f.x, f.y, f.z);
+      f.clonePos.copy(pPos); f.cloneTimer = 4.5;
+      this.vfx.spawnMagicCircle(pPos, 'electro', 5.0, 0.65);
+      for (let s = 0; s < 4; s++) this.vfx.spawnSlash(pPos, f.yaw + s * Math.PI * 0.5, 'electro', 1.95, (s - 1.5) * 0.35, true);
+      if (opp && canHit && Math.hypot(opp.x - f.x, opp.z - f.z) <= (sk.radius || 5.0) + 0.6) this.applyDamage(f, opp, dmg, sk.stun, sk.knockback, true);
+    } else if (sk.type === 'electro_prison') {
+      const tx = opp ? opp.x : f.x + dirX * 7.5; const tz = opp ? opp.z : f.z + dirZ * 7.5;
+      const d = Math.hypot(tx - f.x, tz - f.z); const ratio = d > sk.range ? sk.range / d : 1;
+      const fxPos = new THREE.Vector3(f.x + (tx - f.x) * ratio, 0, f.z + (tz - f.z) * ratio);
+      this.vfx.spawnElementalZone(fxPos, 'electro', sk.radius || 3.4, 'bolt');
+      this.vfx.spawnHitSparks(fxPos, 'electro', 14, true);
+      if (opp && canHit && Math.hypot(opp.x - fxPos.x, opp.z - fxPos.z) <= (sk.radius || 3.4) + 0.8) this.applyDamage(f, opp, dmg, sk.stun, sk.knockback, true);
+    } else if (sk.type === 'cryo_lotus_backstep') {
+      const lotusPos = new THREE.Vector3(f.x, 0, f.z);
+      this.vfx.spawnCryoLotus(lotusPos, sk.radius || 4.5);
+      f.vx = -dirX * 15.0; f.vz = -dirZ * 15.0; f.vy = 6.4; f.grounded = false;
+      if (opp && canHit && Math.hypot(opp.x - lotusPos.x, opp.z - lotusPos.z) <= (sk.radius || 4.5) + 0.6) {
+        opp.frostMarks = Math.min(3, (opp.frostMarks || 0) + 1);
+        this.applyDamage(f, opp, dmg, sk.stun, sk.knockback, true, '❄ TINH THỂ BĂNG');
+      }
+    } else if (sk.type === 'cryo_arrow_rain') {
+      const tx = opp ? opp.x : f.x + dirX * 9.0; const tz = opp ? opp.z : f.z + dirZ * 9.0;
+      const d = Math.hypot(tx - f.x, tz - f.z); const ratio = d > sk.range ? sk.range / d : 1;
+      const fxPos = new THREE.Vector3(f.x + (tx - f.x) * ratio, 0, f.z + (tz - f.z) * ratio);
+      this.vfx.spawnArrowRain(fxPos, sk.radius || 4.6, false);
+      if (opp && canHit && Math.hypot(opp.x - fxPos.x, opp.z - fxPos.z) <= (sk.radius || 4.6) + 0.8) {
+        opp.frostMarks = Math.min(3, (opp.frostMarks || 0) + 1);
+        this.applyDamage(f, opp, dmg, sk.stun, sk.knockback, true);
+      }
+    } else if (sk.type === 'cryo_frostflake_arrow') {
+      // Selene FORTE: Fires instant Crystal Prism Laser detonating ALL Frost Marks!
+      const startP = new THREE.Vector3(f.x, f.y, f.z);
+      const endP = opp ? new THREE.Vector3(opp.x, opp.y, opp.z) : new THREE.Vector3(f.x + dirX * 15, 0, f.z + dirZ * 15);
+      this.vfx.spawnCrystalLaser(startP, endP, 'cryo');
+      if (opp && canHit && Math.hypot(opp.x - f.x, opp.z - f.z) <= (sk.range || 17.5)) {
+        const marks = opp.frostMarks || 0;
+        opp.frostMarks = 0;
+        const shatterMult = 1.0 + marks * 0.22;
+        this.applyDamage(f, opp, Math.round(dmg * shatterMult), sk.stun, sk.knockback, true, marks > 0 ? `❄ NỔ ${marks} TINH THỂ!` : 'LASER BĂNG!');
+      }
+    } else if (sk.type === 'anemo_wind_lunge') {
+      const fromPos = new THREE.Vector3(f.x, f.y, f.z);
+      let nx = f.x + dirX * (sk.dashDist || 7.0); let nz = f.z + dirZ * (sk.dashDist || 7.0);
+      const dc = Math.hypot(nx, nz); if (dc > PLAY_LIMIT) { nx *= PLAY_LIMIT / dc; nz *= PLAY_LIMIT / dc; }
+      f.x = nx; f.z = nz;
+      f.forteStacks = Math.min(3, f.forteStacks + 1);
+      const toPos = new THREE.Vector3(f.x, f.y, f.z);
+      this.vfx.spawnTeleportBlink(fromPos, toPos, 'anemo', false);
+      this.vfx.spawnSlash(toPos, f.yaw, 'anemo', 1.9, 0.12, true);
+      if (opp && canHit) {
+        const midX = (fromPos.x + toPos.x) * 0.5; const midZ = (fromPos.z + toPos.z) * 0.5;
+        if (Math.hypot(opp.x - midX, opp.z - midZ) <= 4.4 || Math.hypot(opp.x - toPos.x, opp.z - toPos.z) <= 3.8) {
+          this.applyDamage(f, opp, dmg, sk.stun, sk.knockback, true);
+        }
+      }
+    } else if (sk.type === 'anemo_vortex_pull') {
+      // Sylph FORTE: Summons swirling 3D Jade Wind Dragon Vortex!
+      const fxPos = new THREE.Vector3(f.x + dirX * 4.8, 0, f.z + dirZ * 4.8);
+      this.vfx.spawnElementalZone(fxPos, 'anemo', sk.radius || 5.0, 'vortex');
+      this.vfx.spawnJadeDragon(new THREE.Vector3(f.x, f.y, f.z), f.yaw, 11.0);
+      if (opp && canHit && Math.hypot(opp.x - fxPos.x, opp.z - fxPos.z) <= (sk.radius || 5.0) + 1.2) {
+        opp.x = fxPos.x + (opp.x - fxPos.x) * 0.3; opp.z = fxPos.z + (opp.z - fxPos.z) * 0.3;
+        opp.vy = 8.4; opp.grounded = false;
+        this.applyDamage(f, opp, dmg, sk.stun, 0, true, '🐉 THANH LONG LỐC!');
+      }
+    } else if (sk.type === 'anemo_sky_vault') {
+      f.vy = 16.5; f.grounded = false; f.vx = dirX * 6.8; f.vz = dirZ * 6.8;
+      this.vfx.spawnPlungeShockwave(new THREE.Vector3(f.x, f.y, f.z), 'anemo', 4.2);
+      if (opp && canHit && Math.hypot(opp.x - f.x, opp.z - f.z) <= 4.6) this.applyDamage(f, opp, dmg, sk.stun, sk.knockback, false);
+    } else if (sk.type === 'void_iaido_dash') {
+      const fromPos = new THREE.Vector3(f.x, f.y, f.z);
+      let nx = f.x + dirX * (sk.dashDist || 8.6); let nz = f.z + dirZ * (sk.dashDist || 8.6);
+      const dc = Math.hypot(nx, nz); if (dc > PLAY_LIMIT) { nx *= PLAY_LIMIT / dc; nz *= PLAY_LIMIT / dc; }
+      f.x = nx; f.z = nz;
+      const toPos = new THREE.Vector3(f.x, f.y, f.z);
+      this.sfx.playVoidSlash();
+      this.vfx.spawnTeleportBlink(fromPos, toPos, 'void', true);
+      this.vfx.spawnSlash(toPos, f.yaw, 'void', 1.85, 0.25, true);
+      if (opp && canHit) {
+        const midX = (fromPos.x + toPos.x) * 0.5; const midZ = (fromPos.z + toPos.z) * 0.5;
+        if (Math.hypot(opp.x - midX, opp.z - midZ) <= 4.8 || Math.hypot(opp.x - toPos.x, opp.z - toPos.z) <= 4.0) {
+          this.applyDamage(f, opp, dmg, sk.stun, sk.knockback, true, '⚔ CƯ HỢP TRẢM!');
+        }
+      }
+    } else if (sk.type === 'void_crescent_wave') {
+      for (const off of [-0.10, 0.10]) {
+        this.spawnProjectile(f, opp, { speed: sk.speed || 29, range: sk.range || 15, dmg: Math.round(dmg * 0.58), stun: sk.stun, knockback: sk.knockback, style: 'voidwave', yawOffset: off, heavy: true });
+      }
+      this.vfx.spawnSlash(new THREE.Vector3(f.x, f.y, f.z), f.yaw, 'void', 1.5, 0.1, true);
+    } else if (sk.type === 'void_counter_stance') {
+      f.counterReady = true;
+      this.vfx.spawnPlungeShockwave(new THREE.Vector3(f.x, f.y, f.z), 'void', sk.radius || 5.8);
+      if (opp && canHit && Math.hypot(opp.x - f.x, opp.z - f.z) <= (sk.radius || 5.8) + 0.5) this.applyDamage(f, opp, dmg, sk.stun, sk.knockback, true);
+    } else if (sk.type === 'light_homing_swords') {
+      for (let i = 0; i < 6; i++) {
+        const off = (i - 2.5) * 0.08;
+        this.spawnProjectile(f, opp, { speed: 30 + (i % 2) * 3, range: sk.range || 16.5, dmg: Math.round(dmg * 0.24), stun: 0.14, knockback: 0.6, style: 'spiritsword', yawOffset: off, heavy: i === 2 || i === 3 });
+      }
+      this.vfx.spawnMagicCircle(new THREE.Vector3(f.x, f.y, f.z), 'light', 3.4, 0.6);
+    } else if (sk.type === 'light_sword_cage') {
+      const tx = opp ? opp.x : f.x + dirX * 9.0; const tz = opp ? opp.z : f.z + dirZ * 9.0;
+      const d = Math.hypot(tx - f.x, tz - f.z); const ratio = d > sk.range ? sk.range / d : 1;
+      const fxPos = new THREE.Vector3(f.x + (tx - f.x) * ratio, 0, f.z + (tz - f.z) * ratio);
+      this.vfx.spawnSwordCage(fxPos, sk.radius || 4.8);
+      if (opp && canHit && Math.hypot(opp.x - fxPos.x, opp.z - fxPos.z) <= (sk.radius || 4.8) + 0.8) {
+        this.applyDamage(f, opp, dmg, sk.stun, sk.knockback, true, '✨ KIẾM TRẬN GIAM!');
+      }
+    } else if (sk.type === 'light_blade_aegis') {
+      this.vfx.spawnPlungeShockwave(new THREE.Vector3(f.x, f.y, f.z), 'light', sk.radius || 5.6);
+      if (opp && canHit && Math.hypot(opp.x - f.x, opp.z - f.z) <= (sk.radius || 5.6) + 0.5) this.applyDamage(f, opp, dmg, sk.stun, sk.knockback, true);
+    } else if (sk.type === 'geo_breaker_punch') {
+      f.vx = dirX * 20.0; f.vz = dirZ * 20.0;
+      const pPos = new THREE.Vector3(f.x + dirX * 2.0, f.y, f.z + dirZ * 2.0);
+      this.vfx.spawnPlungeShockwave(pPos, 'geo', 4.6);
+      if (opp && canHit && Math.hypot(opp.x - f.x, opp.z - f.z) <= (sk.range || 7.5)) {
+        if (opp.shield > 0) { opp.shield = 0; this.spawnPopup(opp.x, opp.y + 2.5, opp.z, '💥 PHÁ KHIÊN!', '#ffd866', true); }
+        this.applyDamage(f, opp, dmg, sk.stun, sk.knockback, true, '✊ XUNG QUYỀN!');
+      }
+    } else if (sk.type === 'geo_quake_barrage') {
+      this.vfx.spawnPlungeShockwave(new THREE.Vector3(f.x, f.y, f.z), 'geo', sk.radius || 5.4);
+      this.vfx.spawnGroundCrater(new THREE.Vector3(f.x, f.y, f.z), 'geo', 5.8, 4.0);
+      if (opp && canHit && Math.hypot(opp.x - f.x, opp.z - f.z) <= (sk.radius || 5.4) + 0.8) {
+        opp.vy = 7.5; opp.grounded = false;
+        this.applyDamage(f, opp, dmg, sk.stun, sk.knockback, true, '💥 ĐỊA LIỆT QUYỀN!');
+      }
+    } else if (sk.type === 'geo_jade_armor') {
+      f.stunImmunity = Math.max(f.stunImmunity, 2.5);
+      this.vfx.spawnMagicCircle(new THREE.Vector3(f.x, f.y, f.z), 'geo', 5.0, 1.0);
+      if (opp && canHit && Math.hypot(opp.x - f.x, opp.z - f.z) <= 5.2) this.applyDamage(f, opp, dmg, sk.stun, sk.knockback, false);
+    } else if (sk.type === 'blood_phantom_dash') {
+      const fromPos = new THREE.Vector3(f.x, f.y, f.z);
+      let nx = f.x + dirX * (sk.dashDist || 7.8); let nz = f.z + dirZ * (sk.dashDist || 7.8);
+      const dc = Math.hypot(nx, nz); if (dc > PLAY_LIMIT) { nx *= PLAY_LIMIT / dc; nz *= PLAY_LIMIT / dc; }
+      f.x = nx; f.z = nz;
+      const toPos = new THREE.Vector3(f.x, f.y, f.z);
+      this.sfx.playBloodScythe();
+      this.vfx.spawnTeleportBlink(fromPos, toPos, 'blood', true);
+      this.vfx.spawnSlash(toPos, f.yaw, 'blood', 1.8, 0.35, true);
+      if (opp && canHit) {
+        const midX = (fromPos.x + toPos.x) * 0.5; const midZ = (fromPos.z + toPos.z) * 0.5;
+        if (Math.hypot(opp.x - midX, opp.z - midZ) <= 4.6 || Math.hypot(opp.x - toPos.x, opp.z - toPos.z) <= 4.0) {
+          this.applyDamage(f, opp, dmg, sk.stun, sk.knockback, true, '🩸 HUYẾT XUYÊN!');
+          const drain = Math.round(f.maxHp * (sk.lifestealPct || 0.06));
+          f.hp = Math.min(f.maxHp, f.hp + drain);
+          if (f.isLocal) this.spawnPopup(f.x, f.y + 2.2, f.z, `+${drain}`, '#ff6e85', false);
+        }
+      }
+    } else if (sk.type === 'blood_reaper_spin') {
+      const pPos = new THREE.Vector3(f.x, f.y, f.z);
+      this.sfx.playBloodScythe();
+      this.vfx.spawnMagicCircle(pPos, 'blood', sk.radius || 6.0, 0.85);
+      for (let s = 0; s < 3; s++) this.vfx.spawnSlash(pPos, f.yaw + s * 2.1, 'blood', 1.85, 0.12, true);
+      if (opp && canHit && Math.hypot(opp.x - f.x, opp.z - f.z) <= (sk.radius || 6.0) + 0.6) {
+        opp.x = f.x + (opp.x - f.x) * 0.35; opp.z = f.z + (opp.z - f.z) * 0.35;
+        this.applyDamage(f, opp, dmg, sk.stun, 0, true, '🩸 LIÊM XOÁY!');
+        const drain = Math.round(f.maxHp * (sk.lifestealPct || 0.08));
+        f.hp = Math.min(f.maxHp, f.hp + drain);
+        if (f.isLocal) this.spawnPopup(f.x, f.y + 2.2, f.z, `+${drain}`, '#ff6e85', false);
+      }
+    } else if (sk.type === 'blood_mist_veil') {
+      f.dodgeIframes = Math.max(f.dodgeIframes, 0.90);
+      f.blinkVanish = 0.28;
+      this.vfx.spawnPlungeShockwave(new THREE.Vector3(f.x, f.y, f.z), 'blood', sk.radius || 5.5);
+      if (opp && canHit && Math.hypot(opp.x - f.x, opp.z - f.z) <= (sk.radius || 5.5) + 0.5) this.applyDamage(f, opp, dmg, sk.stun, sk.knockback, false);
+    }
+
+    if (f.isLocal && this.mode === 'online' && this.netSend) {
+      this.netSend({ type: 'fx', kind: 'skill', skillType: sk.type, x: f.x, y: f.y, z: f.z, yaw: f.yaw, el: f.hero.element });
+    }
+    return true;
+  }
+
+  spawnProjectile(owner, target, opts) {
+    const yaw = owner.yaw + (opts.yawOffset || 0);
+    const dx = Math.sin(yaw); const dz = Math.cos(yaw);
+    const style = opts.style || 'arrow';
+    const isGroundFin = style === 'swordwave' || style === 'voidwave';
+    const mesh = this.vfx.createProjectileMesh(owner.hero.element, style);
+    const sx = owner.x + dx * 1.4;
+    const sy = isGroundFin ? 0.04 : (owner.y + 1.32); // Shark-Fin Sword Waves skim right along the ground!
+    const sz = owner.z + dz * 1.4;
+    mesh.position.set(sx, sy, sz); mesh.rotation.y = yaw;
+    this.projectiles.push({
+      owner, target, mesh, style, yaw, x: sx, y: sy, z: sz, vx: dx * opts.speed, vz: dz * opts.speed,
+      traveled: 0, wakeTimer: 0, maxRange: opts.range || 15, dmg: opts.dmg || 160, stun: opts.stun || 0.2,
+      knockback: opts.knockback || 1.6, heavy: Boolean(opts.heavy), applyMark: Boolean(opts.applyMark),
+      label: opts.label || null, isBasic: Boolean(opts.isBasic)
+    });
+  }
+
+  applyDamage(attacker, victim, rawDmg, stunDur, knockback, heavy, customLabel = null, isBasic = false) {
+    if (!victim || victim.hp <= 0 || this.matchEnded) return;
+    if (victim.dodgeIframes > 0) {
+      if (victim.isLocal) this.spawnPopup(victim.x, victim.y + 2.1, victim.z, 'NÉ!', '#7ef9ff', false);
+      return;
+    }
+
+    attacker.comboCount = (attacker.comboDecayTimer > 0 ? attacker.comboCount : 0) + 1;
+    attacker.comboDecayTimer = 2.4;
+    const comboScale = Math.max(0.60, 1.0 - (attacker.comboCount - 1) * 0.08);
+    const isCrit = Math.random() < (attacker.awakeTimer > 0 ? 0.34 : 0.18);
+    const dmg = Math.round(rawDmg * comboScale * (isCrit ? 1.32 : 1.0));
+
+    // Record live Dojo DPS & Combo analytics!
+    if (this.mode === 'dojo' && attacker.isLocal) {
+      this.dojoStats.totalDmg += dmg;
+      this.dojoStats.lastHit = dmg;
+      this.dojoStats.maxCombo = Math.max(this.dojoStats.maxCombo, attacker.comboCount);
+      this.dojoStats.windowHits.push({ t: this.time, dmg });
+    }
+
+    if (this.mode === 'online' && attacker.isLocal && !victim.isLocal && this.netSend) {
+      this.netSend({ type: 'hit', dmg, isCrit, stun: stunDur, kb: knockback, heavy, el: attacker.hero.element, ax: attacker.x, az: attacker.z, label: customLabel, isBasic });
+    }
+    this.applyDamageDirect(victim, attacker.hero.element, dmg, isCrit, stunDur, knockback, heavy, attacker.x, attacker.z, customLabel, isBasic);
+    attacker.energy = Math.min(attacker.maxEnergy, attacker.energy + (heavy ? 9 : 5));
+  }
+
+  applyDamageDirect(victim, elementId, dmg, isCrit, stunDur, knockback, heavy, srcX, srcZ, customLabel, isBasic = false) {
+    if (!victim || this.matchEnded) return;
+    let remain = dmg;
+    if (victim.shield > 0) {
+      const absorbed = Math.min(victim.shield, remain);
+      victim.shield -= absorbed; remain -= absorbed;
+    }
+    victim.hp = Math.max(0, victim.hp - remain);
+    victim.energy = Math.min(victim.maxEnergy, victim.energy + 6);
+
+    if (stunDur > 0.14 && victim.dodgeIframes <= 0) {
+      if (victim.stunImmunity > 0) {
+        this.spawnPopup(victim.x, victim.y + 2.35, victim.z, '🛡 MIỄN CHOÁNG', '#a6e3ff', false);
+      } else {
+        victim.stunTimer = Math.max(victim.stunTimer, stunDur);
+        if (stunDur >= 0.25) victim.hadStun = true;
+        victim.anim = 'hurt'; victim.animTime = 0; victim.animDuration = stunDur;
+      }
+    }
+    if (knockback && Math.abs(knockback) > 0.1) {
+      const dx = victim.x - srcX; const dz = victim.z - srcZ;
+      const d = Math.hypot(dx, dz) || 1;
+      victim.vx += (dx / d) * knockback * 2.2; victim.vz += (dz / d) * knockback * 2.2;
+    }
+
+    const el = ELEMENTS[elementId] || ELEMENTS.pyro;
+    this.vfx.spawnHitSparks(new THREE.Vector3(victim.x, victim.y, victim.z), elementId, heavy && !isBasic ? 11 : 5, heavy && !isBasic);
+    this.sfx.playHit(heavy && !isBasic, elementId);
+    // ZERO HITSTOP (0ms khựng) on Basic Attacks! Keep crisp impact hitstop strictly for heavy Skills & Bursts!
+    if (heavy && !isBasic) {
+      this.camShake = Math.max(this.camShake, 0.24);
+      this.hitstopTimer = Math.max(this.hitstopTimer, 0.045);
+    }
+
+    const text = customLabel ? `${customLabel} -${dmg}` : (isCrit ? `★ ${dmg}!` : `${dmg}`);
+    this.spawnPopup(victim.x, victim.y + 2.0, victim.z, text, isCrit ? '#ffe566' : el.lightHex, isCrit || heavy);
+
+    if (victim.hp <= 0) {
+      if (this.mode === 'dojo' && !victim.isLocal) {
+        victim.hp = victim.maxHp;
+        this.spawnPopup(victim.x, victim.y + 2.4, victim.z, 'HỒI PHỤC HÌNH NỘM!', '#6effa8', true);
+      } else {
+        this.handleKO(victim);
+      }
+    }
+  }
+
+  handleKO(loser) {
+    if (this.matchEnded) return;
+    this.matchEnded = true;
+    loser.anim = 'ko'; loser.animTime = 0; loser.animDuration = 1.5;
+    const playerWon = loser !== this.p1;
+    if (this.mode === 'online' && loser.isLocal && this.netSend) this.netSend({ type: 'ko' });
+    if (this.cb.onMatchEnded) this.cb.onMatchEnded({ won: playerWon, elapsed: this.matchElapsed, mode: this.mode });
+  }
+
+  spawnPopup(x, y, z, text, color, big) {
+    if (!this.cb.onFloatingText) return;
+    const v = new THREE.Vector3(x + (Math.random() - 0.5) * 0.5, y, z + (Math.random() - 0.5) * 0.5);
+    v.project(this.camera);
+    if (v.z > 1) return;
+    this.cb.onFloatingText({ x: (v.x * 0.5 + 0.5) * window.innerWidth, y: (-v.y * 0.5 + 0.5) * window.innerHeight, text, color, big });
+  }
+
+  handleNetworkMessage(msg) {
+    if (this.mode !== 'online' || !this.p1 || !this.p2) return;
+    switch (msg.type) {
+      case 'state':
+        this.p2.netX = msg.x; this.p2.netY = msg.y; this.p2.netZ = msg.z; this.p2.netYaw = msg.yaw;
+        this.p2.netVx = msg.vx || 0; this.p2.netVz = msg.vz || 0; this.p2.netLastTs = this.time;
+        this.p2.hp = msg.hp; this.p2.shield = msg.sh || 0; this.p2.energy = msg.en || 0;
+        this.p2.awakeTimer = msg.aw || 0; this.p2.grounded = Boolean(msg.gr);
+        if (msg.an && msg.an !== this.p2.anim) { this.p2.anim = msg.an; this.p2.animTime = 0; this.p2.animDuration = msg.ad || 0.4; }
+        break;
+      case 'fx': {
+        const pos = new THREE.Vector3(msg.x || this.p2.x, msg.y || this.p2.y, msg.z || this.p2.z);
+        this.p2.attackThreatTimer = 0.36;
+        if (msg.kind === 'slash') { this.vfx.spawnSlash(pos, msg.yaw || this.p2.yaw, msg.el, msg.scale || 1.2, msg.tilt || 0, Boolean(msg.heavy)); this.sfx.playSlash(1); }
+        else if (msg.kind === 'plunge_land') { this.vfx.spawnPlungeShockwave(pos, msg.el, msg.radius || 5.2); this.sfx.playPlunge(); }
+        else if (msg.kind === 'skill') { this.vfx.spawnElementalZone(pos, msg.el, 3.8, 'pillar'); this.sfx.playSkill(); }
+        break;
+      }
+      case 'dodge': {
+        const fromP = new THREE.Vector3(msg.fx !== undefined ? msg.fx : this.p2.x, msg.y || 0, msg.fz !== undefined ? msg.fz : this.p2.z);
+        this.vfx.spawnTeleportBlink(fromP, new THREE.Vector3(msg.x, msg.y || 0, msg.z), msg.el, Boolean(msg.perfect));
+        this.sfx.playTeleport(Boolean(msg.perfect));
+        break;
+      }
+      case 'burst': {
+        this.p2.awakeTimer = 10.0;
+        this.world.triggerElementalSky(msg.el, 3.6);
+        const tgt = new THREE.Vector3(msg.tx !== undefined ? msg.tx : msg.x, 0, msg.tz !== undefined ? msg.tz : msg.z);
+        if (msg.kind === 'burst_phoenix_flight') this.vfx.spawnColossalSolarSword(tgt);
+        else if (msg.kind === 'burst_murad_phantom' || msg.kind === 'burst_dimension_cuts') this.vfx.spawnJudgmentCutEnd(tgt);
+        else if (msg.kind === 'burst_celestial_ice') this.vfx.spawnAbsoluteZeroDomain(tgt);
+        else if (msg.kind === 'burst_rift_susanoo' || msg.kind === 'burst_void_cleave') this.vfx.spawnRiftSusanooArmSweep(new THREE.Vector3(msg.x, 0, msg.z), msg.yaw || 0);
+        else if (msg.kind === 'burst_myriad_swords') this.vfx.spawnMyriadSwordsArray(tgt);
+        else if (msg.kind === 'burst_terrain_pillars' || msg.kind === 'burst_planet_befall') this.vfx.spawnColossalMeteor(tgt);
+        else if (msg.kind === 'burst_blood_moon') this.vfx.spawnBloodMoonJudgment(tgt, msg.yaw || 0);
+        else this.vfx.spawnSkyHighCircleSlam(tgt, 0.72);
+        this.sfx.playBurst(); this.camShake = 0.50;
+        break;
+      }
+      case 'hit':
+        if (this.p1.dodgeIframes > 0) { this.spawnPopup(this.p1.x, this.p1.y + 2.1, this.p1.z, 'NÉ!', '#7ef9ff', false); return; }
+        this.applyDamageDirect(this.p1, msg.el, msg.dmg, msg.isCrit, msg.stun, msg.kb, msg.heavy, msg.ax, msg.az, msg.label);
+        break;
+      case 'ko': this.p2.hp = 0; this.handleKO(this.p2); break;
+    }
+  }
+
+  updateAI(ai, target, dt) {
+    if (!ai || !target || ai.hp <= 0 || this.matchEnded) return;
+    if (this.mode === 'dojo') { this.faceTarget(ai, target); return; }
+
+    const cfg = {
+      easy: { think: 0.72, dodgeChance: 0.14, skillChance: 0.28, jumpChance: 0.08, speedScale: 0.80, burstChance: 0.35 },
+      normal: { think: 0.44, dodgeChance: 0.32, skillChance: 0.54, jumpChance: 0.18, speedScale: 0.92, burstChance: 0.65 },
+      hard: { think: 0.24, dodgeChance: 0.58, skillChance: 0.76, jumpChance: 0.30, speedScale: 1.0, burstChance: 0.90 },
+      insane: { think: 0.14, dodgeChance: 0.76, skillChance: 0.90, jumpChance: 0.42, speedScale: 1.05, burstChance: 1.0 }
+    }[this.aiDifficulty] || { think: 0.44, dodgeChance: 0.32, skillChance: 0.54, jumpChance: 0.18, speedScale: 0.92, burstChance: 0.65 };
+
+    if (!ai.grounded && ai.y > 2.2 && ai.vy < 1.5 && !ai.plunging) { this.startPlungeAttack(ai); return; }
+    if (ai.stunTimer > 0.2 && ai.dodgeCharges > 0 && Math.random() < cfg.dodgeChance * dt * 2.4) { this.executeDodge(ai, target, ai.aiStrafeDir, 0); return; }
+    if (ai.stunTimer > 0) return;
+
+    const dx = target.x - ai.x; const dz = target.z - ai.z; const dist = Math.hypot(dx, dz);
+    const nx = dx / (dist || 1); const nz = dz / (dist || 1);
+
+    if (target.attackThreatTimer > 0 && dist < 6.0 && ai.dodgeCharges > 0 && ai.aiThink <= 0.1 && Math.random() < cfg.dodgeChance) {
+      this.executeDodge(ai, target, ai.aiStrafeDir, 0); ai.aiThink = cfg.think; return;
+    }
+
+    ai.aiStrafeTimer -= dt;
+    if (ai.aiStrafeTimer <= 0) { ai.aiStrafeDir = Math.random() > 0.5 ? 1 : -1; ai.aiStrafeTimer = 1.1 + Math.random() * 1.4; }
+
+    if (ai.actionLock <= 0) {
+      const idealRange = ai.hero.stats.rangedBasic ? 9.5 : 3.2;
+      let mx = 0, mz = 0;
+      if (dist > idealRange + 0.8) { mx = nx; mz = nz; }
+      else if (dist < idealRange - 1.5) { mx = -nx * 0.65 + (-nz) * ai.aiStrafeDir * 0.8; mz = -nz * 0.65 + nx * ai.aiStrafeDir * 0.8; }
+      else { mx = -nz * ai.aiStrafeDir * 0.85; mz = nx * ai.aiStrafeDir * 0.85; }
+      const mlen = Math.hypot(mx, mz) || 1;
+      const spd = ai.hero.stats.moveSpeed * cfg.speedScale * (ai.awakeTimer > 0 ? 1.12 : 1.0);
+      ai.vx = THREE.MathUtils.lerp(ai.vx, (mx / mlen) * spd, Math.min(1, dt * 10));
+      ai.vz = THREE.MathUtils.lerp(ai.vz, (mz / mlen) * spd, Math.min(1, dt * 10));
+      ai.yaw = lerpAngle(ai.yaw, Math.atan2(ai.vx, ai.vz), dt * 11);
+    }
+
+    ai.aiThink -= dt;
+    if (ai.aiThink > 0 || ai.actionLock > 0) return;
+    ai.aiThink = cfg.think * (0.75 + Math.random() * 0.5);
+
+    if (ai.energy >= 100 && ai.cds[3] <= 0 && dist <= ai.hero.skills[3].range && Math.random() < cfg.burstChance) { this.executeSkill(ai, target, 3); return; }
+    if (Math.random() < cfg.skillChance) {
+      const ready = [0, 1, 2].filter(i => ai.cds[i] <= 0 && dist <= ai.hero.skills[i].range + 0.8);
+      if (ready.length > 0) { this.executeSkill(ai, target, ready[Math.floor(Math.random() * ready.length)]); return; }
+    }
+    if (!ai.hero.stats.rangedBasic && ai.grounded && dist < 6.0 && Math.random() < cfg.jumpChance) {
+      ai.vy = ai.hero.stats.jumpPower * 1.05; ai.grounded = false; ai.vx = nx * 6.4; ai.vz = nz * 6.4;
+      ai.anim = 'jump_up'; ai.animTime = 0; ai.animDuration = 0.45; return;
+    }
+    if (dist <= ai.hero.stats.attackRange + 0.7) this.executeBasicAttack(ai, target);
+  }
+
+  updateFighter(f, opp, dt, isRemoteOnline) {
+    if (!f) return;
+    if (f.dodgeIframes > 0) f.dodgeIframes = Math.max(0, f.dodgeIframes - dt);
+    if (f.blinkVanish > 0) f.blinkVanish = Math.max(0, f.blinkVanish - dt);
+    if (f.awakeTimer > 0) f.awakeTimer = Math.max(0, f.awakeTimer - dt);
+    if (f.cloneTimer > 0) f.cloneTimer = Math.max(0, f.cloneTimer - dt);
+    if (f.parryWindow > 0) f.parryWindow = Math.max(0, f.parryWindow - dt);
+    if (f.gcd > 0) f.gcd = Math.max(0, f.gcd - dt);
+    if (f.weaponDrawnTimer > 0) f.weaponDrawnTimer = Math.max(0, f.weaponDrawnTimer - dt);
+    if (f.stunImmunity > 0) f.stunImmunity = Math.max(0, f.stunImmunity - dt);
+    if (f.frozenTimer > 0) {
+      f.frozenTimer = Math.max(0, f.frozenTimer - dt);
+      // Frozen solid by Raijin Time-Freeze or Selene Absolute Zero!
+      f.rig.root.position.set(f.x, f.y, f.z);
+      f.rig.update(this.time, 0.001, {
+        anim: f.anim, animTime: f.animTime, animDuration: f.animDuration, speedRatio: 0,
+        grounded: f.grounded, awake: f.awakeTimer > 0, airHeight: f.y, blinkVanish: 0,
+        frozen: true, parryWindow: false, forteStacks: f.forteStacks, frostMarks: f.frostMarks, cameraPos: this.camera.position
+      });
+      return;
+    }
+    f.slowFactor = 1.0;
+    if (f.stunTimer > 0) {
+      f.stunTimer = Math.max(0, f.stunTimer - dt);
+      if (f.stunTimer <= 0 && f.hadStun) { f.hadStun = false; f.stunImmunity = 2.5; }
+    }
+    if (f.comboDecayTimer > 0) { f.comboDecayTimer -= dt; if (f.comboDecayTimer <= 0) f.comboCount = 0; }
+    if (f.staminaDelay > 0) f.staminaDelay = Math.max(0, f.staminaDelay - dt);
+    else if (f.stamina < f.maxStamina) f.stamina = Math.min(f.maxStamina, f.stamina + 28 * dt);
+    if (f.actionLock > 0) f.actionLock = Math.max(0, f.actionLock - dt);
+    if (f.attackThreatTimer > 0) f.attackThreatTimer = Math.max(0, f.attackThreatTimer - dt);
+    if (f.comboResetTimer > 0) { f.comboResetTimer -= dt; if (f.comboResetTimer <= 0) f.comboStep = 0; }
+    for (let i = 0; i < 4; i++) if (f.cds[i] > 0) f.cds[i] = Math.max(0, f.cds[i] - dt);
+
+    if (f.dodgeCharges < f.maxDodge) {
+      f.dodgeRegen += dt;
+      if (f.dodgeRegen >= 3.4) { f.dodgeRegen = 0; f.dodgeCharges++; }
+    }
+    if (this.matchActive && !this.matchEnded && f.hp > 0) f.energy = Math.min(f.maxEnergy, f.energy + dt * 2.5);
+
+    if (isRemoteOnline) {
+      // Dead-reckoning velocity extrapolation (up to 180ms) for zero-jitter 4G/5G online combat!
+      const stale = this.time - (f.netLastTs || this.time);
+      if (stale >= 0 && stale < 0.18) {
+        f.netX += (f.netVx || 0) * dt;
+        f.netZ += (f.netVz || 0) * dt;
+      }
+      const snapDist = Math.hypot(f.netX - f.x, f.netZ - f.z);
+      const k = snapDist > 6.5 ? 1 : Math.min(1, dt * 18);
+      const prevX = f.x, prevZ = f.z;
+      f.x = THREE.MathUtils.lerp(f.x, f.netX, k); f.y = THREE.MathUtils.lerp(f.y, f.netY, k); f.z = THREE.MathUtils.lerp(f.z, f.netZ, k);
+      f.yaw = lerpAngle(f.yaw, f.netYaw, Math.min(1, dt * 18));
+      f.animTime += dt;
+      const spd = Math.hypot(f.netVx || ((f.x - prevX) / Math.max(0.001, dt)), f.netVz || ((f.z - prevZ) / Math.max(0.001, dt)));
+      f.rig.root.position.set(f.x, f.y, f.z); f.rig.root.rotation.y = f.yaw;
+      f.rig.update(this.time, dt, {
+        anim: f.anim, animTime: f.animTime, animDuration: f.animDuration,
+        speedRatio: clamp(spd / f.hero.stats.moveSpeed, 0, 1), grounded: f.grounded,
+        awake: f.awakeTimer > 0, airHeight: f.y, blinkVanish: 0,
+        weaponDrawn: f.anim !== 'idle' && f.anim !== 'run',
+        parryWindow: f.parryWindow > 0, forteStacks: f.forteStacks, frostMarks: f.frostMarks, cameraPos: this.camera.position
+      });
+      return;
+    }
+
+    // 100% FOOLPROOF SCREEN-RELATIVE 360° MOVEMENT + TURN-BANKING!
+    const prevYaw = f.yaw;
+    if (f.charging) {
+      f.chargeTime += dt;
+      f.vx *= Math.exp(-14 * dt); f.vz *= Math.exp(-14 * dt);
+      this.faceTarget(f, opp);
+      if (f.chargeTime >= 0.44) {
+        f.charging = false; f.chargeTime = 0;
+        this.executeChargedAttack(f, opp);
+      }
+    } else if (f.isLocal && !this.matchEnded && f.stunTimer <= 0 && f.actionLock <= 0 && !f.plunging) {
+      const mx = this.input.moveX;
+      const mz = this.input.moveZ;
+      const mag = Math.min(1, Math.hypot(mx, mz));
+      if (mag > 0.08) {
+        const dir = this.getCameraRelativeDir(mx, mz);
+        const spd = f.hero.stats.moveSpeed * (f.awakeTimer > 0 ? 1.14 : 1.0) * (f.slowFactor || 1.0) * mag;
+        f.vx = THREE.MathUtils.lerp(f.vx, dir.x * spd, Math.min(1, dt * 14));
+        f.vz = THREE.MathUtils.lerp(f.vz, dir.z * spd, Math.min(1, dt * 14));
+        f.yaw = lerpAngle(f.yaw, Math.atan2(dir.x, dir.z), dt * 14);
+      } else {
+        const drag = Math.exp(-13 * dt);
+        f.vx *= drag; f.vz *= drag;
+      }
+      if (this.input.attackBuffer > 0) { this.input.attackBuffer = 0; this.executeBasicAttack(f, opp); }
+    } else {
+      const drag = Math.exp((f.anim === 'dodge' ? -5.0 : -8.5) * dt);
+      f.vx *= drag; f.vz *= drag;
+    }
+    const rawTurn = clamp(angleDiff(prevYaw, f.yaw) / Math.max(0.008, dt) * 0.045, -0.24, 0.24);
+    f.turnLean = THREE.MathUtils.lerp(f.turnLean || 0, rawTurn, Math.min(1, dt * 10));
+    if (f.isLocal && this.input.attackBuffer > 0) this.input.attackBuffer = Math.max(0, this.input.attackBuffer - dt);
+
+    f.x += f.vx * dt; f.z += f.vz * dt;
+    if (!f.grounded) { f.vy -= GRAVITY * dt; f.y += f.vy * dt; }
+
+    // Physical collision against erupted 3D Terrain Rock Pillars (Atlas R!)
+    for (const obs of this.activeObstacles) {
+      if (f.y < obs.h) {
+        const dx = f.x - obs.x; const dz = f.z - obs.z;
+        const d = Math.hypot(dx, dz);
+        const minR = obs.r + 0.65;
+        if (d < minR) {
+          const nx = d > 0.001 ? dx / d : 1;
+          const nz = d > 0.001 ? dz / d : 0;
+          f.x = obs.x + nx * minR;
+          f.z = obs.z + nz * minR;
+        }
+      }
+    }
+
+    const distCenter = Math.hypot(f.x, f.z);
+    if (distCenter > PLAY_LIMIT) { const s = PLAY_LIMIT / distCenter; f.x *= s; f.z *= s; }
+    if (opp && Math.abs(f.y - opp.y) < 1.5) {
+      const dx = f.x - opp.x; const dz = f.z - opp.z; const d = Math.hypot(dx, dz);
+      if (d > 0.001 && d < 1.05) { const push = (1.05 - d) * 0.5; f.x += (dx / d) * push; f.z += (dz / d) * push; }
+    }
+
+    const groundY = getGroundHeight(f.x, f.z, this.mapId);
+    if (f.y <= groundY) {
+      f.y = groundY;
+      if (!f.grounded && f.plunging) { f.grounded = true; f.vy = 0; this.onPlungeLand(f, opp); }
+      else { f.grounded = true; f.vy = 0; }
+    }
+
+    const hSpeed = Math.hypot(f.vx, f.vz);
+    f.animTime += dt;
+
+    // Fire Timed Animation Events right at exact blade-sweep keyframe!
+    if (f.pendingEvents && f.pendingEvents.length > 0) {
+      for (const ev of f.pendingEvents) {
+        if (!ev.fired && f.animTime >= ev.time) {
+          ev.fired = true;
+          ev.fn();
+        }
+      }
+    }
+
+    if (!this.matchEnded && f.hp > 0) {
+      const playerMoving = f.isLocal && Math.hypot(this.input.moveX, this.input.moveZ) > 0.12;
+      const inStrikeOrSkill = f.anim.startsWith('strike') || f.anim.startsWith('skill') || f.anim === 'burst' || f.anim === 'charged_release';
+      const animFinished = f.animTime >= f.animDuration;
+      if (f.charging) f.anim = 'charging';
+      else if (f.plunging) f.anim = 'plunge';
+      else if (f.stunTimer > 0) f.anim = 'stun';
+      else if (f.actionLock <= 0 && (!inStrikeOrSkill || animFinished || playerMoving)) {
+        if (!f.grounded) f.anim = f.vy > 0.5 ? 'jump_up' : 'fall';
+        else if (hSpeed > 0.7) f.anim = 'run';
+        else f.anim = 'idle';
+      }
+    }
+
+    // Exact Biome Footstep Dust/Grass/Petals/Snow + Aerodynamic Sprint Wind Streaks!
+    if (f.anim === 'run' && f.grounded && hSpeed > 3.2) {
+      const stepIdx = Math.floor((this.time * 10.6) / Math.PI);
+      if (stepIdx !== f.footstepIndex) {
+        f.footstepIndex = stepIdx;
+        this.vfx.spawnFootstepFx(new THREE.Vector3(f.x, f.y, f.z), f.yaw, this.mapId);
+        if (f.isLocal) this.sfx.playFootstep(this.mapId);
+      }
+      f.sprintWindTimer = (f.sprintWindTimer || 0) - dt;
+      if (f.sprintWindTimer <= 0 && hSpeed > f.hero.stats.moveSpeed * 0.78) {
+        f.sprintWindTimer = 0.22;
+        this.vfx.spawnSprintWind(new THREE.Vector3(f.x, f.y, f.z), f.yaw, f.hero.element);
+      }
+    }
+
+    f.rig.root.position.set(f.x, f.y, f.z);
+    f.rig.root.rotation.y = f.yaw;
+    f.rig.update(this.time, dt, {
+      anim: f.anim, animTime: f.animTime, animDuration: f.animDuration,
+      speedRatio: clamp(hSpeed / f.hero.stats.moveSpeed, 0, 1), turnLean: f.turnLean || 0,
+      grounded: f.grounded,
+      awake: f.awakeTimer > 0, airHeight: Math.max(0, f.y - groundY), blinkVanish: f.blinkVanish,
+      weaponDrawn: f.weaponDrawnTimer > 0,
+      parryWindow: f.parryWindow > 0, forteStacks: f.forteStacks, frostMarks: f.frostMarks, cameraPos: this.camera.position
+    });
+  }
+
+  updateProjectiles(dt) {
+    for (let i = this.projectiles.length - 1; i >= 0; i--) {
+      const pr = this.projectiles[i];
+      pr.x += pr.vx * dt; pr.z += pr.vz * dt;
+      pr.traveled += Math.hypot(pr.vx * dt, pr.vz * dt);
+      const isGroundFin = pr.style === 'swordwave' || pr.style === 'voidwave';
+      pr.mesh.position.set(pr.x, pr.y, pr.z);
+      if (!isGroundFin) pr.mesh.rotation.z += dt * 9.0;
+      else {
+        // Carve ground sparks & wake dust behind the Shark-Fin Sword Wave!
+        pr.wakeTimer -= dt;
+        if (pr.wakeTimer <= 0) {
+          pr.wakeTimer = 0.055;
+          this.vfx.spawnFootstepFx(new THREE.Vector3(pr.x, 0.05, pr.z), pr.yaw || 0, 'huanglong');
+        }
+      }
+
+      let hit = false;
+      // Check collision with Atlas's erupted 3D Terrain Rock Obstacles!
+      for (const obs of this.activeObstacles) {
+        if (Math.hypot(pr.x - obs.x, pr.z - obs.z) < obs.r + 0.5 && pr.y < obs.h) {
+          hit = true;
+          this.vfx.spawnHitSparks(new THREE.Vector3(pr.x, Math.max(1.0, pr.y), pr.z), 'geo', 6, false);
+          break;
+        }
+      }
+      const t = pr.target;
+      const hitRad = isGroundFin ? 2.4 : 1.35;
+      if (!hit && t && t.hp > 0 && Math.hypot(t.x - pr.x, t.z - pr.z) < hitRad && Math.abs((t.y + 1.1) - (isGroundFin ? 1.4 : pr.y)) < 2.2) {
+        hit = true;
+        if (pr.applyMark) t.frostMarks = Math.min(3, (t.frostMarks || 0) + 1);
+        if (pr.owner.isLocal || this.mode !== 'online') this.applyDamage(pr.owner, t, pr.dmg, pr.stun, pr.knockback, pr.heavy, pr.label, pr.isBasic);
+        else this.vfx.spawnHitSparks(new THREE.Vector3(pr.x, pr.y - 1, pr.z), pr.owner.hero.element, 5, pr.heavy && !pr.isBasic);
+      }
+      if (hit || pr.traveled >= pr.maxRange || Math.hypot(pr.x, pr.z) > ARENA_RADIUS + 4) {
+        this.scene.remove(pr.mesh);
+        this.projectiles.splice(i, 1);
+      }
+    }
+  }
+
+  updateDomains(dt) {
+    for (let i = this.activeObstacles.length - 1; i >= 0; i--) {
+      this.activeObstacles[i].timer -= dt;
+      if (this.activeObstacles[i].timer <= 0) this.activeObstacles.splice(i, 1);
+    }
+    for (let i = this.activeDomains.length - 1; i >= 0; i--) {
+      const dom = this.activeDomains[i];
+      dom.timer -= dt;
+      if (dom.kind === 'lava' && dom.target && dom.target.hp > 0) {
+        dom.tickAccum -= dt;
+        if (dom.tickAccum <= 0) {
+          dom.tickAccum = 1.0;
+          if (Math.hypot(dom.target.x - dom.pos.x, dom.target.z - dom.pos.z) <= dom.radius) {
+            this.applyDamage(dom.owner, dom.target, dom.dmgPerTick, 0, 0, false, '🔥 DUNG NHAM');
+          }
+        }
+      } else if (dom.kind === 'frost_domain' && dom.target && dom.target.hp > 0) {
+        if (Math.hypot(dom.target.x - dom.pos.x, dom.target.z - dom.pos.z) <= dom.radius) {
+          dom.target.slowFactor = 0.65; // 35% Cryo Mirror Slow!
+        }
+      } else if (dom.kind === 'vergil_shatter' && dom.timer <= 0 && dom.target && dom.target.hp > 0) {
+        this.sfx.playParry();
+        this.hitstopTimer = 0.10;
+        this.camShake = 0.62;
+        if (this.cb.onSlashFlash) this.cb.onSlashFlash('#d99cff');
+        this.applyDamage(dom.owner, dom.target, dom.dmgBurst, 0.75, 5.2, true, '⚡ ĐOẠN KHÔNG NỔ VỠ!');
+      }
+      if (dom.timer <= 0) this.activeDomains.splice(i, 1);
+    }
+  }
+
+  // ---------- Ultra-Flexible Zoom Camera (2.2m Close-Up <-> 22m Colossal Wide + Lobby Free 360°!) ----------
+  updateCamera(realDt) {
+    if (this.mode === 'lobby' && this.lobbyPreview) {
+      const horiz = Math.cos(this.lobbyCamPitch) * this.lobbyCamDist;
+      const vert = Math.sin(this.lobbyCamPitch) * this.lobbyCamDist + 1.25;
+      const desiredPos = new THREE.Vector3(Math.sin(this.lobbyCamYaw) * horiz, Math.max(0.4, vert), Math.cos(this.lobbyCamYaw) * horiz);
+      const lookX = this.photoMode ? 0 : -0.28;
+      this.camPos.lerp(desiredPos, Math.min(1, realDt * 9));
+      this.camLook.lerp(new THREE.Vector3(lookX, 1.18, 0), Math.min(1, realDt * 9));
+      this.camera.position.copy(this.camPos);
+      this.camera.lookAt(this.camLook);
+      return;
+    }
+
+    if (!this.p1) return;
+
+    if (this.burstCam.active && this.burstCam.fighter) {
+      this.burstCam.timer += realDt;
+      const f = this.burstCam.fighter;
+      const p = clamp(this.burstCam.timer / this.burstCam.duration, 0, 1);
+      const sweepAngle = f.yaw + lerpAngle(-0.52, 0.42, p);
+      const closeDist = 2.35 + Math.sin(p * Math.PI) * 0.35;
+      this.camPos.lerp(new THREE.Vector3(f.x + Math.sin(sweepAngle) * closeDist, f.y + 1.56 + p * 0.14, f.z + Math.cos(sweepAngle) * closeDist), Math.min(1, realDt * 18));
+      this.camLook.lerp(new THREE.Vector3(f.x, f.y + 1.52, f.z), Math.min(1, realDt * 20));
+      this.camera.position.copy(this.camPos);
+      this.camera.lookAt(this.camLook);
+      if (p >= 1) this.burstCam.active = false;
+      return;
+    }
+
+    if (this.skillCamTimer > 0) this.skillCamTimer -= realDt;
+    else this.skillCamBoost = THREE.MathUtils.lerp(this.skillCamBoost, 0, Math.min(1, realDt * 3.2));
+    if (this.manualOrbitCooldown > 0) this.manualOrbitCooldown -= realDt;
+
+    let targetLookX = this.p1.x;
+    let targetLookY = this.p1.y + 1.45;
+    let targetLookZ = this.p1.z;
+
+    if (this.lockOn && this.p2 && this.p2.hp > 0) {
+      const oppDist = Math.hypot(this.p2.x - this.p1.x, this.p2.z - this.p1.z);
+      // ONLY gently track when opponent is > 4.2m away AND player isn't manually orbiting -> ZERO 180° camera whip!
+      if (oppDist > 4.2 && this.manualOrbitCooldown <= 0) {
+        const toOppYaw = Math.atan2(this.p2.x - this.p1.x, this.p2.z - this.p1.z);
+        this.camYaw = lerpAngle(this.camYaw, toOppYaw + Math.PI + 0.12, realDt * 2.1);
+      }
+      const bias = oppDist > 3.5 ? 0.32 : 0.14;
+      targetLookX = THREE.MathUtils.lerp(this.p1.x, this.p2.x, bias);
+      targetLookY = THREE.MathUtils.lerp(this.p1.y + 1.45, this.p2.y + 1.35, bias);
+      targetLookZ = THREE.MathUtils.lerp(this.p1.z, this.p2.z, bias);
+
+      this.lockReticle.visible = true;
+      this.lockReticle.position.set(this.p2.x, this.p2.y + 1.30, this.p2.z);
+      this.lockReticle.lookAt(this.camera.position);
+      this.lockReticle.rotation.z = this.time * 2.5;
+    } else {
+      this.lockReticle.visible = false;
+    }
+
+    const effectiveDist = clamp(this.camDist + this.skillCamBoost, 2.2, 23.0);
+    const horizDist = Math.cos(this.camPitch) * effectiveDist;
+    const vertDist = Math.sin(this.camPitch) * effectiveDist + (effectiveDist < 4.5 ? 1.15 : 1.35);
+    const desiredPos = new THREE.Vector3(
+      this.p1.x + Math.sin(this.camYaw) * horizDist,
+      Math.max(getGroundHeight(this.p1.x, this.p1.z, this.mapId) + 0.85, this.p1.y + vertDist),
+      this.p1.z + Math.cos(this.camYaw) * horizDist
+    );
+
+    const smooth = Math.min(1, realDt * 11);
+    this.camPos.lerp(desiredPos, smooth);
+    this.camLook.lerp(new THREE.Vector3(targetLookX, targetLookY, targetLookZ), smooth);
+
+    let sx = 0, sy = 0;
+    if (this.camShake > 0.001) {
+      sx = (Math.random() - 0.5) * this.camShake; sy = (Math.random() - 0.5) * this.camShake;
+      this.camShake = Math.max(0, this.camShake - realDt * 2.2);
+    }
+    this.camera.position.set(this.camPos.x + sx, this.camPos.y + sy, this.camPos.z);
+    this.camera.lookAt(this.camLook);
+  }
+
+  _loop(now) {
+    requestAnimationFrame(this._loop);
+    const realDt = Math.min(0.05, (now - this.lastFrameTs) / 1000);
+    this.lastFrameTs = now;
+
+    this.fpsAccum += realDt; this.fpsFrames++;
+    if (this.fpsAccum >= 0.5) {
+      this.fpsValue = Math.round(this.fpsFrames / this.fpsAccum);
+      this.fpsAccum = 0; this.fpsFrames = 0;
+    }
+
+    // Crisp Wuthering Waves Hitstop Impact Freeze!
+    if (this.hitstopTimer > 0) {
+      this.hitstopTimer = Math.max(0, this.hitstopTimer - realDt);
+      this.updateCamera(realDt);
+      if (this.composer) this.composer.render();
+      else this.renderer.render(this.scene, this.camera);
+      return;
+    }
+
+    if (this.slowMoTimer > 0) {
+      this.slowMoTimer -= realDt;
+      if (this.slowMoTimer <= 0) this.slowMoScale = 1.0;
+    }
+    const simDt = realDt * this.slowMoScale;
+    this.time += simDt;
+
+    this.world.update(this.time, simDt);
+
+    if (this.mode === 'lobby' && this.lobbyPreview) {
+      this.lobbyPreview.update(this.time, simDt, {
+        anim: 'idle', animTime: this.time, animDuration: 1, speedRatio: 0,
+        grounded: true, awake: false, airHeight: 0, blinkVanish: 0,
+        weaponDrawn: this.lobbyWeaponDrawn,
+        parryWindow: false, forteStacks: 0, frostMarks: 0
+      });
+    } else if (this.matchActive) {
+      if (!this.matchEnded) this.matchElapsed += simDt;
+      this.updateFighter(this.p1, this.p2, simDt, false);
+
+      if (this.mode === 'dojo') {
+        // Compute rolling 4-second live DPS!
+        const cutoff = this.time - 4.0;
+        const arr = this.dojoStats.windowHits;
+        while (arr.length > 0 && arr[0].t < cutoff) arr.shift();
+        let sum = 0;
+        for (const h of arr) sum += h.dmg;
+        this.dojoStats.dps = Math.round(sum / 4.0);
+      }
+
+      if (this.mode === 'online') {
+        this.updateFighter(this.p2, this.p1, simDt, true);
+        this.netSyncAccum += realDt;
+        if (this.netSyncAccum >= 0.033 && this.netSend && this.p1) {
+          this.netSyncAccum = 0;
+          this.netSend({
+            type: 'state', x: +this.p1.x.toFixed(2), y: +this.p1.y.toFixed(2), z: +this.p1.z.toFixed(2),
+            vx: +this.p1.vx.toFixed(2), vz: +this.p1.vz.toFixed(2),
+            yaw: +this.p1.yaw.toFixed(3), hp: Math.round(this.p1.hp), sh: Math.round(this.p1.shield),
+            en: Math.round(this.p1.energy), aw: +this.p1.awakeTimer.toFixed(1),
+            gr: this.p1.grounded ? 1 : 0, an: this.p1.anim, ad: +this.p1.animDuration.toFixed(2)
+          });
+        }
+      } else {
+        this.updateAI(this.p2, this.p1, simDt);
+        this.updateFighter(this.p2, this.p1, simDt, false);
+      }
+
+      this.updateDomains(simDt);
+      this.updateProjectiles(simDt);
+      this.vfx.update(simDt);
+
+      if (this.cb.onHudTick) {
+        this.cb.onHudTick({
+          p1: this.p1, p2: this.p2, elapsed: this.matchElapsed,
+          fps: this.fpsValue, lockOn: this.lockOn, slowMo: this.slowMoTimer > 0,
+          dojoStats: this.dojoStats, towerFloor: this.towerFloor
+        });
+      }
+    }
+
+    this.updateCamera(realDt);
+    if (this.composer) this.composer.render();
+    else this.renderer.render(this.scene, this.camera);
+  }
+}
