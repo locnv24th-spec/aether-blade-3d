@@ -18,7 +18,7 @@ const MODEL_PATHS = {
   aurelia: 'models/aurelia.vrm?v=9',
   atlas: 'models/atlas.vrm?v=9',
   nyx: 'models/nyx.vrm?v=9',
-  solaris: 'models/solaris.vrm?v=11',
+  solaris: 'models/solaris.vrm?v=12',
   renji: 'models/renji.vrm?v=10',
   chronos: 'models/chronos.vrm?v=10'
 };
@@ -238,23 +238,24 @@ function buildWeapons(hero) {
     baseAnchor.position.set(0, 1.45, 0); tipAnchor.position.set(-0.98, 1.30, 0);
     rightWeapon.add(shaft, ferrule, collar, moonOrb, crescent, crescentEdge, crescentCore, baseAnchor, tipAnchor);
   } else if (hero.weaponType === 'ki_orbs') {
-    // SOLARIS: Blazing Twin Plasma Ki Energy Orbs floating in palms!
-    function makeKiOrb() {
+    // SOLARIS: Sleek Radiant Golden-Cyan Martial Energy Wrist Halos & Subtle Palm Spark Cores (Clean & Unobstructive!)
+    function makeKiWrist() {
       const g = new THREE.Group();
-      const inner = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 10), coreMat);
-      const outer = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 10), new THREE.MeshBasicMaterial({ color: hero.palette.weaponGlow, transparent: true, opacity: 0.56, blending: THREE.AdditiveBlending, depthWrite: false }));
-      const ringA = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.016, 6, 18), trimMat);
-      const ringB = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.012, 6, 18), glowMat);
-      ringB.rotation.x = Math.PI / 2;
-      g.add(inner, outer, ringA, ringB);
-      g.userData.spinPart = ringA;
+      const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.052, 1), coreMat);
+      const aura = new THREE.Mesh(new THREE.SphereGeometry(0.088, 10, 8), new THREE.MeshBasicMaterial({ color: 0x38d8ff, transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false }));
+      const cuffRing = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.011, 6, 18), trimMat);
+      cuffRing.rotation.x = Math.PI / 2; cuffRing.position.y = -0.06;
+      const haloRing = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.008, 6, 18), glowMat);
+      haloRing.rotation.x = 0.65;
+      g.add(core, aura, cuffRing, haloRing);
+      g.userData.spinPart = haloRing;
       return g;
     }
-    baseAnchor.position.set(0, 0, 0); tipAnchor.position.set(0, 0.25, 0);
-    const orbR = makeKiOrb();
-    rightWeapon.add(orbR, baseAnchor, tipAnchor);
-    rightWeapon.userData.spinPart = orbR;
-    leftWeapon.add(makeKiOrb());
+    baseAnchor.position.set(0, -0.04, 0); tipAnchor.position.set(0, 0.14, 0);
+    const wristR = makeKiWrist();
+    rightWeapon.add(wristR, baseAnchor, tipAnchor);
+    rightWeapon.userData.spinPart = wristR.userData.spinPart;
+    leftWeapon.add(makeKiWrist());
   } else if (hero.weaponType === 'kusanagi') {
     // RENJI (SASUKE): Sleek Straight Black-Lacquer Sword of Kusanagi with Chidori Lightning Edge!
     const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.020, 0.36, 8), metalMat); handle.position.y = -0.04;
@@ -720,11 +721,11 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
         tWRX = -Math.PI * 0.44; tWRY = -0.14; tWRZ = -Math.PI * 0.46;
         tLShZ = -0.08; tLArmX = -0.08; tLArmY = -0.44; tLArmZ = 0.94; tLElbowY = -0.92; tLHandZ = -0.22;
       } else if (wType === 'ki_orbs') {
-        // SOLARIS: Martial-Arts Ki Blast Ready Stance (Goku / Gojo Energy Palms!)
-        tHipsY = -0.08 + b * 0.015; tSpineX = -0.10; tSpineY = 0.30; tHeadY = -0.34; tHeadX = 0.06;
-        tLLegZ = -0.17; tRLegZ = 0.17; tLLegX = 0.24; tLKneeX = -0.32; tRLegX = -0.18; tRKneeX = -0.26;
-        tLArmX = -0.26; tLArmZ = 0.64; tLArmY = -0.72; tLElbowY = -1.25;
-        tRArmX = -0.20; tRArmZ = -0.74; tRArmY = 0.48; tRElbowY = 1.20;
+        // SOLARIS: Commanding Anime Martial-Arts Ki Master Stance (Face 100% Clear, Poised Palms at Chest/Hip!)
+        tHipsY = -0.065 + b * 0.014; tSpineX = -0.08; tSpineY = 0.28; tChestY = 0.12; tHeadY = -0.36; tHeadX = 0.05;
+        tLLegZ = -0.16; tRLegZ = 0.16; tLLegX = 0.22; tLKneeX = -0.28; tRLegX = -0.16; tRKneeX = -0.22;
+        tLArmX = 0.08; tLArmZ = 0.96; tLArmY = -0.44; tLElbowY = -0.92;
+        tRArmX = 0.12; tRArmZ = -0.98; tRArmY = -0.26; tRElbowY = 0.78;
       } else if (wType === 'astral_ring') {
         // CHRONOS: Floating Cosmic Time-Space Mage Stance!
         tHipsY = 0.04 + b * 0.028; tSpineX = -0.04; tSpineY = -0.22; tHeadY = 0.24;

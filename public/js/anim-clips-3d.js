@@ -138,9 +138,45 @@ const SKILL_CLIPS = {
   ]
 };
 
+// Dedicated 4-Hit Fluid Anime Ki-Master Palm-Thrust Choreography (Solaris!)
+const KI_MASTER_STRIKE_CLIPS = {
+  // Hit 1: Crisp Right-Palm Forward Ki Thrust
+  strike1: [
+    { t: 0.00, pose: { hipsY: -0.08, hipsRotY: -0.28, spineX: -0.08, spineY: -0.42, rArmX: 0.0, rArmY: -0.58, rArmZ: -0.72, rElbowY: 1.28, lArmX: 0.0, lArmY: -0.42, lArmZ: 0.88, lElbowY: -0.78, lLegX: 0.32, lKneeX: -0.42, rLegX: -0.26, rKneeX: -0.24 } },
+    { t: 0.22, ease: 'in', pose: { hipsY: -0.13, hipsRotY: -0.52, spineX: -0.14, spineY: -0.76, rArmX: -0.12, rArmY: -0.82, rArmZ: -0.62, rElbowY: 1.48, lArmX: 0.06, lArmY: -0.62, lArmZ: 0.66, lElbowY: -0.92, lLegX: 0.56, lKneeX: -0.68, rLegX: -0.46, rKneeX: -0.26 } },
+    { t: 0.46, ease: 'snap', pose: { hipsY: -0.11, hipsRotY: 0.48, spineX: -0.16, spineY: 0.78, rArmX: 0.04, rArmY: 1.38, rArmZ: -0.06, rElbowY: 0.08, lArmX: -0.10, lArmY: 0.52, lArmZ: 0.92, lElbowY: -1.10, lLegX: 0.64, lKneeX: -0.74, rLegX: -0.52, rKneeX: -0.22 } },
+    { t: 1.00, ease: 'smooth', pose: { hipsY: -0.07, hipsRotY: 0.06, spineX: -0.08, spineY: 0.24, rArmX: 0.08, rArmY: -0.26, rArmZ: -0.94, rElbowY: 0.78, lArmX: 0.06, lArmY: -0.40, lArmZ: 0.94, lElbowY: -0.88, lLegX: 0.22, lKneeX: -0.28, rLegX: -0.16, rKneeX: -0.22 } }
+  ],
+  // Hit 2: Fluid Left-Palm Counter-Pivot Ki Wave
+  strike2: [
+    { t: 0.00, pose: { hipsY: -0.10, hipsRotY: 0.34, spineX: -0.10, spineY: 0.48, lArmX: 0.0, lArmY: 0.52, lArmZ: 0.72, lElbowY: -1.28, rArmX: 0.0, rArmY: 0.44, rArmZ: -0.86, rElbowY: 0.88, rLegX: 0.36, rKneeX: -0.44, lLegX: -0.30, lKneeX: -0.24 } },
+    { t: 0.22, ease: 'in', pose: { hipsY: -0.14, hipsRotY: 0.56, spineX: -0.14, spineY: 0.82, lArmX: -0.12, lArmY: 0.82, lArmZ: 0.62, lElbowY: -1.48, rArmX: 0.06, rArmY: 0.60, rArmZ: -0.68, rElbowY: 0.96, rLegX: 0.58, rKneeX: -0.68, lLegX: -0.48, lKneeX: -0.26 } },
+    { t: 0.46, ease: 'snap', pose: { hipsY: -0.10, hipsRotY: -0.50, spineX: -0.16, spineY: -0.82, lArmX: 0.04, lArmY: -1.38, lArmZ: 0.06, lElbowY: -0.08, rArmX: -0.10, rArmY: -0.52, rArmZ: -0.92, rElbowY: 1.12, rLegX: 0.64, rKneeX: -0.74, lLegX: -0.52, lKneeX: -0.22 } },
+    { t: 1.00, ease: 'smooth', pose: { hipsY: -0.07, hipsRotY: -0.04, spineX: -0.08, spineY: 0.24, rArmX: 0.08, rArmY: -0.26, rArmZ: -0.94, rElbowY: 0.78, lArmX: 0.06, lArmY: -0.40, lArmZ: 0.94, lElbowY: -0.88, lLegX: 0.22, lKneeX: -0.28, rLegX: -0.16, rKneeX: -0.22 } }
+  ],
+  // Hit 3: Athletic Twin-Palm Crossing Surge (Fires Dual Spiraling Comets!)
+  strike3: [
+    { t: 0.00, pose: { hipsY: -0.12, hipsRotY: 0.0, spineX: -0.12, spineY: 0.0, rArmX: 0.0, rArmY: 0.65, rArmZ: -0.52, rElbowY: 1.18, lArmX: 0.0, lArmY: -0.65, lArmZ: 0.52, lElbowY: -1.18, lLegX: 0.36, lKneeX: -0.54, rLegX: -0.28, rKneeX: -0.34 } },
+    { t: 0.24, ease: 'in', pose: { hipsY: -0.16, hipsRotY: -0.16, spineX: -0.18, spineY: -0.20, rArmX: -0.10, rArmY: -0.42, rArmZ: -0.25, rElbowY: 1.38, lArmX: -0.10, lArmY: 0.42, lArmZ: 0.25, lElbowY: -1.38, lLegX: 0.54, lKneeX: -0.74, rLegX: -0.44, rKneeX: -0.36 } },
+    { t: 0.50, ease: 'snap', pose: { hipsY: -0.06, hipsRotY: 0.14, spineX: -0.22, spineY: 0.18, rArmX: 0.08, rArmY: 1.28, rArmZ: -0.08, rElbowY: 0.12, lArmX: 0.08, lArmY: -1.28, lArmZ: 0.08, lElbowY: -0.12, lLegX: 0.62, lKneeX: -0.72, rLegX: -0.48, rKneeX: -0.26 } },
+    { t: 1.00, ease: 'smooth', pose: { hipsY: -0.07, hipsRotY: 0.0, spineX: -0.08, spineY: 0.24, rArmX: 0.08, rArmY: -0.26, rArmZ: -0.94, rElbowY: 0.78, lArmX: 0.06, lArmY: -0.40, lArmZ: 0.94, lElbowY: -0.88, lLegX: 0.22, lKneeX: -0.28, rLegX: -0.16, rKneeX: -0.22 } }
+  ],
+  // Hit 4 (Finisher): Heroic Two-Handed Kameha-Pulse Thrust!
+  strike4: [
+    { t: 0.00, pose: { hipsY: -0.14, hipsRotY: -0.52, spineX: -0.14, spineY: -0.64, rArmX: 0.10, rArmY: -0.85, rArmZ: -0.68, rElbowY: 1.38, lArmX: 0.10, lArmY: -0.42, lArmZ: 0.58, lElbowY: -1.32, lLegX: 0.54, lKneeX: -0.78, rLegX: -0.46, rKneeX: -0.48 } },
+    { t: 0.26, ease: 'in', pose: { hipsY: -0.18, hipsRotY: -0.68, spineX: -0.18, spineY: -0.82, rArmX: 0.14, rArmY: -1.04, rArmZ: -0.58, rElbowY: 1.52, lArmX: 0.14, lArmY: -0.65, lArmZ: 0.44, lElbowY: -1.48, lLegX: 0.66, lKneeX: -0.88, rLegX: -0.54, rKneeX: -0.54 } },
+    { t: 0.50, ease: 'snap', pose: { hipsY: -0.04, hipsRotY: 0.06, spineX: -0.24, spineY: 0.08, rArmX: 0.02, rArmY: 1.44, rArmZ: -0.04, rElbowY: 0.06, lArmX: 0.02, lArmY: -1.44, lArmZ: 0.04, lElbowY: -0.06, lLegX: 0.72, lKneeX: -0.76, rLegX: -0.58, rKneeX: -0.24 } },
+    { t: 0.78, ease: 'smooth', pose: { hipsY: -0.08, hipsRotY: 0.04, spineX: -0.18, spineY: 0.06, rArmX: 0.02, rArmY: 1.32, rArmZ: -0.12, rElbowY: 0.12, lArmX: 0.02, lArmY: -1.32, lArmZ: 0.12, lElbowY: -0.12, lLegX: 0.60, lKneeX: -0.64, rLegX: -0.46, rKneeX: -0.24 } },
+    { t: 1.00, ease: 'smooth', pose: { hipsY: -0.07, hipsRotY: 0.0, spineX: -0.08, spineY: 0.24, rArmX: 0.08, rArmY: -0.26, rArmZ: -0.94, rElbowY: 0.78, lArmX: 0.06, lArmY: -0.40, lArmZ: 0.94, lElbowY: -0.88, lLegX: 0.22, lKneeX: -0.28, rLegX: -0.16, rKneeX: -0.22 } }
+  ]
+};
+
 export function evaluateCombatClip(anim, wType, p, outPose) {
   if (anim.startsWith('strike')) {
-    const bank = (wType === 'gauntlets' || wType === 'ki_orbs') ? BRAWLER_STRIKE_CLIPS : ((wType === 'bow' || wType === 'spiritswords' || wType === 'astral_ring') ? RANGED_STRIKE_CLIPS : MELEE_STRIKE_CLIPS);
+    const bank =
+      wType === 'ki_orbs' ? KI_MASTER_STRIKE_CLIPS :
+      wType === 'gauntlets' ? BRAWLER_STRIKE_CLIPS :
+      ((wType === 'bow' || wType === 'spiritswords' || wType === 'astral_ring') ? RANGED_STRIKE_CLIPS : MELEE_STRIKE_CLIPS);
     const clip = bank[anim] || MELEE_STRIKE_CLIPS.strike1;
     sampleKeyframeTrack(clip, p, outPose);
     return true;

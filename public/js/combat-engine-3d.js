@@ -587,13 +587,40 @@ export class CombatEngine3D {
 
         if (f.hero.stats.rangedBasic) {
           const isFinisher = step === 3;
+          // SOLARIS DEDICATED 4-HIT KI-MASTER PALM BLAST PIPELINE (NO sword slash planes!)
+          if (f.hero.weaponType === 'ki_orbs') {
+            this.vfx.spawnKiPalmBurst(new THREE.Vector3(f.x, f.y, f.z), f.yaw, step);
+            if (step === 2) {
+              // Hit 3: Twin Spiraling Plasma Bolts!
+              for (const off of [-0.085, 0.085]) {
+                this.spawnProjectile(f, opp, { speed: 32, range: f.hero.stats.attackRange + 3.5, dmg: Math.round(dmg * 0.56), stun: 0.10, knockback: 1.0, style: 'kiblast', yawOffset: off, heavy: false, isBasic: true });
+              }
+            } else if (isFinisher) {
+              // Hit 4 Finisher: Colossal Roaring Solar Plasma Comet!
+              this.spawnProjectile(f, opp, {
+                speed: 35, range: f.hero.stats.attackRange + 5, dmg,
+                stun: 0.28, knockback: 2.8, style: 'kicomet', heavy: true,
+                label: isCounter ? '⚡ PHẢN KÍCH!' : '🔵 ĐẠI CHƯỞNG!', isBasic: true
+              });
+              this.vfx.spawnFootstepFx(new THREE.Vector3(f.x, f.y, f.z), f.yaw, this.mapId);
+            } else {
+              // Hit 1 & Hit 2: Crisp Fast Aerodynamic Plasma Bolt!
+              this.spawnProjectile(f, opp, {
+                speed: 32, range: f.hero.stats.attackRange + 3.5, dmg,
+                stun: 0.08, knockback: 0.9, style: 'kiblast', heavy: false,
+                label: isCounter ? '⚡ PHẢN KÍCH!' : null, isBasic: true
+              });
+            }
+            if (f.isLocal && this.mode === 'online' && this.netSend) this.netSend({ type: 'fx', kind: 'slash', x: f.x, y: f.y, z: f.z, yaw: f.yaw, el: f.hero.element, scale: 0.95, tilt: 0, heavy });
+            return;
+          }
+
           const projStyle =
-            f.hero.weaponType === 'ki_orbs' ? 'kiblast' :
             f.hero.weaponType === 'astral_ring' ? 'starorb' :
             f.hero.weaponType === 'spiritswords' ? 'spiritsword' :
             (isFinisher ? 'frostflake' : 'arrow');
           this.vfx.spawnSlash(new THREE.Vector3(f.x, f.y, f.z), f.yaw, f.hero.element, isFinisher ? 1.35 : 0.95, [0.14, -0.45, 0.05, 1.3][step], heavy);
-          if (step === 2 || (f.hero.weaponType === 'ki_orbs' && isFinisher)) {
+          if (step === 2) {
             const spreads = f.hero.weaponType === 'astral_ring' ? [-0.11, 0, 0.11] : [-0.07, 0.07];
             for (const off of spreads) {
               this.spawnProjectile(f, opp, { speed: 30, range: f.hero.stats.attackRange + 3, dmg: Math.round(dmg * (spreads.length === 3 ? 0.42 : 0.56)), stun: 0.08, knockback: 0.9, style: projStyle, yawOffset: off, heavy: isFinisher, isBasic: true });
@@ -1778,9 +1805,12 @@ export class CombatEngine3D {
         }
       }
       const t = pr.target;
-      const hitRad = isGroundFin ? 2.4 : 1.35;
+      const hitRad = isGroundFin ? 2.4 : (pr.style === 'kicomet' ? 1.95 : 1.35);
       if (!hit && t && t.hp > 0 && Math.hypot(t.x - pr.x, t.z - pr.z) < hitRad && Math.abs((t.y + 1.1) - (isGroundFin ? 1.4 : pr.y)) < 2.2) {
         hit = true;
+        if (pr.style === 'kiblast' || pr.style === 'kicomet') {
+          this.vfx.spawnKiImpactRing(new THREE.Vector3(pr.x, pr.y, pr.z), pr.style === 'kicomet');
+        }
         if (pr.applyMark) t.frostMarks = Math.min(3, (t.frostMarks || 0) + 1);
         if (pr.owner.isLocal || this.mode !== 'online') this.applyDamage(pr.owner, t, pr.dmg, pr.stun, pr.knockback, pr.heavy, pr.label, pr.isBasic);
         else this.vfx.spawnHitSparks(new THREE.Vector3(pr.x, pr.y - 1, pr.z), pr.owner.hero.element, 5, pr.heavy && !pr.isBasic);

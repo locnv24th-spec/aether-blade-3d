@@ -1716,12 +1716,28 @@ export class VfxManager3D {
     const grp = new THREE.Group();
     const glowMat = new THREE.MeshBasicMaterial({ color: el.glow, transparent: true, opacity: 0.96, depthWrite: false });
     const coreMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-    if (style === 'kiblast') {
-      // SOLARIS: Blazing Plasma Ki Sphere with Glowing Halo Ring!
-      const core = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 10), coreMat);
-      const shell = new THREE.Mesh(new THREE.SphereGeometry(0.54, 12, 10), new THREE.MeshBasicMaterial({ color: 0x38d8ff, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false }));
-      const halo = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.055, 6, 18), new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending, depthWrite: false }));
-      grp.add(core, shell, halo);
+    if (style === 'kiblast' || style === 'kicomet') {
+      // SOLARIS REBUILT: Sleek Aerodynamic Anime Plasma Comet Bolt (Pointed White-Cyan Core + Tapered Flame Tail + Dual Tilted Gold Energy Rings!)
+      const isComet = style === 'kicomet';
+      const s = isComet ? 1.65 : 1.0;
+      const headCore = new THREE.Mesh(new THREE.SphereGeometry(0.24 * s, 12, 10), coreMat);
+      headCore.scale.set(0.95, 0.95, 1.45);
+      const headAura = new THREE.Mesh(new THREE.SphereGeometry(0.40 * s, 12, 10), new THREE.MeshBasicMaterial({ color: 0x24d2ff, transparent: true, opacity: 0.68, blending: THREE.AdditiveBlending, depthWrite: false }));
+      headAura.scale.set(0.92, 0.92, 1.55);
+      // Tapered Aerodynamic Plasma Tail Cones streaming backward!
+      const tailOuter = new THREE.Mesh(new THREE.ConeGeometry(0.42 * s, 2.5 * s, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0x169eff, transparent: true, opacity: 0.54, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false }));
+      tailOuter.rotation.x = -Math.PI / 2; tailOuter.position.z = -1.25 * s;
+      const tailInner = new THREE.Mesh(new THREE.ConeGeometry(0.22 * s, 1.9 * s, 8, 1, true), new THREE.MeshBasicMaterial({ color: 0xb8f6ff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false }));
+      tailInner.rotation.x = -Math.PI / 2; tailInner.position.z = -0.95 * s;
+      // Sleek Tilted Golden Plasma Rune Rings!
+      const ringA = new THREE.Mesh(new THREE.TorusGeometry(0.48 * s, 0.032 * s, 6, 20), new THREE.MeshBasicMaterial({ color: 0xffe46b, transparent: true, opacity: 0.90, blending: THREE.AdditiveBlending, depthWrite: false }));
+      ringA.rotation.x = 0.55; ringA.position.z = -0.15 * s;
+      grp.add(tailOuter, tailInner, headAura, headCore, ringA);
+      if (isComet) {
+        const ringB = new THREE.Mesh(new THREE.TorusGeometry(0.66 * s, 0.036 * s, 6, 24), new THREE.MeshBasicMaterial({ color: 0x6ceeff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }));
+        ringB.rotation.y = 0.65; ringB.position.z = -0.45 * s;
+        grp.add(ringB);
+      }
     } else if (style === 'susanoo_lance') {
       // RENJI SUSANOO U: Colossal 5.5m Violet Chidori Lightning Spear!
       const lance = new THREE.Mesh(new THREE.ConeGeometry(0.46, 5.4, 5), new THREE.MeshBasicMaterial({ color: 0xb64dff, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending, depthWrite: false }));
@@ -1787,6 +1803,58 @@ export class VfxManager3D {
     }
     this.scene.add(grp);
     return grp;
+  }
+
+  // SOLARIS REBUILT BASIC ATTACK MUZZLE: Concentric Palm Shockwave Pressure Rings + Directional Energy Flare!
+  spawnKiPalmBurst(originPos, yaw, step = 0) {
+    const isFinisher = step === 3;
+    const grp = new THREE.Group();
+    const dx = Math.sin(yaw); const dz = Math.cos(yaw);
+    grp.position.set(originPos.x + dx * 1.05, originPos.y + 1.32, originPos.z + dz * 1.05);
+    grp.rotation.y = yaw;
+
+    const ringMat = new THREE.MeshBasicMaterial({ color: isFinisher ? 0xffe46b : 0x5ceeff, transparent: true, opacity: 0.94, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+    const ring2Mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+    const coneMat = new THREE.MeshBasicMaterial({ color: 0x24c6ff, transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+
+    const ring1 = new THREE.Mesh(new THREE.RingGeometry(0.22, 0.36, 24), ringMat);
+    const ring2 = new THREE.Mesh(new THREE.RingGeometry(0.10, 0.20, 20), ring2Mat);
+    ring2.position.z = 0.28;
+    const flareCone = new THREE.Mesh(new THREE.ConeGeometry(isFinisher ? 0.95 : 0.56, isFinisher ? 2.4 : 1.45, 12, 1, true), coneMat);
+    flareCone.rotation.x = Math.PI / 2; flareCone.position.z = isFinisher ? 1.15 : 0.68;
+    grp.add(flareCone, ring1, ring2);
+
+    this.flashLight(grp.position, isFinisher ? 0xffe46b : 0x38d8ff, isFinisher ? 7.5 : 4.2, 0.16);
+    this.addEffect(grp, isFinisher ? 0.32 : 0.22, (p, dt) => {
+      const sc = 0.55 + easeOutQuad(p) * (isFinisher ? 2.6 : 1.75);
+      ring1.scale.setScalar(sc);
+      ring2.scale.setScalar(sc * 0.85);
+      ring2.position.z += dt * 4.5;
+      flareCone.scale.set(1 + p * 0.4, 1 + p * 0.3, 1 + p * 0.4);
+      const fade = 1 - p;
+      ringMat.opacity = fade * 0.94;
+      ring2Mat.opacity = fade * 0.92;
+      coneMat.opacity = fade * 0.62;
+    });
+  }
+
+  spawnKiImpactRing(pos, heavy = false) {
+    const grp = new THREE.Group();
+    grp.position.set(pos.x, Math.max(0.8, pos.y), pos.z);
+    const matA = new THREE.MeshBasicMaterial({ color: heavy ? 0xffe46b : 0x42e8ff, transparent: true, opacity: 0.94, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+    const matB = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.96, blending: THREE.AdditiveBlending, depthWrite: false });
+    const sphere = new THREE.Mesh(new THREE.SphereGeometry(heavy ? 0.72 : 0.42, 12, 10), matB);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(heavy ? 0.88 : 0.52, 0.06, 6, 22), matA);
+    ring.rotation.x = Math.PI * 0.38;
+    const ring2 = ring.clone(); ring2.rotation.y = Math.PI * 0.5;
+    grp.add(sphere, ring, ring2);
+    this.flashLight(grp.position, heavy ? 0xffe46b : 0x42e8ff, heavy ? 8.5 : 4.5, 0.18);
+    this.addEffect(grp, heavy ? 0.34 : 0.24, (p) => {
+      const sc = 0.5 + easeOutQuad(p) * (heavy ? 2.6 : 1.75);
+      ring.scale.setScalar(sc); ring2.scale.setScalar(sc * 0.92);
+      sphere.scale.setScalar(Math.max(0.05, 1.2 - p * 1.1));
+      matA.opacity = (1 - p) * 0.94; matB.opacity = (1 - p) * 0.96;
+    });
   }
 
   // ==================== NEW v9 VFX: SOLARIS KI BEAM & GIANT SPIRIT BOMB, SASUKE AMATERASU & SUSANOO, CHRONOS BLACK HOLE & SUPERNOVA ====================
