@@ -2564,6 +2564,222 @@ export class VfxManager3D {
     });
   }
 
+  // ==================== RYOMEN SUKUNA (JJK) SIGNATURE VFX ====================
+  spawnSukunaDismantle(origin, yaw, range = 22.0) {
+    const grp = new THREE.Group();
+    grp.position.set(origin.x, origin.y + 1.25, origin.z);
+    grp.rotation.y = yaw;
+    const redMat = new THREE.MeshBasicMaterial({ color: 0xff1a38, transparent: true, opacity: 0.94, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+    const whiteMat = new THREE.MeshBasicMaterial({ color: 0xffeef2, transparent: true, opacity: 0.98, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+    const blades = [];
+    for (let i = 0; i < 5; i++) {
+      const bGrp = new THREE.Group();
+      const sOuter = new THREE.Mesh(new THREE.PlaneGeometry(3.6 + (i % 2) * 1.2, 0.28), redMat);
+      const sCore = new THREE.Mesh(new THREE.PlaneGeometry(3.8 + (i % 2) * 1.2, 0.09), whiteMat);
+      bGrp.add(sOuter, sCore);
+      bGrp.position.set((i - 2) * 0.55, (i % 3 - 1) * 0.42, 1.2 + i * 0.8);
+      bGrp.rotation.z = (i % 2 === 0 ? 0.55 : -0.55) + (i - 2) * 0.16;
+      grp.add(bGrp);
+      blades.push({ g: bGrp, speed: range * (2.2 + i * 0.14) });
+    }
+    this.flashLight(grp.position, 0xff2244, 14.0, 0.26);
+    this.addEffect(grp, 0.44, (p, dt) => {
+      for (const b of blades) {
+        b.g.position.z += b.speed * dt;
+        b.g.scale.x = 1.0 + p * 0.85;
+      }
+      redMat.opacity = (1 - p) * 0.94;
+      whiteMat.opacity = (1 - p) * 0.98;
+    });
+  }
+
+  spawnSukunaCleave(targetPos) {
+    const grp = new THREE.Group();
+    grp.position.set(targetPos.x, targetPos.y + 1.35, targetPos.z);
+    const redMat = new THREE.MeshBasicMaterial({ color: 0xff1632, transparent: true, opacity: 0.96, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+    const darkMat = new THREE.MeshBasicMaterial({ color: 0x1a0208, transparent: true, opacity: 0.88, side: THREE.DoubleSide, depthWrite: false });
+    const whiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.98, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+    const cuts = [];
+    for (let i = 0; i < 10; i++) {
+      const cut = new THREE.Mesh(new THREE.PlaneGeometry(4.8, i % 3 === 0 ? 0.12 : 0.22), i % 3 === 0 ? whiteMat : (i % 2 === 0 ? redMat : darkMat));
+      cut.rotation.set((i * 0.72) % Math.PI, (i * 1.15) % Math.PI, (i * 0.94) % Math.PI);
+      grp.add(cut);
+      cuts.push(cut);
+    }
+    const burstRing = new THREE.Mesh(new THREE.RingGeometry(0.4, 2.8, 28), redMat);
+    burstRing.rotation.x = -Math.PI / 2; burstRing.position.y = -1.2;
+    grp.add(burstRing);
+    this.flashLight(grp.position, 0xff1a38, 16.0, 0.30);
+    this.addEffect(grp, 0.48, (p) => {
+      const sc = 0.5 + easeOutQuad(p) * 1.35;
+      for (let i = 0; i < cuts.length; i++) {
+        cuts[i].scale.set(sc, 1.0 - p * 0.65, 1.0);
+      }
+      burstRing.scale.setScalar(0.7 + easeOutQuad(p) * 2.2);
+      redMat.opacity = (1 - p) * 0.96;
+      darkMat.opacity = (1 - p) * 0.88;
+      whiteMat.opacity = (1 - p) * 0.98;
+    });
+  }
+
+  spawnSukunaFuga(origin, targetPos, yaw) {
+    // Blazing "Khai" Fire Arrow -> Colossal 18m Thermobaric Flame Pillar Explosion!
+    const dist = Math.max(4, Math.hypot(targetPos.x - origin.x, targetPos.z - origin.z));
+    const arrowGrp = new THREE.Group();
+    arrowGrp.position.set(origin.x, origin.y + 1.55, origin.z);
+    arrowGrp.rotation.y = yaw;
+    const fireMat = new THREE.MeshBasicMaterial({ color: 0xff6a18, transparent: true, opacity: 0.96, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+    const coreMat = new THREE.MeshBasicMaterial({ color: 0xfff4c2, transparent: true, opacity: 0.98, blending: THREE.AdditiveBlending, depthWrite: false });
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.14, 5.2, 10), coreMat);
+    shaft.rotation.x = Math.PI / 2;
+    const halo = new THREE.Mesh(new THREE.ConeGeometry(0.85, 6.2, 14, 1, true), fireMat);
+    halo.rotation.x = -Math.PI / 2;
+    arrowGrp.add(shaft, halo);
+    let exploded = false;
+    this.flashLight(arrowGrp.position, 0xff7a22, 16.0, 0.35);
+    this.addEffect(arrowGrp, 0.36, (p) => {
+      const t = Math.min(1, p * 1.15);
+      arrowGrp.position.set(
+        origin.x + (targetPos.x - origin.x) * t,
+        origin.y + 1.55,
+        origin.z + (targetPos.z - origin.z) * t
+      );
+      halo.rotation.z += 0.32;
+      if (p >= 0.72 && !exploded) {
+        exploded = true;
+        // Colossal 18-meter Fuga Thermobaric Flame Pillar!
+        this.spawnGroundCrater(targetPos, 'pyro', 10.5, 5.5);
+        const colGrp = new THREE.Group();
+        colGrp.position.set(targetPos.x, targetPos.y, targetPos.z);
+        const pOuterMat = new THREE.MeshBasicMaterial({ color: 0xff4512, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+        const pCoreMat = new THREE.MeshBasicMaterial({ color: 0xfff2b2, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+        const pillar = new THREE.Mesh(new THREE.CylinderGeometry(5.6, 4.2, 22.0, 22, 1, true), pOuterMat);
+        pillar.position.y = 11.0;
+        const inner = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.2, 22.0, 16, 1, true), pCoreMat);
+        inner.position.y = 11.0;
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(6.8, 18, 14), pOuterMat);
+        dome.position.y = 1.0;
+        colGrp.add(pillar, inner, dome);
+        this.flashLight(new THREE.Vector3(targetPos.x, targetPos.y + 4, targetPos.z), 0xff6a18, 26.0, 0.75);
+        this.addEffect(colGrp, 1.15, (ep, dt) => {
+          pillar.rotation.y += dt * 4.5;
+          inner.rotation.y -= dt * 6.0;
+          const sc = 0.55 + easeOutQuad(Math.min(1, ep * 1.8)) * 1.15;
+          pillar.scale.set(sc, 1.0 + ep * 0.25, sc);
+          dome.scale.setScalar(0.6 + easeOutQuad(ep) * 1.55);
+          const a = ep < 0.55 ? 1.0 : (1 - (ep - 0.55) / 0.45);
+          pOuterMat.opacity = a * 0.88;
+          pCoreMat.opacity = a * 0.95;
+        });
+      }
+      fireMat.opacity = (1 - p) * 0.96;
+      coreMat.opacity = (1 - p) * 0.98;
+    });
+    void dist;
+  }
+
+  spawnMalevolentShrineDomain(centerPos, radius = 22.0) {
+    // DOMAIN EXPANSION: MALEVOLENT SHRINE (PHỤC MA NGỰ TRÙ TỬ) — 22m Crimson Domain + 24 Relentless Spatial Slashes!
+    this.spawnMagicCircle(centerPos, 'shrine', radius, 4.2);
+    this.spawnGroundCrater(centerPos, 'shrine', radius * 0.65, 5.8);
+    const grp = new THREE.Group();
+    grp.position.set(centerPos.x, centerPos.y, centerPos.z);
+    const redMat = new THREE.MeshBasicMaterial({ color: 0xff1632, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+    const whiteMat = new THREE.MeshBasicMaterial({ color: 0xfff0f4, transparent: true, opacity: 0.96, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+    const slashes = [];
+    for (let i = 0; i < 20; i++) {
+      const s = new THREE.Mesh(new THREE.PlaneGeometry(8.5 + (i % 4) * 3.5, i % 3 === 0 ? 0.14 : 0.26), i % 3 === 0 ? whiteMat : redMat);
+      const a = (i / 20) * Math.PI * 2;
+      const r = 2.0 + (i % 5) * (radius * 0.17);
+      s.position.set(Math.cos(a) * r, 1.2 + (i % 4) * 1.9, Math.sin(a) * r);
+      s.rotation.set((i * 0.8) % Math.PI, a + i * 0.5, (i * 1.1) % Math.PI);
+      grp.add(s);
+      slashes.push({ m: s, phase: i * 0.35 });
+    }
+    const wall = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, 12.0, 32, 1, true), new THREE.MeshBasicMaterial({ color: 0x990b1e, transparent: true, opacity: 0.26, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false }));
+    wall.position.y = 6.0;
+    grp.add(wall);
+    this.flashLight(new THREE.Vector3(centerPos.x, centerPos.y + 5, centerPos.z), 0xff1a38, 28.0, 1.1);
+    this.addEffect(grp, 2.2, (p, dt) => {
+      wall.rotation.y += dt * 1.2;
+      for (const item of slashes) {
+        const pulse = Math.abs(Math.sin(p * 18.0 + item.phase));
+        item.m.scale.set(0.6 + pulse * 1.15, 0.4 + pulse * 0.9, 1);
+      }
+      const alpha = p < 0.72 ? 1.0 : (1 - (p - 0.72) / 0.28);
+      redMat.opacity = alpha * 0.92;
+      whiteMat.opacity = alpha * 0.96;
+      wall.material.opacity = alpha * 0.26;
+    });
+  }
+
+  // ==================== COLOSSAL BOSS MAHORAGA SIGNATURE VFX ====================
+  spawnMahoragaCleave(origin, yaw) {
+    const grp = new THREE.Group();
+    grp.position.set(origin.x, origin.y + 2.6, origin.z);
+    grp.rotation.y = yaw;
+    const goldMat = new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.94, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+    const whiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.98, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+    const arc = new THREE.Mesh(new THREE.TorusGeometry(6.2, 0.42, 6, 32, Math.PI * 1.15), goldMat);
+    arc.rotation.x = Math.PI / 2; arc.rotation.z = -Math.PI * 0.58;
+    const arcCore = new THREE.Mesh(new THREE.TorusGeometry(6.2, 0.16, 6, 32, Math.PI * 1.10), whiteMat);
+    arcCore.rotation.copy(arc.rotation);
+    grp.add(arc, arcCore);
+    this.flashLight(grp.position, 0xffd858, 18.0, 0.34);
+    this.addEffect(grp, 0.46, (p, dt) => {
+      grp.position.x += Math.sin(yaw) * 18.0 * dt;
+      grp.position.z += Math.cos(yaw) * 18.0 * dt;
+      const sc = 0.8 + p * 0.75;
+      grp.scale.set(sc, 1.0, sc);
+      goldMat.opacity = (1 - p) * 0.94;
+      whiteMat.opacity = (1 - p) * 0.98;
+    });
+  }
+
+  spawnMahoragaSlam(centerPos, radius = 11.0) {
+    this.spawnGroundCrater(centerPos, 'divine', radius, 4.8);
+    const grp = new THREE.Group();
+    grp.position.set(centerPos.x, centerPos.y + 0.15, centerPos.z);
+    const gMat = new THREE.MeshBasicMaterial({ color: 0xffd858, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(1.5, radius, 36), gMat);
+    ring.rotation.x = -Math.PI / 2;
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(radius * 0.55, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.5), new THREE.MeshBasicMaterial({ color: 0xfff2ba, transparent: true, opacity: 0.52, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false }));
+    grp.add(ring, dome);
+    this.flashLight(new THREE.Vector3(centerPos.x, centerPos.y + 2.5, centerPos.z), 0xffdc66, 22.0, 0.45);
+    this.addEffect(grp, 0.65, (p) => {
+      ring.scale.setScalar(0.35 + easeOutQuad(p) * 1.15);
+      dome.scale.setScalar(0.45 + easeOutQuad(p) * 1.35);
+      gMat.opacity = (1 - p) * 0.92;
+      dome.material.opacity = (1 - p) * 0.52;
+    });
+  }
+
+  spawnMahoragaAdaptFlash(bossPos) {
+    // ICONIC DHARMA WHEEL CLANK! Radiant Golden Adaptation Shockwave 7.2m above Mahoraga!
+    const grp = new THREE.Group();
+    grp.position.set(bossPos.x, bossPos.y + 7.2, bossPos.z);
+    const gMat = new THREE.MeshBasicMaterial({ color: 0xffe46b, transparent: true, opacity: 0.96, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(1.6, 4.4, 36), gMat);
+    ring.rotation.x = -Math.PI / 2;
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 3.4, 14.0, 18, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff0a8, transparent: true, opacity: 0.48, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false }));
+    beam.position.y = -3.0;
+    grp.add(ring, beam);
+    this.flashLight(grp.position, 0xffe060, 24.0, 0.55);
+    this.addEffect(grp, 0.85, (p, dt) => {
+      ring.rotation.z += dt * 4.5;
+      ring.scale.setScalar(0.75 + easeOutQuad(p) * 2.4);
+      gMat.opacity = (1 - p) * 0.96;
+      beam.material.opacity = (1 - p) * 0.48;
+    });
+  }
+
+  spawnMahoragaRampage(centerPos) {
+    this.spawnMahoragaSlam(centerPos, 17.5);
+    for (let i = 0; i < 8; i++) {
+      this.spawnMahoragaCleave(centerPos, (i / 8) * Math.PI * 2);
+    }
+  }
+
   spawnHealSparks(pos, colorHex = 0x4dff9e) {
     const grp = new THREE.Group();
     grp.position.set(pos.x, pos.y + 0.12, pos.z);

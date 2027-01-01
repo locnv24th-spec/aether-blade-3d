@@ -169,7 +169,7 @@ export class CombatEngine3D {
   }
 
   setMap(mapId) {
-    const valid = ['mondstadt', 'huanglong', 'moonlit', 'snowpeak', 'shibuya'];
+    const valid = ['mondstadt', 'huanglong', 'moonlit', 'snowpeak', 'shibuya', 'shrine'];
     const next = valid.includes(mapId) ? mapId : 'mondstadt';
     if (next === this.mapId && this.world) return;
     this.mapId = next;
@@ -253,6 +253,7 @@ export class CombatEngine3D {
       anim: 'idle', animTime: 0, animDuration: 0, actionLock: 0,
       comboStep: 0, comboResetTimer: 0, plunging: false, plungeHeight: 0,
       cds: [0, 0, 0, 0],
+      adaptCounts: {}, adaptResist: {}, adaptSpinStep: 0, bossPhase2: false,
       netX: startX, netY: 0, netZ: startZ, netYaw: startYaw,
       aiThink: 0.4, aiStrafeDir: 1, aiStrafeTimer: 1.5, attackThreatTimer: 0
     };
@@ -303,18 +304,27 @@ export class CombatEngine3D {
     preloadHeroModel(selfHeroId);
     preloadHeroModel(oppHeroId);
 
-    if (towerFloor && towerFloor.mapId) this.setMap(towerFloor.mapId);
+    if (mode === 'boss') this.setMap('shrine');
+    else if (towerFloor && towerFloor.mapId) this.setMap(towerFloor.mapId);
     else if (mapId) this.setMap(mapId);
 
-    const p1Z = this.localSide === 'p1' ? 9.5 : -9.5;
+    const spawnDist = mode === 'boss' ? 16.5 : 11.5;
+    const p1Z = this.localSide === 'p1' ? spawnDist : -spawnDist;
     const p2Z = -p1Z;
     const p1Yaw = this.localSide === 'p1' ? Math.PI : 0;
     const p2Yaw = this.localSide === 'p1' ? 0 : Math.PI;
 
     this.p1 = this.createFighter(selfHeroId, selfName || 'Bạn', true, 0, p1Z, p1Yaw);
-    this.p2 = this.createFighter(oppHeroId, oppName || (mode === 'dojo' ? 'Hình Nộm Luyện Tập' : `AI ${HEROES[oppHeroId]?.name || 'Raijin'}`), false, 0, p2Z, p2Yaw);
+    this.p2 = this.createFighter(oppHeroId, oppName || (mode === 'boss' ? '👹 BOSS MAHORAGA · THÍCH NGHI' : (mode === 'dojo' ? 'Hình Nộm Luyện Tập' : `AI ${HEROES[oppHeroId]?.name || 'Raijin'}`)), false, 0, p2Z, p2Yaw);
 
-    if (towerFloor) {
+    if (mode === 'boss') {
+      const bossMult = { easy: 0.72, normal: 1.0, hard: 1.32, insane: 1.65 }[this.aiDifficulty] || 1.0;
+      this.p2.maxHp = Math.round(this.p2.maxHp * bossMult);
+      this.p2.hp = this.p2.maxHp;
+      this.p2.atkMult = { easy: 0.74, normal: 0.94, hard: 1.14, insane: 1.32 }[this.aiDifficulty] || 0.94;
+      this.p1.atkMult = 1.48; // Heroic Boss Raid surge so player skills & Malevolent Shrine feel monumental against 15k+ HP Boss!
+      this.p1.energy = 85;
+    } else if (towerFloor) {
       this.p2.maxHp = Math.round(this.p2.maxHp * (towerFloor.hpMult || 1.0));
       this.p2.hp = this.p2.maxHp;
       this.p2.atkMult = towerFloor.atkMult || 1.0;
@@ -322,10 +332,10 @@ export class CombatEngine3D {
     if (mode === 'dojo') this.p1.energy = 100;
 
     this.camYaw = p1Yaw + Math.PI;
-    this.camPitch = 0.29;
-    this.camDist = this.getPresetDist();
-    this.camPos.set(this.p1.x + Math.sin(this.camYaw) * this.camDist, 4.6, this.p1.z + Math.cos(this.camYaw) * this.camDist);
-    this.camLook.set(this.p2.x, 1.4, this.p2.z);
+    this.camPitch = mode === 'boss' ? 0.24 : 0.29;
+    this.camDist = mode === 'boss' ? 18.5 : this.getPresetDist();
+    this.camPos.set(this.p1.x + Math.sin(this.camYaw) * this.camDist, mode === 'boss' ? 6.8 : 4.6, this.p1.z + Math.cos(this.camYaw) * this.camDist);
+    this.camLook.set(this.p2.x, mode === 'boss' ? 3.4 : 1.4, this.p2.z);
 
     if (this.cb.onMatchStarted) {
       this.cb.onMatchStarted({ p1: this.p1, p2: this.p2, mode: this.mode, towerFloor: this.towerFloor, bo: this.bo, roundWins: this.roundWins, currentRound: this.currentRound });
@@ -416,7 +426,7 @@ export class CombatEngine3D {
       this.lobbyCamDist = clamp(this.lobbyCamDist + delta * 0.004, 1.8, 12.0);
       return;
     }
-    this.camDist = clamp(this.camDist + delta * 0.007, 2.2, 22.0);
+    this.camDist = clamp(this.camDist + delta * 0.008, 2.2, 36.0);
   }
   toggleLockOn() { this.lockOn = !this.lockOn; return this.lockOn; }
   triggerSkillCamPullback(extraDist = 3.0, duration = 1.25) {
@@ -753,6 +763,39 @@ export class CombatEngine3D {
       return true;
     }
 
+    if (eb.kind === 'sukuna_dismantle') {
+      // RYOMEN SUKUNA: 2 Manual Enhanced Basics after U (Bát Cận Chiến -> Lưới Nhện Nát Sàn!)
+      const stage = eb.stage || 2;
+      const dirX = Math.sin(f.yaw), dirZ = Math.cos(f.yaw);
+      f.anim = stage === 3 ? 'strike4' : 'strike2';
+      f.animTime = 0; f.animDuration = stage === 3 ? 0.38 : 0.30;
+      f.actionLock = stage === 3 ? 0.22 : 0.16;
+      const bossBonus = (opp && opp.hero.isBoss) ? 2.4 : 0;
+      const targetPos = opp && Math.hypot(opp.x - f.x, opp.z - f.z) <= 13.5
+        ? new THREE.Vector3(opp.x, opp.y, opp.z)
+        : new THREE.Vector3(f.x + dirX * 6.5, 0, f.z + dirZ * 6.5);
+      this.sfx.playVoidSlash();
+      if (stage === 2) {
+        this.vfx.spawnSukunaCleave(targetPos);
+        if (opp && canHit && Math.hypot(opp.x - targetPos.x, opp.z - targetPos.z) <= 5.0 + bossBonus) {
+          this.applyDamage(f, opp, Math.round(baseAtk * 1.24), 0.30, 1.8, true, '🩸 THỨC 2: BÁT CẬN CHIẾN!', true);
+        }
+      } else {
+        this.vfx.spawnSukunaCleave(targetPos);
+        this.vfx.spawnGroundCrater(targetPos, 'shrine', 7.5, 3.4);
+        this.camShake = 0.52; this.hitstopTimer = 0.055;
+        if (this.cb.onSlashFlash) this.cb.onSlashFlash('#ff1e3c');
+        if (opp && canHit && Math.hypot(opp.x - targetPos.x, opp.z - targetPos.z) <= 7.8 + bossBonus) {
+          if (opp.shield > 0) opp.shield = 0;
+          this.applyDamage(f, opp, Math.round(baseAtk * 1.66), 0.52, 4.4, true, '🕸 THỨC 3: LƯỚI NHỆN NÁT SÀN!', false, true);
+        }
+      }
+      if (f.isLocal && this.mode === 'online' && this.netSend) {
+        this.netSend({ type: 'fx', kind: 'skill', skillType: 'sukuna_cleave', x: f.x, y: f.y, z: f.z, tx: targetPos.x, tz: targetPos.z, yaw: f.yaw, el: 'shrine' });
+      }
+      return true;
+    }
+
     // EXPANDED INTERACTIVE ENHANCED BASICS FOR KAEL, RAIJIN & RENJI!
     const dirX = Math.sin(f.yaw), dirZ = Math.cos(f.yaw);
     f.anim = isFinal ? 'strike4' : 'strike2';
@@ -898,13 +941,50 @@ export class CombatEngine3D {
           }
           if (opp) {
             const dist = Math.hypot(opp.x - f.x, opp.z - f.z);
-            const reach = f.hero.stats.attackRange + (f.awakeTimer > 0 ? 0.85 : 0) + (step === 3 ? 0.95 : 0.35);
+            const bossReach = opp.hero.isBoss ? 2.4 : 0;
+            const reach = f.hero.stats.attackRange + bossReach + (f.awakeTimer > 0 ? 0.85 : 0) + (step === 3 ? 0.95 : 0.35);
             if (dist <= reach && Math.abs(opp.y - f.y) < 3.0) {
               if (f.isLocal || this.mode !== 'online') {
                 const basicLabel = isCounter ? '⚡ PHẢN KÍCH!' : (step === 3 ? '⚡ HẮC THIỂM!' : (step === 1 ? '🔵 LIÊN HOÀN!' : null));
                 if (step === 3) this.vfx.spawnBlackFlashImpact(new THREE.Vector3(opp.x, opp.y + 1.15, opp.z));
                 this.applyDamage(f, opp, dmg, heavy ? 0.28 : 0.10, heavy ? 3.2 : 1.15, heavy, basicLabel, true);
               }
+            }
+          }
+          return;
+        }
+
+        // RYOMEN SUKUNA DEDICATED 4-HIT CURSED CLAW & INVISIBLE DISMANTLE COMBO!
+        if (f.heroId === 'sukuna') {
+          this.vfx.spawnSlash(new THREE.Vector3(f.x + Math.sin(f.yaw) * 1.4, f.y + 1.1, f.z + Math.cos(f.yaw) * 1.4), f.yaw, 'shrine', step === 3 ? 2.3 : 1.65, (step % 2 === 0 ? 0.55 : -0.55), step === 3);
+          if (step === 3) {
+            this.vfx.spawnSukunaDismantle(new THREE.Vector3(f.x, f.y, f.z), f.yaw, 12.0);
+            this.sfx.playVoidSlash();
+          }
+          if (f.isLocal && this.mode === 'online' && this.netSend) {
+            this.netSend({ type: 'fx', kind: 'slash', x: f.x, y: f.y, z: f.z, yaw: f.yaw, el: 'shrine', scale: step === 3 ? 2.2 : 1.6, tilt: step % 2 === 0 ? 0.55 : -0.55, heavy: step === 3 });
+          }
+          if (opp) {
+            const dist = Math.hypot(opp.x - f.x, opp.z - f.z);
+            const bossReach = opp.hero.isBoss ? 2.5 : 0;
+            const reach = f.hero.stats.attackRange + bossReach + (step === 3 ? 4.2 : 0.65);
+            if (dist <= reach && Math.abs(opp.y - f.y) < 3.4) {
+              if (f.isLocal || this.mode !== 'online') {
+                this.applyDamage(f, opp, dmg, heavy ? 0.30 : 0.10, heavy ? 3.4 : 1.2, heavy, step === 3 ? '🩸 TRẢM VÔ HÌNH!' : null, true, false, 'basic');
+              }
+            }
+          }
+          return;
+        }
+
+        // COLOSSAL BOSS MAHORAGA MELEE SWORD OF EXTERMINATION SWEEP!
+        if (f.heroId === 'mahoraga') {
+          this.vfx.spawnMahoragaCleave(new THREE.Vector3(f.x, f.y, f.z), f.yaw);
+          this.camShake = Math.max(this.camShake, 0.38);
+          if (opp) {
+            const dist = Math.hypot(opp.x - f.x, opp.z - f.z);
+            if (dist <= f.hero.stats.attackRange + 1.2 && Math.abs(opp.y - f.y) < 4.5) {
+              this.applyDamage(f, opp, dmg, heavy ? 0.42 : 0.18, heavy ? 5.6 : 2.8, heavy, '⚔ THỐI MA KIẾM!', true);
             }
           }
           return;
@@ -919,7 +999,8 @@ export class CombatEngine3D {
           }
           if (opp) {
             const dist = Math.hypot(opp.x - f.x, opp.z - f.z);
-            const reach = f.hero.stats.attackRange + (f.awakeTimer > 0 ? 0.9 : 0) + (step === 3 ? 1.1 : 0.35);
+            const bossReach = opp.hero.isBoss ? 2.5 : 0;
+            const reach = f.hero.stats.attackRange + bossReach + (f.awakeTimer > 0 ? 0.9 : 0) + (step === 3 ? 1.1 : 0.35);
             if (dist <= reach && Math.abs(opp.y - f.y) < 3.0) {
               if (f.isLocal || this.mode !== 'online') {
                 if (step === 3 && opp.shield > 0) { opp.shield = Math.max(0, opp.shield * 0.4); }
@@ -957,7 +1038,8 @@ export class CombatEngine3D {
 
         if (opp) {
           const dist = Math.hypot(opp.x - f.x, opp.z - f.z);
-          const reach = f.hero.stats.attackRange + (isRenjiSusanoo ? 2.8 : (f.awakeTimer > 0 ? 0.85 : 0)) + (step === 3 ? 0.65 : 0);
+          const bossReach = opp.hero.isBoss ? 2.5 : 0;
+          const reach = f.hero.stats.attackRange + bossReach + (isRenjiSusanoo ? 2.8 : (f.awakeTimer > 0 ? 0.85 : 0)) + (step === 3 ? 0.65 : 0);
           if (dist <= reach && Math.abs(opp.y - f.y) < 3.0) {
             if (f.isLocal || this.mode !== 'online') {
               if (step === 3 && (f.heroId === 'kael' || f.heroId === 'sylph')) f.forteStacks = Math.min(3, f.forteStacks + 1);
@@ -1327,6 +1409,57 @@ export class CombatEngine3D {
                 if (opp.shield > 0) opp.shield = 0;
                 this.applyDamage(f, opp, dmg, sk.stun, sk.knockback, true, '🟣 HƯ THỨC: TỬ TOÀN BẢN ĐỒ!');
               }
+            }
+          }
+        });
+      } else if (sk.type === 'burst_malevolent_shrine') {
+        // SUKUNA ULTIMATE (R): DOMAIN EXPANSION — PHỤC MA NGỰ TRÙ TỬ (22m Relentless Spatial Slash Storm + Fuga Finisher, PIERCES INFINITY!)
+        const domCenter = new THREE.Vector3(f.x, 0, f.z);
+        this.vfx.spawnMalevolentShrineDomain(domCenter, 22.0);
+        this.camShake = 0.85;
+        if (this.cb.onSlashFlash) this.cb.onSlashFlash('#ff1632');
+        this.spawnPopup(f.x, f.y + 3.0, f.z, '⛩ BÀNH TRƯỚNG LÃNH ĐỊA: PHỤC MA NGỰ TRÙ TỬ!', '#ff3858', true);
+        const slashBeats = [0.22, 0.44, 0.66, 0.88];
+        slashBeats.forEach((bt, idx) => {
+          f.pendingEvents.push({
+            time: bt,
+            fired: false,
+            fn: () => {
+              this.sfx.playVoidSlash();
+              if (opp && canHit && Math.hypot(opp.x - domCenter.x, opp.z - domCenter.z) <= 24.0) {
+                this.vfx.spawnSukunaCleave(new THREE.Vector3(opp.x, opp.y, opp.z));
+                this.applyDamage(f, opp, Math.round(dmg * 0.16), 0.25, 0.4, idx === 3, idx === 0 ? '⛩ PHỤC MA · GIẢI!' : '🩸 PHỤC MA · BÁT!', false, true, 'burst');
+              }
+            }
+          });
+        });
+        f.pendingEvents.push({
+          time: 1.08,
+          fired: false,
+          fn: () => {
+            const endTgt = opp ? new THREE.Vector3(opp.x, 0, opp.z) : new THREE.Vector3(f.x + dirX * 14, 0, f.z + dirZ * 14);
+            this.vfx.spawnSukunaFuga(new THREE.Vector3(f.x, f.y, f.z), endTgt, f.yaw);
+            this.sfx.playPlunge();
+            this.camShake = 0.92;
+            if (opp && canHit && Math.hypot(opp.x - domCenter.x, opp.z - domCenter.z) <= 25.0) {
+              if (opp.shield > 0) opp.shield = 0;
+              this.applyDamage(f, opp, Math.round(dmg * 0.44), sk.stun, sk.knockback, true, '🔥 KHAI · PHỤC MA LIỆT HỎA!', false, true, 'burst');
+            }
+          }
+        });
+      } else if (sk.type === 'burst_maho_rampage') {
+        // BOSS MAHORAGA ULTIMATE (R): BÁT QUÁI ĐOẠN KHÔNG — 8-Way Golden Slash Storm across the Arena!
+        const cPos = new THREE.Vector3(f.x, 0, f.z);
+        this.spawnPopup(f.x, f.y + 7.2, f.z, '☸ BÁT QUÁI ĐOẠN KHÔNG!', '#ffe066', true);
+        f.pendingEvents.push({
+          time: 0.65,
+          fired: false,
+          fn: () => {
+            this.vfx.spawnMahoragaRampage(cPos);
+            this.sfx.playPlunge();
+            this.camShake = 0.95;
+            if (opp && canHit && Math.hypot(opp.x - cPos.x, opp.z - cPos.z) <= 19.5) {
+              this.applyDamage(f, opp, dmg, sk.stun, sk.knockback, true, '⚔ BÁT QUÁI ĐOẠN KHÔNG!', false, true, 'burst');
             }
           }
         });
@@ -1863,6 +1996,109 @@ export class CombatEngine3D {
       this.vfx.spawnAfterimageFlash(fromP, new THREE.Vector3(f.x, f.y, f.z), 'cursed');
       this.sfx.playTeleport(true);
       if (f.isLocal) this.spawnPopup(f.x, f.y + 2.4, f.z, '👻 QUỶ BỘ · ÁM SÁT SẴN SÀNG!', '#ff7a92', true);
+    } else if (sk.type === 'sukuna_dismantle') {
+      // SUKUNA U: GIẢI (DISMANTLE) — Spatial Invisible Slash Barrage 22m + Unlocks 2 Manual Enhanced Basics (Bát -> Lưới Nhện)!
+      const startP = new THREE.Vector3(f.x, f.y, f.z);
+      this.vfx.spawnSukunaDismantle(startP, f.yaw, sk.range || 22.0);
+      this.sfx.playVoidSlash();
+      f.enhancedBasic = { kind: 'sukuna_dismantle', charges: 2, maxCharges: 2, timer: 4.2, stage: 1, label: '🩸 GIẢI · BÁT' };
+      if (f.isLocal) this.spawnPopup(f.x, f.y + 2.45, f.z, '🩸 GIẢI · ĐÁNH THƯỜNG x2!', '#ff5268', true);
+      if (opp && canHit) {
+        const dx = opp.x - f.x, dz = opp.z - f.z;
+        const proj = dx * dirX + dz * dirZ;
+        const perp = Math.abs(dx * dirZ - dz * dirX);
+        const bossPad = opp.hero.isBoss ? 2.6 : 0;
+        if (proj > -1.0 && proj <= (sk.range || 22.0) + bossPad && perp <= 3.6 + bossPad) {
+          this.vfx.spawnSukunaCleave(new THREE.Vector3(opp.x, opp.y, opp.z));
+          this.applyDamage(f, opp, dmg, sk.stun, sk.knockback, true, '🩸 GIẢI (DISMANTLE)!', false, false, 'skill0');
+        }
+      }
+    } else if (sk.type === 'sukuna_cleave') {
+      // SUKUNA I: BÁT (CLEAVE) — Instant Dash + Crimson-Black Spiderweb Laceration, Breaks Shield & Deals Bonus % Max HP!
+      f.anim = 'teleport_cast'; f.animTime = 0; f.animDuration = 0.34;
+      const fromP = new THREE.Vector3(f.x, f.y, f.z);
+      const bossStop = (opp && opp.hero.isBoss) ? 3.8 : 1.9;
+      const jumpD = opp ? Math.min(sk.dashDist || 10.5, Math.max(0.5, Math.hypot(opp.x - f.x, opp.z - f.z) - bossStop)) : (sk.dashDist || 10.5);
+      let nx = f.x + dirX * jumpD, nz = f.z + dirZ * jumpD;
+      const dc = Math.hypot(nx, nz); if (dc > PLAY_LIMIT) { nx *= PLAY_LIMIT / dc; nz *= PLAY_LIMIT / dc; }
+      f.x = nx; f.z = nz;
+      this.faceTarget(f, opp);
+      f.dodgeIframes = Math.max(f.dodgeIframes, 0.28);
+      const tgtP = opp ? new THREE.Vector3(opp.x, opp.y, opp.z) : new THREE.Vector3(f.x + dirX * 2.5, 0, f.z + dirZ * 2.5);
+      this.vfx.spawnAfterimageFlash(fromP, new THREE.Vector3(f.x, f.y, f.z), 'shrine');
+      this.vfx.spawnSukunaCleave(tgtP);
+      this.sfx.playVoidSlash();
+      this.camShake = Math.max(this.camShake, 0.42);
+      if (opp && canHit && Math.hypot(opp.x - f.x, opp.z - f.z) <= (opp.hero.isBoss ? 7.8 : 5.4)) {
+        if (opp.shield > 0) { opp.shield = 0; this.spawnPopup(opp.x, opp.y + 2.5, opp.z, '💥 PHÁ KHIÊN!', '#ff5c77', true); }
+        const bonusPct = Math.min(480, Math.round(opp.maxHp * 0.032));
+        this.applyDamage(f, opp, dmg + bonusPct, sk.stun, sk.knockback, true, '🩸 BÁT (CLEAVE)!', false, false, 'skill1');
+      }
+    } else if (sk.type === 'sukuna_fuga') {
+      // SUKUNA O: KHAI ■ · HỎA TIỄN DIỆT THẾ (FUGA) — Blazing Fire Arrow -> 22m Thermobaric Flame Pillar!
+      const distToOpp = opp ? Math.hypot(opp.x - f.x, opp.z - f.z) : 16.0;
+      const aimDist = Math.min(sk.range || 36.0, distToOpp);
+      const tgtP = opp && distToOpp <= (sk.range || 36.0)
+        ? new THREE.Vector3(opp.x, 0, opp.z)
+        : new THREE.Vector3(f.x + dirX * aimDist, 0, f.z + dirZ * aimDist);
+      this.vfx.spawnSukunaFuga(new THREE.Vector3(f.x, f.y, f.z), tgtP, f.yaw);
+      this.sfx.playPlunge();
+      this.camShake = Math.max(this.camShake, 0.56);
+      if (f.isLocal) this.spawnPopup(f.x, f.y + 2.6, f.z, '🔥 KHAI ■ · HỎA TIỄN FUGA!', '#ff8833', true);
+      f.pendingEvents.push({
+        time: 0.28,
+        fired: false,
+        fn: () => {
+          this.camShake = Math.max(this.camShake, 0.68);
+          if (opp && canHit && Math.hypot(opp.x - tgtP.x, opp.z - tgtP.z) <= (sk.radius || 9.0) + (opp.hero.isBoss ? 2.5 : 0)) {
+            this.applyDamage(f, opp, dmg, sk.stun, sk.knockback, true, '🔥 KHAI · FUGA!', false, false, 'skill2');
+          }
+        }
+      });
+    } else if (sk.type === 'maho_cleave') {
+      // BOSS MAHORAGA U: Colossal Sword of Extermination Wide Wave
+      this.vfx.spawnMahoragaCleave(new THREE.Vector3(f.x, f.y, f.z), f.yaw);
+      this.sfx.playVoidSlash();
+      this.camShake = Math.max(this.camShake, 0.45);
+      f.pendingEvents.push({
+        time: 0.30,
+        fired: false,
+        fn: () => {
+          if (opp && canHit && Math.hypot(opp.x - f.x, opp.z - f.z) <= 13.5) {
+            this.applyDamage(f, opp, dmg, sk.stun, sk.knockback, true, '⚔ THỐI MA TRẢM!');
+          }
+        }
+      });
+    } else if (sk.type === 'maho_leap') {
+      // BOSS MAHORAGA I: Colossal Leap Ground-Shatter Slam!
+      const dest = opp ? new THREE.Vector3(opp.x, 0, opp.z) : new THREE.Vector3(f.x + dirX * 14, 0, f.z + dirZ * 14);
+      const dc = Math.hypot(dest.x, dest.z);
+      if (dc > PLAY_LIMIT - 2) { dest.x *= (PLAY_LIMIT - 2) / dc; dest.z *= (PLAY_LIMIT - 2) / dc; }
+      this.vfx.spawnMagicCircle(dest, 'divine', sk.radius || 11.5, 0.72);
+      f.pendingEvents.push({
+        time: 0.56,
+        fired: false,
+        fn: () => {
+          f.x = dest.x; f.z = dest.z;
+          this.vfx.spawnMahoragaSlam(dest, sk.radius || 11.5);
+          this.sfx.playPlunge();
+          this.camShake = 0.82;
+          if (opp && canHit && Math.hypot(opp.x - dest.x, opp.z - dest.z) <= (sk.radius || 11.5)) {
+            this.applyDamage(f, opp, dmg, sk.stun, sk.knockback, true, '💥 THIÊN GIÁNG PHÁ ĐỊA!');
+          }
+        }
+      });
+    } else if (sk.type === 'maho_wheel') {
+      // BOSS MAHORAGA O: Manual Dharma Wheel Spin -> Heal + Golden Pushback!
+      f.adaptSpinStep = (f.adaptSpinStep || 0) + 1;
+      const healAmt = Math.round(f.maxHp * 0.055);
+      f.hp = Math.min(f.maxHp, f.hp + healAmt);
+      this.vfx.spawnMahoragaAdaptFlash(new THREE.Vector3(f.x, f.y, f.z));
+      this.sfx.playParry();
+      this.spawnPopup(f.x, f.y + 7.2, f.z, `☸ PHÁP LUÂN HỒI +${healAmt} HP!`, '#ffe066', true);
+      if (opp && canHit && Math.hypot(opp.x - f.x, opp.z - f.z) <= (sk.radius || 11.5)) {
+        this.applyDamage(f, opp, dmg, sk.stun, sk.knockback, true, '☸ SÓNG THÍCH NGHI!');
+      }
     }
 
     if (f.isLocal && this.mode === 'online' && this.netSend) {
@@ -1901,7 +2137,7 @@ export class CombatEngine3D {
     }
   }
 
-  applyDamage(attacker, victim, rawDmg, stunDur, knockback, heavy, customLabel = null, isBasic = false, pierceInfinity = false) {
+  applyDamage(attacker, victim, rawDmg, stunDur, knockback, heavy, customLabel = null, isBasic = false, pierceInfinity = false, hitCategory = null) {
     if (!victim || victim.hp <= 0 || this.matchEnded) return;
     if (victim.infinityTimer > 0) {
       if (pierceInfinity) {
@@ -1920,11 +2156,39 @@ export class CombatEngine3D {
       return;
     }
 
+    // COLOSSAL BOSS MAHORAGA: LIVE 8-SPOKED DHARMA WHEEL ADAPTATION MECHANIC!
+    let adaptMult = 1.0;
+    if (victim.heroId === 'mahoraga') {
+      const cat = hitCategory || (isBasic ? 'basic' : (customLabel && /PHỤC MA|HƯ THỨC|HỦY DIỆT|BÁT QUÁI|SUSANOO/i.test(customLabel) ? 'burst' : 'skill'));
+      const curRes = victim.adaptResist[cat] || 0;
+      adaptMult = Math.max(0.38, 1.0 - curRes);
+      victim.adaptCounts[cat] = (victim.adaptCounts[cat] || 0) + 1;
+      if (victim.adaptCounts[cat] % 3 === 0 && curRes < 0.62) {
+        victim.adaptResist[cat] = Math.min(0.62, +(curRes + 0.22).toFixed(2));
+        victim.adaptSpinStep = (victim.adaptSpinStep || 0) + 1;
+        const healAmt = Math.round(victim.maxHp * 0.038);
+        victim.hp = Math.min(victim.maxHp, victim.hp + healAmt);
+        this.vfx.spawnMahoragaAdaptFlash(new THREE.Vector3(victim.x, victim.y, victim.z));
+        this.sfx.playParry();
+        const catName = cat === 'basic' ? 'ĐÁNH THƯỜNG' : (cat === 'burst' ? 'CHIÊU NỘ' : 'KỸ NĂNG');
+        this.spawnPopup(victim.x, victim.y + 7.4, victim.z, `☸ KENG! THÍCH NGHI ${catName} (-${Math.round(victim.adaptResist[cat] * 100)}%)!`, '#ffe066', true);
+      }
+      // Phase 2 Enrage below 50% HP!
+      if (!victim.bossPhase2 && victim.hp < victim.maxHp * 0.50) {
+        victim.bossPhase2 = true;
+        victim.atkMult = (victim.atkMult || 1.0) * 1.18;
+        victim.adaptSpinStep = (victim.adaptSpinStep || 0) + 2;
+        this.vfx.spawnMahoragaSlam(new THREE.Vector3(victim.x, victim.y, victim.z), 16.0);
+        this.camShake = 0.85;
+        this.spawnPopup(victim.x, victim.y + 7.6, victim.z, '⚡ MAHORAGA CUỒNG NỘ GIAI ĐOẠN 2!', '#ffae33', true);
+      }
+    }
+
     attacker.comboCount = (attacker.comboDecayTimer > 0 ? attacker.comboCount : 0) + 1;
     attacker.comboDecayTimer = 2.4;
     const comboScale = Math.max(0.60, 1.0 - (attacker.comboCount - 1) * 0.08);
     const isCrit = Math.random() < (attacker.awakeTimer > 0 ? 0.34 : 0.18);
-    const dmg = Math.round(rawDmg * comboScale * (isCrit ? 1.32 : 1.0));
+    const dmg = Math.round(rawDmg * adaptMult * comboScale * (isCrit ? 1.32 : 1.0));
 
     if (this.mode === 'dojo' && attacker.isLocal) {
       this.dojoStats.totalDmg += dmg;
@@ -2094,6 +2358,9 @@ export class CombatEngine3D {
           else if (st === 'toji_spear_blitz') { this.vfx.spawnTojiStrike(pos, yaw, 3); this.vfx.spawnAfterimageFlash(new THREE.Vector3(this.p2.x, this.p2.y, this.p2.z), pos, 'cursed'); }
           else if (st === 'toji_chain_pull') { this.vfx.spawnTojiChainWhip(pos, tgt); this.vfx.spawnTojiStrike(pos, yaw, 3); }
           else if (st === 'toji_stealth_step') { this.vfx.spawnAfterimageFlash(new THREE.Vector3(this.p2.x, this.p2.y, this.p2.z), pos, 'cursed'); }
+          else if (st === 'sukuna_dismantle') this.vfx.spawnSukunaDismantle(pos, yaw, 22.0);
+          else if (st === 'sukuna_cleave') { this.vfx.spawnAfterimageFlash(new THREE.Vector3(this.p2.x, this.p2.y, this.p2.z), pos, 'shrine'); this.vfx.spawnSukunaCleave(tgt); }
+          else if (st === 'sukuna_fuga') this.vfx.spawnSukunaFuga(pos, tgt, yaw);
           else if (st === 'ki_beam') this.vfx.spawnKiBeam(pos, yaw, 18.0);
           else if (st === 'sasuke_amaterasu') this.vfx.spawnAmaterasuFlames(tgt, msg.radius || 5.0, 4.5);
           else if (st === 'sasuke_swap') { this.vfx.spawnSusanooWingQuake(pos, this.p2.awakeTimer > 0 ? 9.0 : 5.0); }
@@ -2136,6 +2403,7 @@ export class CombatEngine3D {
         else if (msg.kind === 'burst_supernova') this.vfx.spawnSupernova(tgt);
         else if (msg.kind === 'burst_gojo_purple') this.vfx.spawnGojoHollowPurple(new THREE.Vector3(msg.x, msg.y || 0, msg.z), msg.yaw || 0, 0.72, 1.65);
         else if (msg.kind === 'burst_toji_rampage') this.vfx.spawnTojiRampageUltimate(tgt, msg.yaw || 0);
+        else if (msg.kind === 'burst_malevolent_shrine') this.vfx.spawnMalevolentShrineDomain(new THREE.Vector3(msg.x, 0, msg.z), 22.0);
         else this.vfx.spawnSkyHighCircleSlam(tgt, 0.72);
         this.sfx.playBurst(); this.camShake = 0.50;
         break;
@@ -2162,6 +2430,32 @@ export class CombatEngine3D {
   updateAI(ai, target, dt) {
     if (!ai || !target || ai.hp <= 0 || this.matchEnded) return;
     if (this.mode === 'dojo') { this.faceTarget(ai, target); return; }
+
+    // DEDICATED COLOSSAL BOSS MAHORAGA AI: Relentless Titan March, Sword of Extermination, Leap Slam & Phase 2 Rampage!
+    if (ai.heroId === 'mahoraga') {
+      if (ai.stunTimer > 0) return;
+      const dx = target.x - ai.x, dz = target.z - ai.z, dist = Math.hypot(dx, dz) || 1;
+      const nx = dx / dist, nz = dz / dist;
+      if (ai.actionLock <= 0) {
+        const spd = ai.hero.stats.moveSpeed * (ai.bossPhase2 ? 1.24 : 1.0);
+        if (dist > 6.2) {
+          ai.vx = THREE.MathUtils.lerp(ai.vx, nx * spd, Math.min(1, dt * 6));
+          ai.vz = THREE.MathUtils.lerp(ai.vz, nz * spd, Math.min(1, dt * 6));
+        } else {
+          ai.vx *= 0.85; ai.vz *= 0.85;
+        }
+        ai.yaw = lerpAngle(ai.yaw, Math.atan2(dx, dz), dt * 8);
+      }
+      ai.aiThink -= dt;
+      if (ai.aiThink > 0 || ai.actionLock > 0) return;
+      ai.aiThink = ai.bossPhase2 ? 0.62 : 0.92;
+      if (ai.energy >= 100 && ai.cds[3] <= 0 && dist <= 26.0) { this.executeSkill(ai, target, 3); return; }
+      if (dist > 11.5 && dist <= 25.0 && ai.cds[1] <= 0) { this.executeSkill(ai, target, 1); return; }
+      if (ai.hp < ai.maxHp * 0.78 && ai.cds[2] <= 0 && Math.random() < 0.42) { this.executeSkill(ai, target, 2); return; }
+      if (dist <= 14.5 && ai.cds[0] <= 0 && Math.random() < 0.65) { this.executeSkill(ai, target, 0); return; }
+      if (dist <= ai.hero.stats.attackRange + 1.0) this.executeBasicAttack(ai, target);
+      return;
+    }
 
     const cfg = {
       easy: { think: 0.72, dodgeChance: 0.14, skillChance: 0.28, jumpChance: 0.08, speedScale: 0.80, burstChance: 0.35 },
@@ -2337,9 +2631,10 @@ export class CombatEngine3D {
 
     const distCenter = Math.hypot(f.x, f.z);
     if (distCenter > PLAY_LIMIT) { const s = PLAY_LIMIT / distCenter; f.x *= s; f.z *= s; }
-    if (opp && Math.abs(f.y - opp.y) < 1.5) {
+    if (opp && Math.abs(f.y - opp.y) < 2.2) {
       const dx = f.x - opp.x; const dz = f.z - opp.z; const d = Math.hypot(dx, dz);
-      if (d > 0.001 && d < 1.05) { const push = (1.05 - d) * 0.5; f.x += (dx / d) * push; f.z += (dz / d) * push; }
+      const minSep = (f.hero.isBoss || opp.hero.isBoss) ? 3.2 : 1.05;
+      if (d > 0.001 && d < minSep) { const push = (minSep - d) * 0.5; f.x += (dx / d) * push; f.z += (dz / d) * push; }
     }
 
     const groundY = getGroundHeight(f.x, f.z, this.mapId);
@@ -2395,11 +2690,13 @@ export class CombatEngine3D {
     f.rig.root.rotation.y = f.yaw;
     f.rig.update(this.time, dt, {
       anim: f.anim, animTime: f.animTime, animDuration: f.animDuration,
+      animProgress: f.animDuration > 0 ? Math.min(1, f.animTime / f.animDuration) : 0,
       speedRatio: clamp(hSpeed / f.hero.stats.moveSpeed, 0, 1), turnLean: f.turnLean || 0,
       grounded: f.grounded,
       awake: f.awakeTimer > 0, airHeight: Math.max(0, f.y - groundY), blinkVanish: f.blinkVanish,
       shieldRatio: f.shield / Math.max(1, f.maxHp), infinityActive: f.infinityTimer > 0,
       weaponDrawn: f.weaponDrawnTimer > 0,
+      adaptSpinStep: f.adaptSpinStep || 0, bossPhase2: Boolean(f.bossPhase2),
       parryWindow: f.parryWindow > 0, forteStacks: f.forteStacks, frostMarks: f.frostMarks, cameraPos: this.camera.position
     });
   }
@@ -2431,8 +2728,8 @@ export class CombatEngine3D {
         }
       }
       const t = pr.target;
-      const hitRad = isGroundFin ? 2.4 : ((pr.style === 'kicomet' || pr.style === 'red_blast') ? 2.05 : 1.35);
-      if (!hit && t && t.hp > 0 && Math.hypot(t.x - pr.x, t.z - pr.z) < hitRad && Math.abs((t.y + 1.1) - (isGroundFin ? 1.4 : pr.y)) < 2.2) {
+      const hitRad = (isGroundFin ? 2.4 : ((pr.style === 'kicomet' || pr.style === 'red_blast') ? 2.05 : 1.35)) + (t && t.hero.isBoss ? 2.5 : 0);
+      if (!hit && t && t.hp > 0 && Math.hypot(t.x - pr.x, t.z - pr.z) < hitRad && Math.abs((t.y + (t.hero.isBoss ? 3.2 : 1.1)) - (isGroundFin ? 1.4 : pr.y)) < (t.hero.isBoss ? 5.0 : 2.2)) {
         hit = true;
         if (t.infinityTimer > 0) {
           this.vfx.spawnInfinityDeflect(new THREE.Vector3(pr.x, pr.y, pr.z));
@@ -2555,14 +2852,14 @@ export class CombatEngine3D {
       targetLookZ = THREE.MathUtils.lerp(this.p1.z, this.p2.z, bias);
 
       this.lockReticle.visible = true;
-      this.lockReticle.position.set(this.p2.x, this.p2.y + 1.30, this.p2.z);
+      this.lockReticle.position.set(this.p2.x, this.p2.y + (this.p2.hero.isBoss ? 3.8 : 1.30), this.p2.z);
       this.lockReticle.lookAt(this.camera.position);
       this.lockReticle.rotation.z = this.time * 2.5;
     } else {
       this.lockReticle.visible = false;
     }
 
-    const effectiveDist = clamp(this.camDist + this.skillCamBoost, 2.2, 23.0);
+    const effectiveDist = clamp(this.camDist + this.skillCamBoost, 2.2, 36.0);
     const horizDist = Math.cos(this.camPitch) * effectiveDist;
     const vertDist = Math.sin(this.camPitch) * effectiveDist + (effectiveDist < 4.5 ? 1.15 : 1.35);
     this._tmpDesiredPos.set(

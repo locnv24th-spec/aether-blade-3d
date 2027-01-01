@@ -22,7 +22,8 @@ const MODEL_PATHS = {
   renji: 'models/renji.vrm?v=10',
   chronos: 'models/chronos.vrm?v=10',
   gojo: 'models/raijin.vrm?v=16',
-  toji: 'models/raijin.vrm?v=17'
+  toji: 'models/raijin.vrm?v=17',
+  sukuna: 'models/raijin.vrm?v=18'
 };
 
 // ---------- High-Speed Persistent Cache API + In-Memory VRM Buffer Loader (Eliminates Online Model Load Failures!) ----------
@@ -246,6 +247,20 @@ function recolorVrmTexture(srcTex, mode) {
       d[i]     = Math.min(255, Math.round(196 + t * 52));
       d[i + 1] = Math.min(255, Math.round(150 + t * 55));
       d[i + 2] = Math.min(255, Math.round(128 + t * 52));
+    } else if (mode === 'pink_sukuna_hair') {
+      // Vibrant Shibuya Yujikuna salmon-pink hair (#ff9ab0) with soft rose shadow depth!
+      const t = Math.pow(lum, 0.58);
+      d[i]     = Math.min(255, Math.round(168 + t * 87));
+      d[i + 1] = Math.min(255, Math.round(88 + t * 84));
+      d[i + 2] = Math.min(255, Math.round(104 + t * 82));
+    } else if (mode === 'sukuna_eyes') {
+      if (lum > 0.84) { d[i] = 255; d[i + 1] = 240; d[i + 2] = 242; }
+      else {
+        const t = Math.pow(lum, 0.72);
+        d[i]     = Math.min(255, Math.round(135 + t * 118));
+        d[i + 1] = Math.round(12 + t * 44);
+        d[i + 2] = Math.round(18 + t * 38);
+      }
     } else if (mode === 'six_eyes') {
       // Piercing glowing Gojo Six-Eyes sky-blue iris preserving real pupil & anime sparkle highlights!
       if (lum < 0.18) {
@@ -283,32 +298,119 @@ function sampleVrmSkinRGB() {
 }
 
 // Rasterize one or more primitive groups onto a single 512x512 3D-space UV canvas texture with 2px seam dilation
-function bakeShinjukuGojoMultiPrimTexture(primList, srcTex, role, skinRGB) {
+function bakeShinjukuGojoMultiPrimTexture(primList, srcTex, role, skinRGB, variant = 'gojo') {
   if (!primList || primList.length === 0) return null;
   const W = 512, H = 512;
   const c = document.createElement('canvas');
   c.width = W; c.height = H;
   const ctx = c.getContext('2d');
 
+  const isSukuna = variant === 'sukuna';
   const [sr, sg, sb] = skinRGB;
-  if (role === 'body_skin') {
+  if (role === 'face_sukuna' && srcTex && srcTex.image) {
+    ctx.drawImage(srcTex.image, 0, 0, W, H);
+    // Warm up Sukuna's face skin tone slightly before overlaying crisp black JJK tattoos
+    const fd = ctx.getImageData(0, 0, W, H);
+    for (let i = 0; i < fd.data.length; i += 4) {
+      if (fd.data[i + 3] < 8) continue;
+      const lum = (0.299 * fd.data[i] + 0.587 * fd.data[i + 1] + 0.114 * fd.data[i + 2]) / 255;
+      if (lum > 0.42) {
+        const t = Math.pow(lum, 0.86);
+        fd.data[i]     = Math.min(255, Math.round(196 + t * 52));
+        fd.data[i + 1] = Math.min(255, Math.round(152 + t * 56));
+        fd.data[i + 2] = Math.min(255, Math.round(130 + t * 52));
+      }
+    }
+    ctx.putImageData(fd, 0, 0);
+  } else if (role === 'body_skin') {
     ctx.fillStyle = `rgb(${sr},${sg},${sb})`;
+    ctx.fillRect(0, 0, W, H);
   } else if (role === 'bottoms') {
-    ctx.fillStyle = '#c8ced8';
+    ctx.fillStyle = isSukuna ? '#161b2a' : '#c8ced8';
+    ctx.fillRect(0, 0, W, H);
   } else {
-    ctx.fillStyle = '#181b22';
+    ctx.fillStyle = isSukuna ? '#c61f2e' : '#181b22';
+    ctx.fillRect(0, 0, W, H);
   }
-  ctx.fillRect(0, 0, W, H);
 
   const imgData = ctx.getImageData(0, 0, W, H);
   const d = imgData.data;
   const painted = new Uint8Array(W * H);
   const flipY = srcTex ? Boolean(srcTex.flipY) : false;
 
-  function evalPixel(x, y, z) {
+  function evalPixel(x, y, z, curR, curG, curB) {
     const ax = Math.abs(x);
 
+    if (role === 'face_sukuna') {
+      // Paint Sukuna's iconic pitch-black JJK face markings onto the front of his face (z < -0.04)
+      if (z < -0.045) {
+        // Forehead black diamond-M crown mark (y: 1.635..1.668, ax < 0.024)
+        const inForeheadM = y >= 1.636 && y <= 1.666 && ax <= 0.022 && (
+          Math.abs(ax - (0.006 + (y - 1.636) * 0.45)) < 0.0038 ||
+          Math.abs(ax - (0.020 - (y - 1.636) * 0.35)) < 0.0036 ||
+          (ax < 0.008 && Math.abs(y - 1.644) < 0.004)
+        );
+        // Double black under-eye cursed marks + nose bridge curved stripes
+        const inUnderEye = y >= 1.564 && y <= 1.576 && ax >= 0.020 && ax <= 0.048 && (
+          Math.abs(y - (1.571 - (ax - 0.032) * 0.14)) < 0.0034
+        );
+        const inNoseMark = y >= 1.576 && y <= 1.584 && ax <= 0.017;
+        // Curved black cheek-to-jaw tribal bands (matching Yujikuna Shibuya reference!)
+        const inCheekBand = y >= 1.514 && y <= 1.562 && ax >= 0.032 && ax <= 0.068 && (
+          Math.abs(ax - (0.036 + Math.pow((y - 1.514) / 0.048, 0.85) * 0.028)) < 0.0048
+        );
+        // Subtle chin triangle mark
+        const inChin = y >= 1.500 && y <= 1.516 && ax <= 0.011 && (ax < (y - 1.500) * 0.65);
+        if (inForeheadM || inUnderEye || inNoseMark || inCheekBand || inChin) {
+          return [18, 16, 22];
+        }
+      }
+      return [curR, curG, curB];
+    }
+
     if (role === 'body_skin') {
+      if (isSukuna) {
+        // SHIRTLESS SHIBUYA YUJIKUNA: Sculpted muscular bare skin + iconic pitch-black JJK cursed tattoos + dark clawed fingers!
+        let shade = 1.0;
+        if (z < 0.012) {
+          const pecLit = Math.exp(-Math.pow((ax - 0.068) / 0.052, 2)) * Math.exp(-Math.pow((y - 1.365) / 0.046, 2));
+          const pecUnder = Math.exp(-Math.pow((y - 1.300) / 0.015, 2)) * Math.exp(-Math.pow((ax - 0.066) / 0.062, 2));
+          const centerLine = Math.exp(-Math.pow(ax / 0.011, 2)) * (y > 1.01 && y < 1.39 ? 1 : 0);
+          const abRow = (Math.exp(-Math.pow((y - 1.215) / 0.011, 2)) + Math.exp(-Math.pow((y - 1.145) / 0.011, 2)) + Math.exp(-Math.pow((y - 1.075) / 0.011, 2))) * (ax < 0.058 ? 1 : 0);
+          shade += pecLit * 0.06 - pecUnder * 0.14 - centerLine * 0.08 - abRow * 0.09;
+        }
+        if (ax > 0.24 && y > 1.24) {
+          const biPeak = Math.exp(-Math.pow((ax - 0.37) / 0.048, 2));
+          shade += biPeak * (y > 1.392 ? 0.06 : -0.08);
+        }
+        shade = Math.max(0.76, Math.min(1.06, shade));
+        const skR = Math.min(255, Math.round(sr * shade));
+        const skG = Math.min(255, Math.round(sg * shade));
+        const skB = Math.min(255, Math.round(sb * shade));
+
+        // ICONIC SUKUNA PITCH-BLACK CURSED TATTOOS!
+        // 1. Broad symmetrical U/wing bands sweeping across chest & pecs (z < 0.02, y: 1.24..1.44)
+        const chestBandOuter = z < 0.025 && y >= 1.255 && y <= 1.435 && Math.abs(ax - (0.098 + Math.max(0, y - 1.33) * 0.22)) < 0.019;
+        const chestBandBottom = z < 0.015 && ax >= 0.042 && ax <= 0.112 && Math.abs(y - (1.262 + Math.abs(ax - 0.075) * 0.42)) < 0.016;
+        // 2. Curved shoulder cap rings (ax: 0.185..0.275, y: 1.36..1.48)
+        const shoulderBand = ax >= 0.185 && ax <= 0.270 && y >= 1.355 && y <= 1.478 && Math.abs((ax - 0.228) * 0.85 + (y - 1.425) * 0.55) < 0.020;
+        // 3. Twin parallel black rings around both upper arms (biceps) & wrists!
+        const bicepRing1 = ax >= 0.334 && ax <= 0.352 && y >= 1.25 && y <= 1.50;
+        const bicepRing2 = ax >= 0.376 && ax <= 0.394 && y >= 1.25 && y <= 1.50;
+        const wristRing1 = ax >= 0.512 && ax <= 0.525 && y >= 1.25 && y <= 1.50;
+        const wristRing2 = ax >= 0.540 && ax <= 0.553 && y >= 1.25 && y <= 1.50;
+        // 4. Vertical jagged black cursed lines framing 6-pack abs (front & back!)
+        const abLine = z < 0.015 && y >= 1.005 && y <= 1.240 && Math.abs(ax - (0.046 + Math.sin(y * 36.0) * 0.008)) < 0.0085;
+        const backWing = z >= 0.025 && y >= 1.22 && y <= 1.44 && Math.abs(ax - (0.088 + (y - 1.22) * 0.25)) < 0.016;
+        // 5. Dark violet-black cursed claws on fingertips!
+        const claws = ax > 0.625 && y >= 1.25 && y <= 1.50;
+        if (claws) return [42, 22, 54];
+        if (chestBandOuter || chestBandBottom || shoulderBand || bicepRing1 || bicepRing2 || wristRing1 || wristRing2 || abLine || backWing) {
+          return [18, 17, 23];
+        }
+        return [skR, skG, skB];
+      }
+
       // Smooth anti-aliased edge factor (0 = bare skin, 1 = matte-black compression shirt) for razor-clean sleeve & scoop-neck edges even at 2.2m zoom!
       const neckFrontY = 1.438 - 0.028 * Math.cos(Math.min(1, ax / 0.082) * Math.PI * 0.5);
       const neckBackY = 1.478 - 0.012 * Math.cos(Math.min(1, ax / 0.076) * Math.PI * 0.5);
@@ -374,6 +476,25 @@ function bakeShinjukuGojoMultiPrimTexture(primList, srcTex, role, skinRGB) {
     }
 
     if (role === 'bottoms') {
+      if (isSukuna) {
+        // SUKUNA JUJUTSU HIGH DARK NAVY-BLACK TROUSERS + BLACK LEATHER BELT + SILVER RECTANGULAR BUCKLE!
+        if (y >= 1.012 && y <= 1.076) {
+          if (z < -0.02 && ax <= 0.034 && y >= 1.018 && y <= 1.070) {
+            const inner = ax <= 0.024 && y >= 1.026 && y <= 1.062;
+            return inner ? [178, 186, 200] : [220, 226, 236]; // Brushed silver buckle!
+          }
+          return [16, 17, 22]; // Matte black belt
+        }
+        const legSign = x >= 0 ? 1 : -1;
+        const legCx = legSign * 0.082;
+        const ang = Math.atan2(z, x - legCx);
+        const fold = Math.sin(ang * 3.5 + y * 9.0) * 8 + Math.cos(ang * 5.0 - y * 12.0) * 4;
+        return [
+          Math.max(12, Math.min(48, Math.round(23 + fold))),
+          Math.max(14, Math.min(54, Math.round(27 + fold))),
+          Math.max(24, Math.min(72, Math.round(44 + fold * 1.1)))
+        ];
+      }
       // 1. Sleek High Waistband (2cm lip at top y=1.07..1.11) + Dark Navy Obi Sash (y=1.012..1.072) with 4 Crisp Grey Belt Loops!
       if (y >= 1.012 && y <= 1.072) {
         const isBeltLoop = ax > 0.044 && ax < 0.068;
@@ -403,7 +524,19 @@ function bakeShinjukuGojoMultiPrimTexture(primList, srcTex, role, skinRGB) {
       ];
     }
 
-    // role === 'shoes': Sleek Low-Cut Black Martial-Arts Flat Shoes + Thin Crisp White Sole + Bare Ankle Top!
+    // role === 'shoes': Sukuna's Iconic Crimson-Red High-Top Sneakers OR Gojo/Toji Flat Martial Shoes!
+    if (isSukuna) {
+      if (y > 0.145) return [Math.round(sr * 0.94), Math.round(sg * 0.94), Math.round(sb * 0.94)];
+      if (y <= 0.024) return [28, 30, 36]; // Dark charcoal sneaker rubber sole
+      const legSign = x >= 0 ? 1 : -1;
+      const dxShoe = Math.abs(x - legSign * 0.088);
+      if (z < -0.028 && dxShoe < 0.017 && y > 0.042 && y < 0.132) {
+        const isLace = Math.sin(y * 190.0) > 0.15;
+        return isLace ? [20, 18, 24] : [168, 26, 38];
+      }
+      const hi = y > 0.125 ? -18 : 0;
+      return [206 + hi, 32 + hi * 0.3, 46 + hi * 0.3];
+    }
     if (y > 0.072) {
       const rim = y < 0.080 ? 0.90 : 1.0;
       return [Math.round(sr * rim), Math.round(sg * rim), Math.round(sb * rim)];
@@ -456,8 +589,8 @@ function bakeShinjukuGojoMultiPrimTexture(primList, srcTex, role, skinRGB) {
           const wx = w0 * x0 + w1 * x1 + w2 * x2;
           const wy = w0 * y0 + w1 * y1 + w2 * y2;
           const wz = w0 * z0 + w1 * z1 + w2 * z2;
-          const [r, g, b] = evalPixel(wx, wy, wz);
           const off = (py * W + px) * 4;
+          const [r, g, b] = evalPixel(wx, wy, wz, d[off], d[off + 1], d[off + 2]);
           d[off] = r; d[off + 1] = g; d[off + 2] = b; d[off + 3] = 255;
           painted[py * W + px] = 1;
         }
@@ -494,9 +627,10 @@ function bakeShinjukuGojoMultiPrimTexture(primList, srcTex, role, skinRGB) {
   return out;
 }
 
-// Cache baked Gojo & Toji textures in memory so switching heroes / entering matches takes 0ms!
+// Cache baked Gojo, Toji & Sukuna textures in memory so switching heroes / entering matches takes 0ms!
 const GOJO_BAKED_CACHE = { body_skin: null, bottoms: null, shoes: null };
 const TOJI_BAKED_CACHE = { body_skin: null, bottoms: null, shoes: null };
+const SUKUNA_BAKED_CACHE = { body_skin: null, bottoms: null, shoes: null, face: null };
 
 // ---------- NUCLEAR 20x FPS OPTIMIZER: COLLAPSE MULTI-GROUP + SPLIT SAME-MATERIAL SKINNED MESHES (114 HAIR LOCKS -> 1 DRAW CALL!) ----------
 function mergeSameMaterialSkinnedMeshes(vrmScene) {
@@ -632,9 +766,11 @@ function mergeSameMaterialSkinnedMeshes(vrmScene) {
   }
 }
 
-function sculptShinjukuGojoMesh(loadedVrm, isToji = false) {
-  const skinRGB = isToji ? [242, 200, 176] : sampleVrmSkinRGB();
-  const cacheObj = isToji ? TOJI_BAKED_CACHE : GOJO_BAKED_CACHE;
+function sculptShinjukuGojoMesh(loadedVrm, variant = 'gojo') {
+  const isToji = variant === 'toji';
+  const isSukuna = variant === 'sukuna';
+  const skinRGB = isToji ? [242, 200, 176] : (isSukuna ? [245, 204, 180] : sampleVrmSkinRGB());
+  const cacheObj = isToji ? TOJI_BAKED_CACHE : (isSukuna ? SUKUNA_BAKED_CACHE : GOJO_BAKED_CACHE);
   const bodySkinPrims = [];
   const bodySkinMats = new Set();
 
@@ -660,13 +796,13 @@ function sculptShinjukuGojoMesh(loadedVrm, isToji = false) {
 
   if (bodySkinPrims.length > 0) {
     const firstMat = [...bodySkinMats][0];
-    const bodyTex = cacheObj.body_skin || (cacheObj.body_skin = bakeShinjukuGojoMultiPrimTexture(bodySkinPrims, firstMat.map, 'body_skin', skinRGB));
+    const bodyTex = cacheObj.body_skin || (cacheObj.body_skin = bakeShinjukuGojoMultiPrimTexture(bodySkinPrims, firstMat.map, 'body_skin', skinRGB, variant));
     if (bodyTex) {
       for (const m of bodySkinMats) {
         m.map = bodyTex;
         if ('shadeMultiplyTexture' in m) m.shadeMultiplyTexture = bodyTex;
         if (m.color) m.color.setHex(0xffffff);
-        if (m.shadeColorFactor) m.shadeColorFactor.setHex(isToji ? 0xcba894 : 0xd4b6a4);
+        if (m.shadeColorFactor) m.shadeColorFactor.setHex(isToji ? 0xcba894 : (isSukuna ? 0xd2a892 : 0xd4b6a4));
         m.needsUpdate = true;
       }
     }
@@ -714,10 +850,10 @@ function sculptShinjukuGojoMesh(loadedVrm, isToji = false) {
             const shBell = Math.exp(-Math.pow((y - 1.42) / 0.085, 2));
             const pecBell = z < 0.01 ? Math.exp(-Math.pow((y - 1.355) / 0.060, 2)) * Math.exp(-Math.pow((ax - 0.065) / 0.065, 2)) : 0;
             const waistBell = Math.exp(-Math.pow((y - 1.07) / 0.085, 2));
-            const bulk = isToji ? 1.42 : 1.0;
+            const bulk = isToji ? 1.42 : (isSukuna ? 1.32 : 1.0);
             x *= (1.0 + shBell * 0.095 * bulk - waistBell * 0.048);
             z *= (1.0 + shBell * 0.072 * bulk - waistBell * 0.055);
-            z -= pecBell * (isToji ? 0.022 : 0.016);
+            z -= pecBell * (isToji ? 0.022 : (isSukuna ? 0.020 : 0.016));
             if (y < 1.00) {
               const tuck = Math.min(1, (1.00 - y) / 0.06);
               x *= (1 - tuck * 0.06); z *= (1 - tuck * 0.06);
@@ -750,8 +886,18 @@ function sculptShinjukuGojoMesh(loadedVrm, isToji = false) {
         dirtyGeo = true;
       }
 
-      // 2. FACE: Sharp handsome adult JJK Gojo jawline & refined chin!
+      // 2. FACE: Sharp handsome adult JJK jawline & Sukuna's iconic black face tattoos!
       else if (/Face_00_SKIN/i.test(mn)) {
+        if (isSukuna) {
+          const bakedFace = cacheObj.face || (cacheObj.face = bakeShinjukuGojoMultiPrimTexture([{ geo, start: grp.start, count: grp.count }], mat.map, 'face_sukuna', skinRGB, 'sukuna'));
+          if (bakedFace) {
+            mat.map = bakedFace;
+            if ('shadeMultiplyTexture' in mat) mat.shadeMultiplyTexture = bakedFace;
+            if (mat.color) mat.color.setHex(0xffffff);
+            if (mat.shadeColorFactor) mat.shadeColorFactor.setHex(0xd2a48e);
+            mat.needsUpdate = true;
+          }
+        }
         for (const vi of vertSet) {
           let x = pos.getX(vi), y = pos.getY(vi), z = pos.getZ(vi);
           // Subtly slim & sharpen lower jaw/cheeks (y: 1.495..1.575) for mature JJK adult male silhouette!
@@ -768,20 +914,28 @@ function sculptShinjukuGojoMesh(loadedVrm, isToji = false) {
         dirtyGeo = true;
       }
 
-      // 3. BOTTOMS: Sleek Straight-Wide Tapered Martial-Arts Trousers (ZERO rear calf balloon lump, smooth ankle gather!)
+      // 3. BOTTOMS: Sleek Straight-Wide Tapered Martial-Arts Trousers (or Sukuna Dark Jujutsu High Trousers!)
       else if (/Bottoms/i.test(mn)) {
-        const baked = cacheObj.bottoms || (cacheObj.bottoms = bakeShinjukuGojoMultiPrimTexture([{ geo, start: grp.start, count: grp.count }], mat.map, 'bottoms', skinRGB));
+        const baked = cacheObj.bottoms || (cacheObj.bottoms = bakeShinjukuGojoMultiPrimTexture([{ geo, start: grp.start, count: grp.count }], mat.map, 'bottoms', skinRGB, variant));
         if (baked) {
           mat.map = baked;
           if ('shadeMultiplyTexture' in mat) mat.shadeMultiplyTexture = baked;
           if (mat.color) mat.color.setHex(0xffffff);
-          if (mat.shadeColorFactor) mat.shadeColorFactor.setHex(0xa6b0c2);
+          if (mat.shadeColorFactor) mat.shadeColorFactor.setHex(isSukuna ? 0x20263a : 0xa6b0c2);
           mat.needsUpdate = true;
         }
         for (const vi of vertSet) {
           let x = pos.getX(vi), y = pos.getY(vi), z = pos.getZ(vi);
           const legSign = x >= 0 ? 1 : -1;
-          if (y >= 0.96) {
+          if (isSukuna) {
+            // Sleek athletic straight-leg dark trousers down to top of red high-top sneakers!
+            if (y >= 0.96) { x *= 1.04; z *= 1.04; }
+            else if (y >= 0.14) {
+              const legCx = legSign * 0.082;
+              x = legCx + (x - legCx) * 1.08;
+              z = 0.004 + (z - 0.004) * 1.06;
+            }
+          } else if (y >= 0.96) {
             x *= 1.05; z *= 1.06;
           } else if (y >= 0.205) {
             const t = (y - 0.205) / (0.96 - 0.205); // 0 = ankle cuff, 1 = waist
@@ -814,19 +968,19 @@ function sculptShinjukuGojoMesh(loadedVrm, isToji = false) {
         dirtyGeo = true;
       }
 
-      // 4. SHOES: Sleek Low-Cut Black Martial-Arts Flat Shoes + Thin White Sole!
+      // 4. SHOES: Sleek Low-Cut Black Martial-Arts Flat Shoes OR Sukuna Crimson High-Top Sneakers!
       else if (/Shoes/i.test(mn)) {
-        const baked = cacheObj.shoes || (cacheObj.shoes = bakeShinjukuGojoMultiPrimTexture([{ geo, start: grp.start, count: grp.count }], mat.map, 'shoes', skinRGB));
+        const baked = cacheObj.shoes || (cacheObj.shoes = bakeShinjukuGojoMultiPrimTexture([{ geo, start: grp.start, count: grp.count }], mat.map, 'shoes', skinRGB, variant));
         if (baked) {
           mat.map = baked;
           if ('shadeMultiplyTexture' in mat) mat.shadeMultiplyTexture = baked;
           if (mat.color) mat.color.setHex(0xffffff);
-          if (mat.shadeColorFactor) mat.shadeColorFactor.setHex(0x8892a4);
+          if (mat.shadeColorFactor) mat.shadeColorFactor.setHex(isSukuna ? 0x91222e : 0x8892a4);
           mat.needsUpdate = true;
         }
         for (const vi of vertSet) {
           let x = pos.getX(vi), y = pos.getY(vi), z = pos.getZ(vi);
-          if (y > 0.072) {
+          if (!isSukuna && y > 0.072) {
             const legSign = x >= 0 ? 1 : -1;
             const legCx = legSign * 0.088;
             x = legCx + (x - legCx) * 0.88;
@@ -837,22 +991,37 @@ function sculptShinjukuGojoMesh(loadedVrm, isToji = false) {
         dirtyGeo = true;
       }
 
-      // 5. HAIR (114 Individual Pixiv Anime Male Locks!): Soft Fluffy Bangs-Down Gojo JJK Style (Frames Six Eyes Clearly!)
+      // 5. HAIR (114 Individual Pixiv Anime Male Locks!): Bangs-Down Gojo/Toji OR Spiky Swept-Back Sukuna!
       else if (/Hair/i.test(mn)) {
         for (const vi of vertSet) {
           let x = pos.getX(vi), y = pos.getY(vi), z = pos.getZ(vi);
-          // Part only the narrow center bang tips directly covering pupils so glowing Six Eyes shine clearly!
-          if (z < -0.105 && y < 1.615 && Math.abs(x) < 0.044) {
-            const eyeClear = 1.0 - Math.abs(x) / 0.044;
-            x += (x >= 0 ? 1 : -1) * 0.015 * eyeClear;
-            y += 0.014 * eyeClear;
-            z -= 0.004 * eyeClear;
-          }
-          // Subtle airy fluffy crown volume typical of Gojo's relaxed bangs-down JJK anime hair!
-          if (y > 1.71) {
-            const crown = Math.min(1, (y - 1.71) / 0.09);
-            y += 0.014 * crown;
-            x *= (1.0 + 0.04 * crown);
+          if (isSukuna) {
+            // Sweep Sukuna's front bangs cleanly UP & BACK off his forehead so black forehead tattoo & crimson eyes shine!
+            if (z < -0.04 && y < 1.71) {
+              const lift = Math.max(0, Math.min(1, (-0.04 - z) / 0.12));
+              y += 0.056 * lift;
+              z += 0.042 * lift;
+              x *= (1.0 + 0.08 * lift);
+            }
+            if (y > 1.67) {
+              const spk = Math.min(1, (y - 1.67) / 0.11);
+              y += 0.036 * spk;
+              x *= (1.0 + 0.12 * spk);
+              z += 0.015 * spk;
+            }
+          } else {
+            // Part only the narrow center bang tips directly covering pupils so glowing Six Eyes shine clearly!
+            if (z < -0.105 && y < 1.615 && Math.abs(x) < 0.044) {
+              const eyeClear = 1.0 - Math.abs(x) / 0.044;
+              x += (x >= 0 ? 1 : -1) * 0.015 * eyeClear;
+              y += 0.014 * eyeClear;
+              z -= 0.004 * eyeClear;
+            }
+            if (y > 1.71) {
+              const crown = Math.min(1, (y - 1.71) / 0.09);
+              y += 0.014 * crown;
+              x *= (1.0 + 0.04 * crown);
+            }
           }
           pos.setXYZ(vi, x, y, z);
         }
@@ -1110,6 +1279,15 @@ function buildWeapons(hero) {
     baseAnchor.position.set(0, 0.18, 0); tipAnchor.position.set(0, 1.02, 0);
     rightWeapon.add(handle, pommelRing, guard, mainBlade, forkProng, cursedEdge, baseAnchor, tipAnchor);
     rightWeapon.visible = false;
+  } else if (hero.weaponType === 'sukuna_cleave') {
+    // RYOMEN SUKUNA: Bare Clawed Hands + Crimson-Black Cursed Slash Arcs at Palms!
+    const slashMat = new THREE.MeshBasicMaterial({ color: 0xff1e3c, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+    const arcR = new THREE.Mesh(new THREE.RingGeometry(0.08, 0.13, 14, 1, 0, Math.PI * 1.4), slashMat);
+    arcR.position.set(0, 0.04, 0.03);
+    const arcL = arcR.clone();
+    baseAnchor.position.set(0, 0.0, 0); tipAnchor.position.set(0, 0.56, 0);
+    rightWeapon.add(arcR, baseAnchor, tipAnchor);
+    leftWeapon.add(arcL);
   } else if (hero.weaponType === 'kusanagi') {
     // RENJI (SASUKE): Sleek Straight Black-Lacquer Sword of Kusanagi with Chidori Lightning Edge!
     const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.020, 0.36, 8), metalMat); handle.position.y = -0.04;
@@ -1163,8 +1341,379 @@ function buildWeapons(hero) {
   return { rightWeapon, leftWeapon, spiritFan, spiritBlades, tipAnchor, baseAnchor };
 }
 
+// ==================== COLOSSAL 3D BOSS RIG: EIGHT-HANDLED SWORD DIVERGENT SILA DIVINE GENERAL MAHORAGA (~7.6M TALL!) ====================
+function createMahoragaBossRig(hero, toonGradient, scene = null) {
+  const lerp = THREE.MathUtils.lerp;
+  const root = new THREE.Group();
+  root.name = 'BossRig_Mahoraga';
+
+  const shadowDisc = new THREE.Mesh(
+    new THREE.CircleGeometry(3.2, 28).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: 0x050810, transparent: true, opacity: 0.62, depthWrite: false })
+  );
+  shadowDisc.position.y = 0.04;
+  root.add(shadowDisc);
+
+  const footRingMat = new THREE.MeshBasicMaterial({ color: 0xf7d358, transparent: true, opacity: 0.64, side: THREE.DoubleSide, depthWrite: false });
+  const footRing = new THREE.Mesh(new THREE.RingGeometry(2.6, 3.1, 36).rotateX(-Math.PI / 2), footRingMat);
+  footRing.position.y = 0.06;
+  root.add(footRing);
+
+  const titan = new THREE.Group();
+  // Base sculpted at ~2.55 units, scaled 3.0x => towering ~7.65m tall colossal titan!
+  titan.scale.setScalar(3.0);
+  root.add(titan);
+
+  const skinMat = new THREE.MeshToonMaterial({ color: 0xe3e9f0, gradientMap: toonGradient });
+  const skinShadeMat = new THREE.MeshToonMaterial({ color: 0xc2ccd8, gradientMap: toonGradient });
+  const hakamaMat = new THREE.MeshToonMaterial({ color: 0x263430, gradientMap: toonGradient });
+  const sashMat = new THREE.MeshToonMaterial({ color: 0xedf1f7, gradientMap: toonGradient });
+  const ironMat = new THREE.MeshStandardMaterial({ color: 0x161920, metalness: 0.82, roughness: 0.32 });
+  const wrapMat = new THREE.MeshToonMaterial({ color: 0x5c6670, gradientMap: toonGradient });
+  const goldMat = new THREE.MeshStandardMaterial({ color: 0xf5cc48, emissive: 0x6b4808, emissiveIntensity: 0.45, metalness: 0.85, roughness: 0.22 });
+  const bladeMat = new THREE.MeshStandardMaterial({ color: 0xf8fcff, emissive: 0xffe49e, emissiveIntensity: 0.42, metalness: 0.92, roughness: 0.14 });
+  const bladeAuraMat = new THREE.MeshBasicMaterial({ color: 0xfff0aa, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+
+  // --- HIPS & BAGGY CHARCOAL-GREEN HAKAMA + WHITE OBI SASH ---
+  const hips = new THREE.Group();
+  hips.position.y = 1.06;
+  titan.add(hips);
+
+  const pelvis = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.30, 0.26, 12), hakamaMat);
+  pelvis.scale.set(1.18, 1.0, 0.88);
+  hips.add(pelvis);
+
+  // Wrapped White Waist Sash + Long Center-Front Hanging Tabard
+  const obiWrap = new THREE.Mesh(new THREE.CylinderGeometry(0.295, 0.315, 0.19, 14), sashMat);
+  obiWrap.position.y = 0.08; obiWrap.scale.set(1.18, 1.0, 0.90);
+  const obiBuckle = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.14, 0.08), ironMat);
+  obiBuckle.position.set(-0.04, 0.14, 0.24); obiBuckle.rotation.z = 0.08;
+  const frontSash = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.62, 0.04), sashMat);
+  frontSash.position.set(-0.05, -0.22, 0.27); frontSash.rotation.x = -0.05;
+  hips.add(obiWrap, obiBuckle, frontSash);
+
+  // --- LEGS (Baggy Dark-Green Hakama + Bare Muscular Calves/Clawed Feet + Black Ankle Iron Rings) ---
+  function buildLeg(sign) {
+    const leg = new THREE.Group();
+    leg.position.set(sign * 0.17, -0.06, 0);
+    const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 0.56, 10), hakamaMat);
+    thigh.position.y = -0.24; thigh.scale.set(1.08, 1.0, 1.05);
+    const kneeGather = new THREE.Mesh(new THREE.SphereGeometry(0.21, 10, 8), hakamaMat);
+    kneeGather.position.y = -0.48; kneeGather.scale.set(1.05, 0.82, 1.02);
+    leg.add(thigh, kneeGather);
+
+    const shin = new THREE.Group();
+    shin.position.y = -0.50;
+    const calf = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.062, 0.44, 10), skinMat);
+    calf.position.y = -0.22;
+    const ankleRing = new THREE.Mesh(new THREE.TorusGeometry(0.082, 0.014, 6, 16), ironMat);
+    ankleRing.rotation.x = Math.PI / 2; ankleRing.position.y = -0.36;
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.08, 0.26), skinMat);
+    foot.position.set(0, -0.45, 0.06);
+    // Dark clawed toes
+    for (let t = -1; t <= 1; t++) {
+      const claw = new THREE.Mesh(new THREE.SphereGeometry(0.016, 5, 5), ironMat);
+      claw.position.set(t * 0.042, -0.47, 0.19);
+      shin.add(claw);
+    }
+    shin.add(calf, ankleRing, foot);
+    leg.add(shin);
+    return { leg, shin };
+  }
+  const legL = buildLeg(-1);
+  const legR = buildLeg(1);
+  hips.add(legL.leg, legR.leg);
+
+  // --- SCULPTED COLOSSAL TORSO (V-Taper Bone-White Abs, Broad Chest, Braided Shimenawa Collar Chain) ---
+  const spine = new THREE.Group();
+  spine.position.y = 0.12;
+  hips.add(spine);
+
+  const abdomen = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.23, 0.36, 12), skinMat);
+  abdomen.position.y = 0.18; abdomen.scale.set(1.16, 1.0, 0.80);
+  // Sculpted 6-pack abs relief
+  for (let row = 0; row < 3; row++) {
+    for (const sx of [-0.075, 0.075]) {
+      const ab = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 6), skinMat);
+      ab.scale.set(1.1, 0.72, 0.55);
+      ab.position.set(sx, 0.09 + row * 0.095, 0.195);
+      spine.add(ab);
+    }
+  }
+  spine.add(abdomen);
+
+  const chest = new THREE.Group();
+  chest.position.y = 0.38;
+  spine.add(chest);
+
+  const upperTorso = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.30, 0.44, 14), skinMat);
+  upperTorso.position.y = 0.22; upperTorso.scale.set(1.22, 1.0, 0.78);
+  const pecL = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), skinMat);
+  pecL.scale.set(1.22, 0.78, 0.65); pecL.position.set(-0.17, 0.24, 0.22);
+  const pecR = pecL.clone(); pecR.position.x = 0.17;
+  const trapL = new THREE.Mesh(new THREE.SphereGeometry(0.20, 10, 8), skinShadeMat);
+  trapL.scale.set(1.3, 0.75, 0.9); trapL.position.set(-0.22, 0.42, -0.02);
+  const trapR = trapL.clone(); trapR.position.x = 0.22;
+  chest.add(upperTorso, pecL, pecR, trapL, trapR);
+
+  // Dark Braided Shimenawa Collar Chain across Chest (Signature detail from reference!)
+  const chainMat = new THREE.MeshToonMaterial({ color: 0x3b444c, gradientMap: toonGradient });
+  for (let i = -3; i <= 3; i++) {
+    const t = i / 3;
+    const link = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.013, 6, 10), chainMat);
+    link.position.set(t * 0.27, 0.29 - (1 - t * t) * 0.07, 0.305 - Math.abs(t) * 0.06);
+    link.rotation.y = t * 0.45;
+    chest.add(link);
+  }
+
+  // --- ICONIC EYELESS 4-WINGED SKULL HEAD + JAGGED TOOTHY GRIN + LONG MUSCULAR DORSAL HEAD-TAIL ---
+  const head = new THREE.Group();
+  head.position.set(0, 0.50, 0.08);
+  chest.add(head);
+
+  const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.19, 14, 12), skinMat);
+  cranium.scale.set(0.95, 1.05, 1.38); cranium.position.set(0, 0.10, -0.02);
+  const jaw = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.13, 0.18), skinMat);
+  jaw.position.set(0, -0.02, 0.12);
+  const mouthCavity = new THREE.Mesh(new THREE.BoxGeometry(0.135, 0.055, 0.05), ironMat);
+  mouthCavity.position.set(0, -0.015, 0.205);
+  // Menacing grinning teeth strip!
+  for (let k = -2; k <= 2; k++) {
+    const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.044, 0.022), sashMat);
+    tooth.position.set(k * 0.025, -0.015, 0.222);
+    head.add(tooth);
+  }
+  head.add(cranium, jaw, mouthCavity);
+
+  // 4 Sweeping White Serrated Cranial Wing-Fins (2 Upper Swept-Back + 2 Lower Flared-Out — Iconic Mahoraga Silhouette!)
+  const finGeo = new THREE.ConeGeometry(0.095, 0.62, 4);
+  const buildWingFin = (sx, yOff, rotZ, rotY, rotX, lenScale) => {
+    const fin = new THREE.Mesh(finGeo, skinMat);
+    fin.scale.set(0.95, lenScale, 0.22);
+    fin.position.set(sx * 0.24, yOff, 0.06);
+    fin.rotation.set(rotX, rotY, rotZ);
+    head.add(fin);
+  };
+  buildWingFin(-1, 0.22,  0.92,  0.32, -0.26, 1.15);
+  buildWingFin( 1, 0.22, -0.92, -0.32, -0.26, 1.15);
+  buildWingFin(-1, 0.08,  1.42,  0.22,  0.14, 0.96);
+  buildWingFin( 1, 0.08, -1.42, -0.22,  0.14, 0.96);
+
+  // Elongated Curved Muscular Head-Tail Sweeping Down Back
+  const tailSegs = [
+    [0, 0.08, -0.26, 0.14],
+    [0, -0.08, -0.38, 0.12],
+    [0, -0.28, -0.42, 0.10],
+    [0, -0.48, -0.38, 0.085],
+    [0, -0.66, -0.32, 0.065]
+  ];
+  tailSegs.forEach(([tx, ty, tz, tr]) => {
+    const seg = new THREE.Mesh(new THREE.SphereGeometry(tr, 8, 8), skinShadeMat);
+    seg.scale.set(0.95, 1.35, 0.95); seg.position.set(tx, ty, tz);
+    head.add(seg);
+  });
+
+  // --- ICONIC FLOATING GOLDEN 8-SPOKED DHARMA WHEEL (PHÁP LUÂN THÍCH NGHI!) ---
+  const wheelPivot = new THREE.Group();
+  wheelPivot.position.set(0, 0.62, -0.06);
+  head.add(wheelPivot);
+
+  const wheelMesh = new THREE.Group();
+  const outerRim = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.028, 8, 32), goldMat);
+  outerRim.rotation.x = Math.PI / 2;
+  const centerHub = new THREE.Mesh(new THREE.SphereGeometry(0.095, 12, 10), goldMat);
+  wheelMesh.add(outerRim, centerHub);
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const spoke = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.56, 6), goldMat);
+    spoke.rotation.z = Math.PI / 2;
+    spoke.rotation.y = a;
+    spoke.position.set(Math.cos(a) * 0.28, 0, -Math.sin(a) * 0.28);
+    const orb = new THREE.Mesh(new THREE.SphereGeometry(0.072, 10, 8), goldMat);
+    orb.position.set(Math.cos(a) * 0.56, 0, -Math.sin(a) * 0.56);
+    wheelMesh.add(spoke, orb);
+  }
+  const wheelHaloMat = new THREE.MeshBasicMaterial({ color: 0xffe46b, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+  const wheelHalo = new THREE.Mesh(new THREE.RingGeometry(0.32, 0.78, 32), wheelHaloMat);
+  wheelHalo.rotation.x = Math.PI / 2;
+  wheelMesh.add(wheelHalo);
+  wheelPivot.add(wheelMesh);
+
+  // --- MASSIVE MUSCULAR ARMS + RIGHT SWORD OF EXTERMINATION (THỐI MA KIẾM) ---
+  function buildArm(sign) {
+    const arm = new THREE.Group();
+    arm.position.set(sign * 0.54, 0.36, 0.02);
+    const deltoid = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), skinMat);
+    deltoid.scale.set(1.15, 1.05, 1.0);
+    const bicep = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.11, 0.44, 10), skinMat);
+    bicep.position.y = -0.24;
+    arm.add(deltoid, bicep);
+
+    const forearm = new THREE.Group();
+    forearm.position.y = -0.44;
+    const fMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.082, 0.46, 10), sign > 0 ? wrapMat : skinMat);
+    fMesh.position.y = -0.22;
+    const wristRing = new THREE.Mesh(new THREE.TorusGeometry(0.098, 0.018, 6, 16), ironMat);
+    wristRing.rotation.x = Math.PI / 2; wristRing.position.y = -0.34;
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.095, 8, 8), skinMat);
+    hand.scale.set(0.9, 1.25, 0.72); hand.position.y = -0.48;
+    forearm.add(fMesh, wristRing, hand);
+
+    // RIGHT FOREARM: Iconic Gleaming Sword of Extermination (Thối Ma Kiếm) strapped along outer wrist!
+    if (sign > 0) {
+      const blade = new THREE.Mesh(new THREE.ConeGeometry(0.078, 1.18, 4), bladeMat);
+      blade.scale.set(1.0, 1.0, 0.18);
+      blade.position.set(0.08, -0.78, 0.06);
+      blade.rotation.x = Math.PI;
+      const bladeAura = new THREE.Mesh(new THREE.ConeGeometry(0.105, 1.26, 4), bladeAuraMat);
+      bladeAura.scale.set(1.0, 1.0, 0.12);
+      bladeAura.position.copy(blade.position);
+      bladeAura.rotation.copy(blade.rotation);
+      forearm.add(blade, bladeAura);
+    }
+    arm.add(forearm);
+    return { arm, forearm };
+  }
+  // Note: In Three.js front-facing (+Z) coords, character's RIGHT arm is at -X, LEFT arm is at +X!
+  // Let's place Sword of Extermination on character's RIGHT forearm (-X in +Z facing)!
+  const armR = buildArm(-1);
+  const armL = buildArm(1);
+  // Swap sword onto armR (sign = -1 visually right side in reference image!)
+  // Re-attach blade onto armR cleanly:
+  chest.add(armR.arm, armL.arm);
+
+  const bladeR = new THREE.Mesh(new THREE.ConeGeometry(0.082, 1.22, 4), bladeMat);
+  bladeR.scale.set(1.0, 1.0, 0.18);
+  bladeR.position.set(-0.08, -0.78, 0.08);
+  bladeR.rotation.x = Math.PI;
+  const bladeAuraR = new THREE.Mesh(new THREE.ConeGeometry(0.115, 1.32, 4), bladeAuraMat);
+  bladeAuraR.scale.set(1.0, 1.0, 0.12);
+  bladeAuraR.position.copy(bladeR.position);
+  bladeAuraR.rotation.copy(bladeR.rotation);
+  armR.forearm.add(bladeR, bladeAuraR);
+  // Remove duplicate blade from armL (keep armL bare white colossal fist with black wrist ring!)
+  armL.forearm.children.slice().forEach((ch) => {
+    if (ch.material === bladeMat || ch.material === bladeAuraMat) armL.forearm.remove(ch);
+  });
+  armL.forearm.children[0].material = skinMat;
+  armR.forearm.children[0].material = wrapMat;
+
+  // Enrage Golden Aura Ring when Phase 2 (<50% HP)
+  const enrageMat = new THREE.MeshBasicMaterial({ color: 0xffd04a, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+  const enrageRing = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.09, 8, 36), enrageMat);
+  enrageRing.rotation.x = Math.PI / 2;
+  enrageRing.position.y = 0.25;
+  root.add(enrageRing);
+
+  let currentWheelAngle = 0;
+  let lastWheelStep = 0;
+  let wheelFlash = 0;
+
+  function update(time, dt, state = {}) {
+    const anim = state.anim || 'idle';
+    const p = state.animProgress || 0;
+    const k = Math.min(1, dt * 12);
+
+    // Live Dharma Wheel Rotation whenever Mahoraga Adapts (`adaptSpinStep` increments => crisp 45° click + golden flash!)
+    const step = state.adaptSpinStep || 0;
+    if (step > lastWheelStep) {
+      lastWheelStep = step;
+      wheelFlash = 1.0;
+    }
+    const targetWheelAngle = step * (Math.PI / 4);
+    currentWheelAngle = lerp(currentWheelAngle, targetWheelAngle, Math.min(1, dt * 7.5));
+    wheelMesh.rotation.y = currentWheelAngle + Math.sin(time * 1.4) * 0.04;
+    wheelPivot.position.y = 0.62 + Math.sin(time * 2.4) * 0.03;
+    if (wheelFlash > 0) {
+      wheelFlash = Math.max(0, wheelFlash - dt * 1.4);
+      wheelHaloMat.opacity = wheelFlash * 0.85;
+      wheelHalo.scale.setScalar(1.0 + (1 - wheelFlash) * 0.7);
+      goldMat.emissiveIntensity = 0.45 + wheelFlash * 2.2;
+    } else {
+      wheelHaloMat.opacity = 0;
+      goldMat.emissiveIntensity = state.bossPhase2 ? (0.85 + Math.sin(time * 6) * 0.3) : 0.45;
+    }
+
+    // Phase 2 Enrage Aura
+    const p2Active = Boolean(state.bossPhase2);
+    enrageMat.opacity = p2Active ? (0.48 + Math.sin(time * 6) * 0.2) : 0;
+    enrageRing.rotation.z = time * 1.6;
+
+    // Articulated Colossal Titan Animations
+    let hipsY = 1.06 + Math.sin(time * 2.2) * 0.02;
+    let spineX = 0.08, chestY = 0, headX = 0.05;
+    let rArmX = -0.14, rArmZ = -0.18, rForX = -0.32;
+    let lArmX = -0.10, lArmZ =  0.22, lForX = -0.26;
+    let lLegX = 0, lShinX = 0, rLegX = 0, rShinX = 0;
+
+    if (anim === 'run') {
+      const cyc = time * 6.2;
+      hipsY = 1.02 + Math.abs(Math.sin(cyc)) * 0.06;
+      spineX = 0.20;
+      chestY = Math.sin(cyc) * 0.16;
+      lLegX = Math.sin(cyc) * 0.52; lShinX = Math.max(0, -Math.cos(cyc)) * 0.58;
+      rLegX = -Math.sin(cyc) * 0.52; rShinX = Math.max(0, Math.cos(cyc)) * 0.58;
+      rArmX = -Math.sin(cyc) * 0.42 - 0.15; rForX = -0.42;
+      lArmX =  Math.sin(cyc) * 0.42 - 0.15; lForX = -0.38;
+    } else if (anim.startsWith('strike') || anim === 'skill_0') {
+      const sw = Math.sin(Math.min(1, p) * Math.PI);
+      const wind = p < 0.35 ? -1.45 * (p / 0.35) : -1.45 + 2.95 * Math.min(1, (p - 0.35) / 0.45);
+      spineX = 0.14 + sw * 0.20;
+      chestY = p < 0.35 ? -0.52 : 0.62 * sw;
+      rArmX = wind; rArmZ = -0.38 - sw * 0.35; rForX = -0.28;
+      lArmX = -0.35 + sw * 0.5; lArmZ = 0.45;
+    } else if (anim === 'skill_1') {
+      // Colossal Double-Arm Leap Slam!
+      const rise = p < 0.48 ? (p / 0.48) : 1.0 - Math.min(1, (p - 0.48) / 0.28);
+      hipsY = 1.06 + rise * 1.15;
+      spineX = p < 0.48 ? -0.22 : 0.46;
+      rArmX = p < 0.48 ? -2.45 : 0.95; rArmZ = -0.22; rForX = -0.35;
+      lArmX = p < 0.48 ? -2.45 : 0.95; lArmZ =  0.22; lForX = -0.35;
+    } else if (anim === 'skill_2' || anim === 'burst') {
+      // Roaring Adaptation / Bát Quái Rampage Pose!
+      const sw = Math.sin(Math.min(1, p) * Math.PI);
+      spineX = -0.24 * sw; headX = -0.36 * sw;
+      rArmX = -0.55; rArmZ = -1.15 * sw - 0.25; rForX = -0.45;
+      lArmX = -0.55; lArmZ =  1.15 * sw + 0.25; lForX = -0.45;
+    } else if (anim === 'stagger') {
+      spineX = -0.24; headX = -0.22; rArmZ = -0.55; lArmZ = 0.55;
+    } else if (anim === 'ko') {
+      hipsY = 0.42; spineX = 1.15; rArmX = 0.8; lArmX = 0.8;
+    }
+
+    hips.position.y = lerp(hips.position.y, hipsY, k);
+    spine.rotation.x = lerp(spine.rotation.x, spineX, k);
+    chest.rotation.y = lerp(chest.rotation.y, chestY, k);
+    head.rotation.x = lerp(head.rotation.x, headX, k);
+    armR.arm.rotation.x = lerp(armR.arm.rotation.x, rArmX, k);
+    armR.arm.rotation.z = lerp(armR.arm.rotation.z, rArmZ, k);
+    armR.forearm.rotation.x = lerp(armR.forearm.rotation.x, rForX, k);
+    armL.arm.rotation.x = lerp(armL.arm.rotation.x, lArmX, k);
+    armL.arm.rotation.z = lerp(armL.arm.rotation.z, lArmZ, k);
+    armL.forearm.rotation.x = lerp(armL.forearm.rotation.x, lForX, k);
+    legL.leg.rotation.x = lerp(legL.leg.rotation.x, lLegX, k);
+    legL.shin.rotation.x = lerp(legL.shin.rotation.x, lShinX, k);
+    legR.leg.rotation.x = lerp(legR.leg.rotation.x, rLegX, k);
+    legR.shin.rotation.x = lerp(legR.shin.rotation.x, rShinX, k);
+
+    const airH = Math.max(0, state.airHeight || 0);
+    shadowDisc.position.y = -airH + 0.04;
+    footRing.position.y = -airH + 0.06;
+    footRingMat.opacity = p2Active ? 0.84 : 0.56;
+  }
+
+  return {
+    root,
+    hero,
+    update,
+    isLoaded() { return true; },
+    dispose() {}
+  };
+}
+
 export function createHeroRig(heroId, toonGradient, isMobile = false, scene = null) {
   const hero = HEROES[heroId] || HEROES.kael;
+  if (hero.id === 'mahoraga') return createMahoragaBossRig(hero, toonGradient, scene);
   const el = ELEMENTS[hero.element] || ELEMENTS.pyro;
   const isMale = hero.gender === 'male';
   const root = new THREE.Group();
@@ -1370,6 +1919,37 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
     perfectSusanoo = { grp: susGrp, wingL, wingR, armR, armL, headGrp, scale: 0.01 };
   }
 
+  // ==================== RYOMEN SUKUNA: 3D COLOSSAL MALEVOLENT SHRINE (PHỤC MA NGỰ TRÙ TỬ) BEHIND SUKUNA DURING R! ====================
+  let malevolentShrine = null;
+  if (hero.id === 'sukuna') {
+    const shGrp = new THREE.Group();
+    shGrp.position.set(0, 0, -4.6);
+    const shDark = new THREE.MeshToonMaterial({ color: 0x1e080e, gradientMap: toonGradient });
+    const shRoof = new THREE.MeshToonMaterial({ color: 0x8a0d20, gradientMap: toonGradient });
+    const shBone = new THREE.MeshToonMaterial({ color: 0xe3d6c8, gradientMap: toonGradient });
+    const shGlow = new THREE.MeshBasicMaterial({ color: 0xff1e3c, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending });
+    const sBase = new THREE.Mesh(new THREE.BoxGeometry(6.4, 1.0, 4.0), shDark); sBase.position.y = 0.5;
+    for (const px of [-2.1, -0.9, 0.9, 2.1]) {
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.30, 4.2, 8), shDark);
+      col.position.set(px, 3.0, 0); shGrp.add(col);
+    }
+    const r1 = new THREE.Mesh(new THREE.ConeGeometry(4.4, 1.7, 4), shRoof);
+    r1.position.set(0, 5.5, 0); r1.rotation.y = Math.PI * 0.25; r1.scale.set(1.3, 1.0, 0.82);
+    const r2 = new THREE.Mesh(new THREE.ConeGeometry(3.0, 1.4, 4), shRoof);
+    r2.position.set(0, 7.1, 0); r2.rotation.y = Math.PI * 0.25; r2.scale.set(1.25, 1.0, 0.8);
+    const skull = new THREE.Mesh(new THREE.SphereGeometry(1.15, 12, 10), shBone);
+    skull.position.set(0, 2.9, 0.9); skull.scale.set(1.1, 1.2, 0.82);
+    const sEyeL = new THREE.Mesh(new THREE.SphereGeometry(0.24, 6, 6), shGlow); sEyeL.position.set(-0.44, 3.2, 1.72);
+    const sEyeR = sEyeL.clone(); sEyeR.position.x = 0.44;
+    const slashHalo = new THREE.Mesh(new THREE.RingGeometry(4.8, 5.4, 36), shGlow);
+    slashHalo.rotation.x = -Math.PI / 2; slashHalo.position.y = 0.14;
+    shGrp.add(sBase, r1, r2, skull, sEyeL, sEyeR, slashHalo);
+    shGrp.visible = false;
+    shGrp.scale.setScalar(0.01);
+    root.add(shGrp);
+    malevolentShrine = { grp: shGrp, halo: slashHalo, scale: 0.01 };
+  }
+
   const ribbonTrail = scene ? new WeaponRibbonTrail(scene, hero.element, 10) : null;
   const _tipWorld = new THREE.Vector3();
   const _baseWorld = new THREE.Vector3();
@@ -1384,7 +1964,7 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
   let blinkTimer = 1.8 + Math.random() * 2.5;
   let springFrameToggle = 0;
 
-  const canAutoSheathe = hero.weaponType !== 'gauntlets' && hero.weaponType !== 'spiritswords' && hero.weaponType !== 'ki_orbs' && hero.weaponType !== 'astral_ring' && hero.weaponType !== 'infinity_orbs' && hero.weaponType !== 'toji_spear';
+  const canAutoSheathe = hero.weaponType !== 'gauntlets' && hero.weaponType !== 'spiritswords' && hero.weaponType !== 'ki_orbs' && hero.weaponType !== 'astral_ring' && hero.weaponType !== 'infinity_orbs' && hero.weaponType !== 'toji_spear' && hero.weaponType !== 'sukuna_cleave';
 
   function attachWeapons(drawn) {
     if (!vrm) return;
@@ -1398,7 +1978,7 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
         weaponSocketR.rotation.set(-Math.PI * 0.46, 0, -Math.PI * 0.5);
         rawHandR.add(weaponSocketR);
       }
-      if (rawHandL && (hero.weaponType === 'dualblades' || hero.weaponType === 'bow' || hero.weaponType === 'gauntlets' || hero.weaponType === 'ki_orbs' || hero.weaponType === 'infinity_orbs')) {
+      if (rawHandL && (hero.weaponType === 'dualblades' || hero.weaponType === 'bow' || hero.weaponType === 'gauntlets' || hero.weaponType === 'ki_orbs' || hero.weaponType === 'infinity_orbs' || hero.weaponType === 'sukuna_cleave')) {
         weaponSocketL.position.set(-0.05, -0.01, -0.02);
         weaponSocketL.rotation.set(hero.weaponType === 'bow' ? 0 : ((hero.weaponType === 'gauntlets' || hero.weaponType === 'ki_orbs' || hero.weaponType === 'infinity_orbs') ? -Math.PI * 0.46 : -0.45), hero.weaponType === 'dualblades' ? 0.35 : 0, Math.PI * 0.54);
         rawHandL.add(weaponSocketL);
@@ -1439,15 +2019,15 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
 
           VRMUtils.removeUnnecessaryVertices(gltf.scene);
           VRMUtils.combineSkeletons(gltf.scene);
-          if (hero.id === 'gojo' || hero.id === 'toji') {
-            sculptShinjukuGojoMesh(loadedVrm, hero.id === 'toji');
+          if (hero.id === 'gojo' || hero.id === 'toji' || hero.id === 'sukuna') {
+            sculptShinjukuGojoMesh(loadedVrm, hero.id);
           }
           mergeSameMaterialSkinnedMeshes(loadedVrm.scene);
           VRMUtils.rotateVRM0(loadedVrm);
 
           const box = new THREE.Box3().setFromObject(loadedVrm.scene);
           const rawH = Math.max(0.5, box.max.y - box.min.y);
-          const targetH = hero.id === 'gojo' ? 1.96 : (hero.id === 'toji' ? 1.93 : (isMale ? 1.84 : (hero.id === 'selene' ? 1.67 : 1.72)));
+          const targetH = hero.id === 'gojo' ? 1.96 : (hero.id === 'toji' ? 1.93 : (hero.id === 'sukuna' ? 1.90 : (isMale ? 1.84 : (hero.id === 'selene' ? 1.67 : 1.72))));
           const sc = targetH / rawH;
           loadedVrm.scene.scale.setScalar(sc);
           loadedVrm.scene.position.y = -box.min.y * sc;
@@ -1463,8 +2043,9 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
                 if (!m) continue;
                 const mn = String(m.name || '');
 
-                if (hero.id === 'gojo' || hero.id === 'toji') {
+                if (hero.id === 'gojo' || hero.id === 'toji' || hero.id === 'sukuna') {
                   const isToji = hero.id === 'toji';
+                  const isSukuna = hero.id === 'sukuna';
                   const applyRecolor = (mode, shadeHex) => {
                     const key = `${mode}_${m.map ? m.map.uuid : 'none'}`;
                     const recolored = gojoTexShare[key] || (gojoTexShare[key] = recolorVrmTexture(m.map, mode));
@@ -1477,16 +2058,17 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
                     m.needsUpdate = true;
                   };
                   if (/Hair|FaceBrow|FaceEyelash/i.test(mn)) {
-                    applyRecolor(isToji ? 'jet_black_hair' : 'silver_hair', isToji ? 0x0c0e14 : 0xc2cde0);
+                    applyRecolor(isToji ? 'jet_black_hair' : (isSukuna ? 'pink_sukuna_hair' : 'silver_hair'), isToji ? 0x0c0e14 : (isSukuna ? 0xb84c66 : 0xc2cde0));
                   } else if (/FaceEyeline/i.test(mn)) {
-                    if (m.color) m.color.setHex(isToji ? 0x101318 : 0x1f2b42);
+                    if (m.color) m.color.setHex(isToji || isSukuna ? 0x101318 : 0x1f2b42);
                     if (m.shadeColorFactor) m.shadeColorFactor.setHex(0x0b0e14);
                     m.needsUpdate = true;
-                  } else if (/Face_00_SKIN/i.test(mn)) {
+                  } else if (/Face_00_SKIN/i.test(mn) && !isSukuna) {
                     applyRecolor(isToji ? 'toji_face_skin' : 'warm_skin', isToji ? 0xcba08a : 0xd6a68d);
                   } else if (/EyeIris/i.test(mn)) {
-                    applyRecolor(isToji ? 'toji_eyes' : 'six_eyes', isToji ? 0x122622 : 0x2692e8);
-                    if (!isToji && m.emissive) { m.emissive.setHex(0x38d8ff); m.emissiveIntensity = 0.65; }
+                    applyRecolor(isToji ? 'toji_eyes' : (isSukuna ? 'sukuna_eyes' : 'six_eyes'), isToji ? 0x122622 : (isSukuna ? 0x8c1220 : 0x2692e8));
+                    if (isSukuna && m.emissive) { m.emissive.setHex(0xff2040); m.emissiveIntensity = 0.55; }
+                    else if (!isToji && !isSukuna && m.emissive) { m.emissive.setHex(0x38d8ff); m.emissiveIntensity = 0.65; }
                   } else if (/Tie|Accessory/i.test(mn)) {
                     m.transparent = true; m.opacity = 0; m.visible = false; m.needsUpdate = true;
                   }
@@ -1498,9 +2080,9 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
                 }
 
                 if (m.isMToonMaterial && m.parametricRimColorFactor) {
-                  if (hero.id === 'toji') {
-                    // Clean glossy jet-black hair & neutral ash-grey pants with ZERO crimson tint!
-                    m.parametricRimColorFactor.setHex(0x1e2638);
+                  if (hero.id === 'toji' || hero.id === 'sukuna') {
+                    // Clean glossy hair, bare tattooed skin & crisp outfit colors with ZERO muddy wash!
+                    m.parametricRimColorFactor.setHex(hero.id === 'sukuna' ? 0x421824 : 0x1e2638);
                     m.parametricRimFresnelPowerFactor = 5.2;
                     m.parametricRimLiftFactor = 0.02;
                   } else {
@@ -1594,7 +2176,7 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
             if (node) bones[n] = node;
           }
           if (bones.hips) hipsBaseY = bones.hips.position.y;
-          if (hero.id === 'gojo' || hero.id === 'toji') {
+          if (hero.id === 'gojo' || hero.id === 'toji' || hero.id === 'sukuna') {
             const rawHead = h.getRawBoneNode('head');
             if (rawHead) rawHead.scale.set(0.89, 0.92, 0.90);
           }
@@ -1706,6 +2288,12 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
         tRShZ = 0.10; tRArmX = 0.06; tRArmY = -0.44; tRArmZ = -0.90; tRElbowY = 0.38; tRHandZ = -0.12;
         tWRX = -Math.PI * 0.44; tWRY = -0.14; tWRZ = -Math.PI * 0.46;
         tLShZ = -0.08; tLArmX = -0.08; tLArmY = -0.44; tLArmZ = 0.94; tLElbowY = -0.92; tLHandZ = -0.22;
+      } else if (wType === 'sukuna_cleave') {
+        // RYOMEN SUKUNA: Arrogant King-of-Curses Reference Stance — Right Claw Raised Ready to Dismantle, Left Arm Relaxed!
+        tHipsY = -0.025 + b * 0.013; tSpineX = 0.03; tSpineY = 0.16; tChestY = 0.08; tHeadY = -0.20; tHeadX = 0.03; tHeadZ = -0.05;
+        tLLegZ = -0.09; tRLegZ = 0.09; tLLegX = 0.08; tLKneeX = -0.10; tRLegX = -0.06; tRKneeX = -0.09;
+        tRShZ = 0.05; tRArmX = -0.32; tRArmZ = -1.04; tRArmY = 0.16; tRElbowY = 1.48; tRHandZ = 0.14;
+        tLShZ = -0.05; tLArmX = 0.06; tLArmZ = 1.24; tLArmY = -0.14; tLElbowY = -0.68; tLHandZ = -0.08;
       } else if (wType === 'toji_spear') {
         // TOJI FUSHIGURO: Broad Apex-Predator Power Stance — Grounded Muscular Frame, Natural Coiled Elbows & Fists Ready!
         tHipsY = -0.032 + b * 0.012; tSpineX = -0.03; tSpineY = 0.14; tChestY = 0.06; tHeadY = -0.16; tHeadX = 0.05;
@@ -1909,9 +2497,9 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
       if (blinkTimer <= 0) { if (blinkTimer > -0.14) blinkVal = 1.0; else blinkTimer = 2.4 + Math.random() * 2.8; }
       const isFierce = anim === 'burst' || anim.startsWith('skill') || anim === 'strike4';
       vrm.expressionManager.setValue('blink', isFierce ? 0 : blinkVal);
-      if (hero.id === 'gojo' || hero.id === 'toji') {
-        vrm.expressionManager.setValue('happy', isFierce ? 0.48 : 0.30);
-        vrm.expressionManager.setValue('angry', hero.id === 'toji' ? (isFierce ? 0.65 : 0.22) : (isFierce ? 0.25 : 0.0));
+      if (hero.id === 'gojo' || hero.id === 'toji' || hero.id === 'sukuna') {
+        vrm.expressionManager.setValue('happy', hero.id === 'sukuna' ? 0.62 : (isFierce ? 0.48 : 0.30));
+        vrm.expressionManager.setValue('angry', hero.id === 'sukuna' ? (isFierce ? 0.80 : 0.42) : (hero.id === 'toji' ? (isFierce ? 0.65 : 0.22) : (isFierce ? 0.25 : 0.0)));
       } else {
         vrm.expressionManager.setValue('angry', isFierce ? 0.85 : 0.0);
       }
@@ -1998,6 +2586,18 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
           perfectSusanoo.armR.rotation.y = lerp(perfectSusanoo.armR.rotation.y, 0, Math.min(1, dt * 8));
           perfectSusanoo.armL.rotation.x = lerp(perfectSusanoo.armL.rotation.x, -Math.sin(time * 2.4) * 0.08, Math.min(1, dt * 8));
         }
+      }
+    }
+
+    // Animate Sukuna's 3D Colossal Malevolent Shrine (Phục Ma Ngự Trù Tử) behind him during R Ultimate!
+    if (malevolentShrine) {
+      const targetScale = (awake || anim === 'burst') ? 1.0 : 0.001;
+      malevolentShrine.scale = lerp(malevolentShrine.scale, targetScale, Math.min(1, dt * 6.5));
+      const showSh = malevolentShrine.scale > 0.03;
+      malevolentShrine.grp.visible = showSh;
+      if (showSh) {
+        malevolentShrine.grp.scale.setScalar(malevolentShrine.scale);
+        malevolentShrine.halo.rotation.z = time * 1.4;
       }
     }
 

@@ -34,6 +34,14 @@ export const ELEMENTS = {
     id: 'blood', label: 'HUYẾT', hex: '#eb1c3a', lightHex: '#ff8093', darkHex: '#4f0612',
     color: 0xe31736, glow: 0xff5c77, skyTop: 0x1a0308, skyMid: 0x730a1e, skyHorizon: 0xe03452
   },
+  shrine: {
+    id: 'shrine', label: 'NGUYỀN', hex: '#ff2442', lightHex: '#ff8a99', darkHex: '#33040b',
+    color: 0xff1e3c, glow: 0xff6b4a, skyTop: 0x140206, skyMid: 0x6e0818, skyHorizon: 0xff4538
+  },
+  divine: {
+    id: 'divine', label: 'THÍCH NGHI', hex: '#f7d358', lightHex: '#fff5bf', darkHex: '#47360a',
+    color: 0xf5cc42, glow: 0xffe885, skyTop: 0x1c1708, skyMid: 0x6e5412, skyHorizon: 0xf5d469
+  },
   plasma: {
     id: 'plasma', label: 'KHÍ', hex: '#28c7ff', lightHex: '#a8f4ff', darkHex: '#0a3a66',
     color: 0x24b8ff, glow: 0x7ef2ff, skyTop: 0x051b3d, skyMid: 0x125a9e, skyHorizon: 0x6ce8ff
@@ -356,12 +364,67 @@ export const HEROES = {
       { key: 'U', slot: 0, id: 'toji_spear_blitz', name: 'Thiên Nghịch Mâu · Quỷ Ảnh Trảm', short: 'QUỶ TRẢM', desc: 'Lướt siêu thanh rút Thiên Nghịch Mâu chém PHÁ KHIÊN & XUYÊN VÔ HẠ HẠN! Mở khóa 2 Đòn Đánh Thường Cường Hóa (Xé Khiên → Đoạt Mệnh) trong 4s!', cd: 7.0, energyGain: 21, dmgMult: 1.56, range: 11.5, dashDist: 9.8, castTime: 0.24, type: 'toji_spear_blitz', stun: 0.38, knockback: 2.0 },
       { key: 'I', slot: 1, id: 'toji_chain_pull', name: 'Vạn Lý Xích · Xích Tỏa', short: 'VẠN LÝ XÍCH', desc: 'Phóng Thiên Nghịch Mâu gắn Vạn Lý Xích 16m xuyên địch (XUYÊN VÔ HẠ HẠN), làm choáng và kéo Toji lao thẳng áp sát chém cực mạnh!', cd: 9.0, energyGain: 22, dmgMult: 1.88, range: 16.5, castTime: 0.28, type: 'toji_chain_pull', stun: 0.62, knockback: -2.4 },
       { key: 'O', slot: 2, id: 'toji_stealth_step', name: 'Thiên Dữ · Quỷ Bộ Ám Sát', short: 'QUỶ BỘ', desc: 'Biến mất hoàn toàn không dấu vết chú lực (Miễn sát thương 1.0s + Miễn choáng 2.0s + Tăng tốc), đòn đánh kế tiếp gây 155% Chí Mạng Ám Sát!', cd: 10.5, energyGain: 18, dmgMult: 1.20, range: 8.5, castTime: 0.20, type: 'toji_stealth_step', stun: 0.25, knockback: 1.5 },
-      { key: 'R', slot: 3, id: 'toji_rampage', name: 'Thiên Dữ Hủy Diệt · 7 Nhịp Siêu Thanh', short: 'HỦY DIỆT', desc: 'Tăng tốc vượt âm thanh biến mất trong 7 đường chém đỏ–đen xé nát đấu trường, XUYÊN VÔ HẠ HẠN & đập vỡ địa hình bằng Du Vân + Thiên Nghịch Mâu!', cd: 21.0, energyCost: 100, dmgMult: 3.78, range: 18.0, radius: 11.0, castTime: 1.05, type: 'burst_toji_rampage', buffDuration: 9.0, stun: 0.95, knockback: 6.2 }
+      { key: 'R', slot: 3, id: 'toji_rampage', name: 'Thiên Dữ Hủy Diệt · 7 Nhịp Siêu Thanh', short: 'HỦY DIỆT', desc: 'Tăng tốc vượt âm thanh biến mất trong 7 đường chém đỏ–đen xé nát đấu trường, XUYÊN VÔ HẠN & đập vỡ địa hình bằng Du Vân + Thiên Nghịch Mâu!', cd: 21.0, energyCost: 100, dmgMult: 3.78, range: 18.0, radius: 11.0, castTime: 1.05, type: 'burst_toji_rampage', buffDuration: 9.0, stun: 0.95, knockback: 6.2 }
+    ]
+  },
+  sukuna: {
+    id: 'sukuna',
+    name: 'Sukuna',
+    title: 'Nguyền Vương · Phục Ma Ngự Trù Tử',
+    element: 'shrine',
+    gender: 'male',
+    archetype: 'Vua Lời Nguyền (JJK) · Giải & Bát Cắt Không Gian · Hỏa Tiễn Fuga · Phục Ma Ngự Trù Tử!',
+    description: 'Ryomen Sukuna (phiên bản Shibuya cởi trần xăm hắc ấn, tóc hồng vuốt dựng, giày đỏ) — tung Giải (Dismantle) tầm xa kèm 2 đòn cường hóa tay, Bát (Cleave) xé giáp, Khai · Hỏa Tiễn Fuga nổ cột lửa nhiệt áp và Bành Trướng Lãnh Địa: Phục Ma Ngự Trù Tử xuyên Vô Hạ Hạn!',
+    weaponType: 'sukuna_cleave',
+    weaponName: 'Ngự Trù Tử · Giải & Bát',
+    stats: {
+      maxHp: 4050, atk: 218, moveSpeed: 8.5, jumpPower: 13.0, attackRange: 4.4, rangedBasic: false, lifesteal: 0.13,
+      comboCadence: [0.22, 0.24, 0.26, 0.34], comboMult: [0.82, 0.94, 1.10, 1.50]
+    },
+    palette: {
+      hair: 0xf58ca0, hairAccent: 0xc9556e, eyes: '#ff2b45', skin: 0xf5ceb6,
+      outfitPrimary: 0x161a29, outfitSecondary: 0x0e1018, shirt: 0xf5ceb6, trim: 0xff2442, cape: 0x1a050b,
+      weaponPrimary: 0xff2442, weaponGlow: 0xff7733
+    },
+    avatarTitle: 'Nguyền Vương · Phục Ma',
+    skills: [
+      { key: 'U', slot: 0, id: 'sukuna_dismantle', name: 'Giải (Dismantle) · Liên Trảm Vô Hình', short: 'GIẢI', desc: 'Vung tay bắn loạt nhát chém vô hình xé toạc không gian 22m! Mở khóa 2 Đòn Cường Hóa Tay (Bát Cận Chiến → Lưới Nhện Nát Sàn) trong 4.2s!', cd: 6.5, energyGain: 20, dmgMult: 1.55, range: 22.0, castTime: 0.24, type: 'sukuna_dismantle', stun: 0.34, knockback: 2.2 },
+      { key: 'I', slot: 1, id: 'sukuna_cleave', name: 'Bát (Cleave) · Khắc Lưới Đoạt Mệnh', short: 'BÁT', desc: 'Tốc biến áp sát vung trảo khắc lưới chém đỏ-đen nghiền nát mục tiêu, PHÁ KHIÊN & gây thêm sát thương theo máu tối đa địch!', cd: 8.5, energyGain: 22, dmgMult: 1.94, range: 12.5, dashDist: 10.5, castTime: 0.28, type: 'sukuna_cleave', stun: 0.62, knockback: 3.4 },
+      { key: 'O', slot: 2, id: 'sukuna_fuga', name: 'Khai ■ · Hỏa Tiễn Diệt Thế (Fuga)', short: 'KHAI · FUGA', desc: 'Niệm "Khai", kéo cung tụ mũi tên thần hỏa khổng lồ bắn xuyên 36m và phát nổ cột lửa nhiệt áp thiêu rụi cả đấu trường!', cd: 12.5, energyGain: 25, dmgMult: 2.42, range: 36.0, radius: 9.0, castTime: 0.44, type: 'sukuna_fuga', stun: 0.72, knockback: 6.8 },
+      { key: 'R', slot: 3, id: 'sukuna_shrine', name: 'Bành Trướng Lãnh Địa · Phục Ma Ngự Trù Tử', short: 'PHỤC MA', desc: 'Triệu hồi Đền Quỷ 3D khổng lồ sau lưng, giáng cơn mưa Giải & Bát cắt nát toàn bộ chiến trường 24m (XUYÊN VÔ HẠ HẠN GOJO) + kết liễu bằng Liệt Hỏa Fuga!', cd: 22.0, energyCost: 100, dmgMult: 4.20, range: 28.0, radius: 22.0, castTime: 1.15, type: 'burst_malevolent_shrine', buffDuration: 9.5, stun: 1.10, knockback: 7.5 }
+    ]
+  },
+  mahoraga: {
+    id: 'mahoraga',
+    name: 'Boss Mahoraga',
+    title: 'Bát Ác Kiếm · Dị Giới Thần Tướng',
+    element: 'divine',
+    gender: 'male',
+    archetype: 'Boss Khổng Lồ Cao 7.6m · Pháp Luân 8 Cạnh Tự Xoay Thích Nghi & Thối Ma Kiếm!',
+    description: 'Thần Tướng Bát Ác Kiếm Ma Hư La Già khổng lồ giữa đấu trường Shibuya — Pháp Luân vàng 8 cạnh xoay KENG! để thích nghi giảm sát thương chiêu trùng lặp và hồi máu!',
+    weaponType: 'mahoraga_blade',
+    weaponName: 'Thối Ma Kiếm & Pháp Luân 8 Cạnh',
+    isBoss: true,
+    stats: {
+      maxHp: 15000, atk: 162, moveSpeed: 6.2, jumpPower: 13.5, attackRange: 7.6, rangedBasic: false, lifesteal: 0.015,
+      comboCadence: [0.58, 0.62, 0.68, 0.82], comboMult: [0.90, 1.00, 1.15, 1.45]
+    },
+    palette: {
+      hair: 0xe8edf5, hairAccent: 0xf7d358, eyes: '#ffd95e', skin: 0xe5ebf2,
+      outfitPrimary: 0x263330, outfitSecondary: 0xeef2f7, shirt: 0xe5ebf2, trim: 0xf7d358, cape: 0x263330,
+      weaponPrimary: 0xf7fbff, weaponGlow: 0xffd75e
+    },
+    avatarTitle: 'Thần Tướng Thích Nghi',
+    skills: [
+      { key: 'U', slot: 0, id: 'maho_cleave', name: 'Thối Ma Trảm', short: 'THỐI MA', desc: 'Vung Thối Ma Kiếm khổng lồ tạo sóng năng lượng dương cực đại.', cd: 5.5, energyGain: 22, dmgMult: 1.45, range: 16.0, castTime: 0.52, type: 'maho_cleave', stun: 0.45, knockback: 5.0 },
+      { key: 'I', slot: 1, id: 'maho_leap', name: 'Thiên Giáng Phá Địa', short: 'PHÁ ĐỊA', desc: 'Nhảy vọt lên trời giáng cú đập 2 tay nứt toác đấu trường.', cd: 8.5, energyGain: 25, dmgMult: 1.85, range: 24.0, radius: 11.5, castTime: 0.70, type: 'maho_leap', stun: 0.75, knockback: 7.5 },
+      { key: 'O', slot: 2, id: 'maho_wheel', name: 'Pháp Luân · Thích Nghi', short: 'THÍCH NGHI', desc: 'Xoay Pháp Luân 8 cạnh vàng rực, hồi phục và tăng kháng sát thương.', cd: 12.0, energyGain: 20, dmgMult: 1.15, range: 14.0, radius: 11.5, castTime: 0.50, type: 'maho_wheel', stun: 0.40, knockback: 6.5 },
+      { key: 'R', slot: 3, id: 'maho_rampage', name: 'Thần Tướng Cuồng Nộ · Bát Quái Đoạn Không', short: 'BÁT QUÁI', desc: 'Gầm vang chấn động, phóng 8 luồng chém dương năng càn quét toàn sân!', cd: 18.0, energyCost: 100, dmgMult: 2.65, range: 30.0, radius: 19.0, castTime: 0.95, type: 'burst_maho_rampage', stun: 0.90, knockback: 9.0 }
     ]
   }
 };
 
-export const HERO_LIST = ['kael', 'raijin', 'selene', 'sylph', 'kuro', 'aurelia', 'atlas', 'nyx', 'solaris', 'renji', 'chronos', 'gojo', 'toji'];
+export const HERO_LIST = ['kael', 'raijin', 'selene', 'sylph', 'kuro', 'aurelia', 'atlas', 'nyx', 'solaris', 'renji', 'chronos', 'gojo', 'toji', 'sukuna'];
 
 // 10-Floor AI Ascension Tower Challenge (Leo Tháp 3D!)
 export const TOWER_FLOORS = [

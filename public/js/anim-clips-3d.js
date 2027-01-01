@@ -217,6 +217,13 @@ export function evaluateBurstPose(heroId, p, outPose) {
     outPose.rArmZ = -0.12 + lift * 0.55; outPose.rArmY = -0.42; outPose.rElbowY = 0.22;
     outPose.lArmZ = 0.12 - lift * 0.55; outPose.lArmY = 0.42; outPose.lElbowY = -0.22;
     outPose.lLegX = 0.28; outPose.lKneeX = -0.58; outPose.rLegX = -0.12; outPose.rKneeX = -0.34;
+  } else if (heroId === 'sukuna') {
+    // RYOMEN SUKUNA: Iconic Enmaten Domain Expansion Hand Seal (Phục Ma Ngự Trù Tử!) — Both Hands Clamped at Chest, Head Tilted Back Laughing!
+    outPose.hipsY = -0.04 + Math.sin(p * Math.PI) * 0.14;
+    outPose.spineX = 0.14; outPose.headX = -0.18; outPose.headZ = -0.08;
+    outPose.rArmX = -0.42; outPose.rArmY = 0.72; outPose.rArmZ = -0.82; outPose.rElbowY = 1.65;
+    outPose.lArmX = -0.42; outPose.lArmY = -0.72; outPose.lArmZ = 0.82; outPose.lElbowY = -1.65;
+    outPose.lLegX = 0.22; outPose.lKneeX = -0.28; outPose.rLegX = -0.18; outPose.rKneeX = -0.24;
   } else if (heroId === 'atlas') {
     outPose.hipsY = 0.18 - snap * 0.48; outPose.spineX = 0.26 - snap * 0.86;
     outPose.rArmZ = 1.25 - snap * 2.38; outPose.rArmY = 0.32; outPose.rElbowY = 0.42;
@@ -281,7 +288,7 @@ export function evaluateCombatClip(anim, wType, p, outPose) {
   }
   if (anim.startsWith('strike')) {
     const bank =
-      (wType === 'infinity_orbs' || wType === 'toji_spear') ? GOJO_STRIKE_CLIPS :
+      (wType === 'infinity_orbs' || wType === 'toji_spear' || wType === 'sukuna_cleave') ? GOJO_STRIKE_CLIPS :
       wType === 'ki_orbs' ? KI_MASTER_STRIKE_CLIPS :
       wType === 'gauntlets' ? BRAWLER_STRIKE_CLIPS :
       ((wType === 'bow' || wType === 'spiritswords' || wType === 'astral_ring') ? RANGED_STRIKE_CLIPS : MELEE_STRIKE_CLIPS);
@@ -343,7 +350,7 @@ export function evaluateRunCycle(time, speedRatio, turnLean, isMale, wType, weap
   outPose.rFootX = rDrive * -0.18 + rPush * 0.38;
 
   // Pure Sagittal X-Axis Arm Swing (Zero Sideways Flapping!)
-  if (!weaponDrawn || wType === 'gauntlets' || wType === 'spiritswords' || wType === 'toji_spear') {
+  if (!weaponDrawn || wType === 'gauntlets' || wType === 'spiritswords' || wType === 'toji_spear' || wType === 'sukuna_cleave') {
     outPose.lArmZ = 1.28; outPose.lArmY = -0.08; outPose.lArmX = -s * 0.58; outPose.lElbowY = -0.96 - Math.max(0, -s) * 0.26; outPose.lHandZ = -0.08;
     outPose.rArmZ = -1.28; outPose.rArmY = 0.08; outPose.rArmX = s * 0.58; outPose.rElbowY = 0.96 + Math.max(0, s) * 0.26; outPose.rHandZ = 0.08;
   } else if (wType === 'dualblades') {

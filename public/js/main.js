@@ -56,9 +56,10 @@ const engine = new CombatEngine3D($('game-canvas'), {
     $('combat-hud').classList.remove('hidden');
 
     $('hud-p1-name').textContent = `${p1.name} · ${p1.hero.name}`;
-    $('hud-p2-name').textContent = `${p2.name} · ${p2.hero.name}`;
+    $('hud-p2-name').textContent = p2.hero.isBoss ? '👹 BOSS MAHORAGA · THÍCH NGHI' : `${p2.name} · ${p2.hero.name}`;
     $('hud-mode-tag').textContent =
       mode === 'online' ? (bo === 3 ? '🌐 SOLO BO3 ONLINE' : '🌐 SOLO 1V1 ONLINE') :
+      mode === 'boss' ? `👹 BOSS MAHORAGA · ${diffLabel(selectedAiDiff)}` :
       mode === 'dojo' ? '🎯 PHÒNG TẬP 3D' :
       mode === 'tower' && towerFloor ? `🗼 TẦNG ${towerFloor.floor}/10` :
       `⚔ SOLO AI · ${diffLabel(selectedAiDiff)}`;
@@ -78,7 +79,7 @@ const engine = new CombatEngine3D($('game-canvas'), {
       $('countdown-overlay').classList.remove('hidden');
       $('countdown-num').className = 'countdown-num';
       $('countdown-num').textContent = mode === 'online' ? '⏳' : '3';
-      $('countdown-sub').textContent = mode === 'online' ? '🌐 ĐỒNG BỘ 2 MÁY SOLO ONLINE' : '⚔ CHUẨN BỊ SOLO!';
+      $('countdown-sub').textContent = mode === 'online' ? '🌐 ĐỒNG BỘ 2 MÁY SOLO ONLINE' : (mode === 'boss' ? '👹 THẦN TƯỚNG MAHORAGA GIÁNG LÂM!' : '⚔ CHUẨN BỊ SOLO!');
       $('countdown-ready').textContent = mode === 'online'
         ? 'Đang chờ cả 2 máy tải xong tướng để đếm ngược cùng lúc...'
         : 'Đang đồng bộ 2 tướng 3D sắc nét...';
@@ -1043,7 +1044,23 @@ $('btn-exit-photo').addEventListener('click', () => togglePhotoMode(false));
 // Expose clean debug/test hook for live automated WASD movement verification
 window.__ab3d = engine;
 
+function startMahoragaBoss() {
+  activeTowerFloor = null;
+  engine.startMatch({
+    mode: 'boss',
+    selfHeroId: selectedHeroId,
+    oppHeroId: 'mahoraga',
+    selfName: playerName,
+    oppName: '👹 BOSS MAHORAGA',
+    aiDifficulty: selectedAiDiff,
+    localSide: 'p1',
+    mapId: 'shrine'
+  });
+  showToast('👹 Ma Hư La Già giáng lâm! Đổi chiêu liên tục trước khi Pháp Luân xoay thích nghi!', 'gold');
+}
+
 $('btn-play-ai').addEventListener('click', startAiDuel);
+if ($('btn-play-boss')) $('btn-play-boss').addEventListener('click', startMahoragaBoss);
 $('btn-play-tower').addEventListener('click', () => startTowerFloor(towerProgress));
 $('btn-play-dojo').addEventListener('click', startDojo);
 $('btn-dps-reset').addEventListener('click', () => { engine.resetDojoStats(); showToast('Đã đặt lại bảng DPS!', 'cyan'); });
@@ -1123,6 +1140,8 @@ $('btn-rematch').addEventListener('click', () => {
       ? Math.min(TOWER_FLOORS.length, activeTowerFloor.floor + 1)
       : activeTowerFloor.floor;
     startTowerFloor(nextFloor);
+  } else if (engine.mode === 'boss') {
+    startMahoragaBoss();
   } else if (engine.mode === 'dojo') {
     startDojo();
   } else {

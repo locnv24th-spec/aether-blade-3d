@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { ELEMENTS } from './heroes-data.js';
 
-export const ARENA_RADIUS = 25.0;
+export const ARENA_RADIUS = 38.0;
 
 export function createToonGradient() {
   const data = new Uint8Array([
@@ -28,10 +28,10 @@ export function getGroundHeight(x, z, mapId = 'mondstadt') {
   const edgeT = Math.min(1, (r - (ARENA_RADIUS + 0.5)) / 6.5);
   const smoothEdge = edgeT * edgeT * (3 - 2 * edgeT);
 
-  if (mapId === 'huanglong' || mapId === 'moonlit' || mapId === 'snowpeak' || mapId === 'shibuya') {
-    const drop = mapId === 'shibuya' ? -1.4 * smoothEdge : -3.4 * smoothEdge;
-    const outerRise = r > 44 ? Math.min(14, (r - 44) * 0.30) : 0;
-    const crags = mapId === 'shibuya' ? 0 : Math.sin(x * 0.065) * Math.cos(z * 0.06) * 3.8 * smoothEdge;
+  if (mapId === 'huanglong' || mapId === 'moonlit' || mapId === 'snowpeak' || mapId === 'shibuya' || mapId === 'shrine') {
+    const drop = (mapId === 'shibuya' || mapId === 'shrine') ? -1.8 * smoothEdge : -3.4 * smoothEdge;
+    const outerRise = r > ARENA_RADIUS + 18 ? Math.min(18, (r - (ARENA_RADIUS + 18)) * 0.34) : 0;
+    const crags = mapId === 'shibuya' ? 0 : Math.sin(x * 0.065) * Math.cos(z * 0.06) * (mapId === 'shrine' ? 4.6 : 3.8) * smoothEdge;
     return drop + outerRise + crags;
   }
 
@@ -224,7 +224,8 @@ export function buildWorld(scene, toonGradient, isMobile, mapId = 'mondstadt') {
   const isMoonlit = mapId === 'moonlit';
   const isSnowpeak = mapId === 'snowpeak';
   const isShibuya = mapId === 'shibuya';
-  const isPeakArena = isHuanglong || isMoonlit || isSnowpeak || isShibuya;
+  const isShrine = mapId === 'shrine';
+  const isPeakArena = isHuanglong || isMoonlit || isSnowpeak || isShibuya || isShrine;
   const worldGroup = new THREE.Group();
   worldGroup.name = `World_${mapId}`;
   scene.add(worldGroup);
@@ -241,7 +242,7 @@ export function buildWorld(scene, toonGradient, isMobile, mapId = 'mondstadt') {
     return t;
   }
 
-  const skyUrl = (isMoonlit || isShibuya) ? 'assets/sky_moonlit.jpg' : (isSnowpeak ? 'assets/sky_snowpeak.jpg' : (isHuanglong ? 'assets/sky_huanglong.jpg' : 'assets/sky_mondstadt.jpg'));
+  const skyUrl = (isMoonlit || isShibuya || isShrine) ? 'assets/sky_moonlit.jpg' : (isSnowpeak ? 'assets/sky_snowpeak.jpg' : (isHuanglong ? 'assets/sky_huanglong.jpg' : 'assets/sky_mondstadt.jpg'));
   const skyTex = texLoader.load(skyUrl);
   skyTex.colorSpace = THREE.SRGBColorSpace;
   skyTex.wrapS = THREE.RepeatWrapping;
@@ -256,28 +257,28 @@ export function buildWorld(scene, toonGradient, isMobile, mapId = 'mondstadt') {
   const rockTex = loadRepeatTex('assets/cliff_rock.jpg', 12, 12);
 
   // ---------- 1. CINEMATIC 3-POINT ANIME STUDIO LIGHTING ----------
-  const baseFogHex = isShibuya ? 0x0b0a22 : (isMoonlit ? 0x261847 : (isSnowpeak ? 0x62a4de : (isHuanglong ? 0x454e73 : 0x63b2eb)));
+  const baseFogHex = isShrine ? 0x1a070d : (isShibuya ? 0x0b0a22 : (isMoonlit ? 0x261847 : (isSnowpeak ? 0x62a4de : (isHuanglong ? 0x454e73 : 0x63b2eb))));
   const baseFogColor = new THREE.Color(baseFogHex);
-  scene.fog = new THREE.FogExp2(baseFogHex, isShibuya ? 0.0022 : (isPeakArena ? 0.0016 : 0.0014));
+  scene.fog = new THREE.FogExp2(baseFogHex, isShrine ? 0.0020 : (isShibuya ? 0.0018 : (isPeakArena ? 0.0014 : 0.0012)));
 
   const hemiLight = new THREE.HemisphereLight(
-    isShibuya ? 0x8edbff : (isMoonlit ? 0xd8b2ff : (isSnowpeak ? 0xe0f5ff : (isHuanglong ? 0xffd6ad : 0xc4ebff))),
-    isShibuya ? 0x1b1038 : (isMoonlit ? 0x24143d : (isSnowpeak ? 0x4674a3 : (isHuanglong ? 0x363b52 : 0x46853c))),
-    isShibuya ? 1.05 : (isMoonlit ? 0.96 : (isSnowpeak ? 1.02 : (isHuanglong ? 0.92 : 0.90)))
+    isShrine ? 0xff9a8a : (isShibuya ? 0x8edbff : (isMoonlit ? 0xd8b2ff : (isSnowpeak ? 0xe0f5ff : (isHuanglong ? 0xffd6ad : 0xc4ebff)))),
+    isShrine ? 0x240910 : (isShibuya ? 0x1b1038 : (isMoonlit ? 0x24143d : (isSnowpeak ? 0x4674a3 : (isHuanglong ? 0x363b52 : 0x46853c)))),
+    isShrine ? 1.08 : (isShibuya ? 1.05 : (isMoonlit ? 0.96 : (isSnowpeak ? 1.02 : (isHuanglong ? 0.92 : 0.90))))
   );
   worldGroup.add(hemiLight);
 
   const sunLight = new THREE.DirectionalLight(
-    isShibuya ? 0xc2e9ff : (isMoonlit ? 0xdecaff : (isSnowpeak ? 0xf2fbff : (isHuanglong ? 0xffca85 : 0xfff3d4))),
-    isShibuya ? 1.28 : (isMoonlit ? 1.24 : (isSnowpeak ? 1.28 : (isHuanglong ? 1.38 : 1.26)))
+    isShrine ? 0xffc8b0 : (isShibuya ? 0xc2e9ff : (isMoonlit ? 0xdecaff : (isSnowpeak ? 0xf2fbff : (isHuanglong ? 0xffca85 : 0xfff3d4)))),
+    isShrine ? 1.34 : (isShibuya ? 1.28 : (isMoonlit ? 1.24 : (isSnowpeak ? 1.28 : (isHuanglong ? 1.38 : 1.26))))
   );
   sunLight.position.set(isHuanglong ? -52 : 48, isHuanglong ? 46 : 68, isHuanglong ? -44 : 34);
   sunLight.castShadow = false;
   worldGroup.add(sunLight);
 
   const rimLight = new THREE.DirectionalLight(
-    isShibuya ? 0xa855ff : (isMoonlit ? 0xff7ae0 : (isSnowpeak ? 0x6ef4ff : (isHuanglong ? 0x5eeeff : 0x7de8ff))),
-    isShibuya ? 0.78 : 0.55
+    isShrine ? 0xff2848 : (isShibuya ? 0xa855ff : (isMoonlit ? 0xff7ae0 : (isSnowpeak ? 0x6ef4ff : (isHuanglong ? 0x5eeeff : 0x7de8ff)))),
+    isShrine ? 0.88 : (isShibuya ? 0.78 : 0.55)
   );
   rimLight.position.set(-38, 24, -36);
   worldGroup.add(rimLight);
@@ -296,7 +297,7 @@ export function buildWorld(scene, toonGradient, isMobile, mapId = 'mondstadt') {
       uSkyTex: { value: skyTex },
       uTint: skyTintUniform,
       uTintMix: skyMixUniform,
-      uHorizonCol: { value: new THREE.Color(isShibuya ? 0x16123a : (isMoonlit ? 0x382066 : (isSnowpeak ? 0x70b4eb : (isHuanglong ? 0x6e556e : 0x64b5ee)))) },
+      uHorizonCol: { value: new THREE.Color(isShrine ? 0x3d0c16 : (isShibuya ? 0x16123a : (isMoonlit ? 0x382066 : (isSnowpeak ? 0x70b4eb : (isHuanglong ? 0x6e556e : 0x64b5ee))))) },
       uTime: { value: 0 }
     },
     vertexShader: `
@@ -354,24 +355,26 @@ export function buildWorld(scene, toonGradient, isMobile, mapId = 'mondstadt') {
   });
 
   // ---------- 4. SEAMLESS ORGANIC 360° MOUNTAIN CORDILLERA (ZERO CONE PYRAMIDS!) ----------
-  if (isShibuya) {
-    worldGroup.add(buildOrganicMountainRange(168, -10, 18, 42, 0x0a091f, 0x17143b, 0x3e2d7d, 1.5, 96, false));
+  if (isShrine) {
+    worldGroup.add(buildOrganicMountainRange(192, -12, 24, 62, 0x180509, 0x320b14, 0x8f1a2c, 2.2, 96, false));
+  } else if (isShibuya) {
+    worldGroup.add(buildOrganicMountainRange(192, -10, 18, 46, 0x0a091f, 0x17143b, 0x3e2d7d, 1.5, 96, false));
   } else if (isMoonlit) {
-    worldGroup.add(buildOrganicMountainRange(162, -10, 32, 86, 0x261547, 0x3b2266, 0x9b72cf, 1.2, 128, false));
-    worldGroup.add(buildOrganicMountainRange(104, -10, 14, 38, 0x1b0f36, 0x2c1952, 0x563585, 3.8, 96, false));
+    worldGroup.add(buildOrganicMountainRange(186, -10, 32, 86, 0x261547, 0x3b2266, 0x9b72cf, 1.2, 128, false));
+    worldGroup.add(buildOrganicMountainRange(126, -10, 14, 38, 0x1b0f36, 0x2c1952, 0x563585, 3.8, 96, false));
   } else if (isSnowpeak) {
-    worldGroup.add(buildOrganicMountainRange(162, -10, 38, 92, 0x4b85bd, 0x7cb5e3, 0xf2fbff, 2.4, 128, true));
-    worldGroup.add(buildOrganicMountainRange(106, -10, 16, 42, 0x3a6f9e, 0x629cd1, 0xe0f5ff, 5.1, 96, true));
+    worldGroup.add(buildOrganicMountainRange(186, -10, 38, 92, 0x4b85bd, 0x7cb5e3, 0xf2fbff, 2.4, 128, true));
+    worldGroup.add(buildOrganicMountainRange(128, -10, 16, 42, 0x3a6f9e, 0x629cd1, 0xe0f5ff, 5.1, 96, true));
   } else if (isHuanglong) {
-    worldGroup.add(buildOrganicMountainRange(162, -10, 38, 96, 0x333c59, 0x4c5878, 0xffc482, 0.7, 128, false));
-    worldGroup.add(buildOrganicMountainRange(106, -10, 16, 44, 0x232b40, 0x37435e, 0x876870, 4.2, 96, false));
+    worldGroup.add(buildOrganicMountainRange(186, -10, 38, 96, 0x333c59, 0x4c5878, 0xffc482, 0.7, 128, false));
+    worldGroup.add(buildOrganicMountainRange(128, -10, 16, 44, 0x232b40, 0x37435e, 0x876870, 4.2, 96, false));
   } else {
-    worldGroup.add(buildOrganicMountainRange(166, -10, 32, 84, 0x599bd1, 0x4e8fb8, 0xdff2ff, 1.8, 128, false));
-    worldGroup.add(buildOrganicMountainRange(106, -10, 12, 34, 0x3b7a54, 0x4f945c, 0x7eb87a, 4.9, 96, false));
+    worldGroup.add(buildOrganicMountainRange(188, -10, 32, 84, 0x599bd1, 0x4e8fb8, 0xdff2ff, 1.8, 128, false));
+    worldGroup.add(buildOrganicMountainRange(128, -10, 12, 34, 0x3b7a54, 0x4f945c, 0x7eb87a, 4.9, 96, false));
   }
 
   // ---------- 5. SCULPTED SURROUNDING TERRAIN ----------
-  const terrainSize = 270;
+  const terrainSize = 330;
   const segs = isMobile ? 28 : 38;
   const terrainGeo = new THREE.PlaneGeometry(terrainSize, terrainSize, segs, segs);
   terrainGeo.rotateX(-Math.PI / 2);
@@ -434,14 +437,14 @@ export function buildWorld(scene, toonGradient, isMobile, mapId = 'mondstadt') {
   };
   worldGroup.add(new THREE.Mesh(terrainGeo, terrainMat));
 
-  // ---------- 6. HAND-PAINTED AAA SANCTUARY STONE PLAZA FLOOR + ROTATING RUNE RIM (ALL 5 MAPS!) ----------
-  const plazaTint = isShibuya ? 0x525c82 : (isMoonlit ? 0x9b7ee6 : (isSnowpeak ? 0xcceeff : (isHuanglong ? 0x8e99b5 : 0xfff7e6)));
-  const rimColHex = isShibuya ? 0x1a1d36 : (isMoonlit ? 0x3b2369 : (isSnowpeak ? 0x7cb8e0 : (isHuanglong ? 0x262c3b : 0xb8a98a)));
+  // ---------- 6. HAND-PAINTED AAA SANCTUARY STONE PLAZA FLOOR + ROTATING RUNE RIM (ALL 6 MAPS!) ----------
+  const plazaTint = isShrine ? 0x5c2b34 : (isShibuya ? 0x525c82 : (isMoonlit ? 0x9b7ee6 : (isSnowpeak ? 0xcceeff : (isHuanglong ? 0x8e99b5 : 0xfff7e6))));
+  const rimColHex = isShrine ? 0x280c12 : (isShibuya ? 0x1a1d36 : (isMoonlit ? 0x3b2369 : (isSnowpeak ? 0x7cb8e0 : (isHuanglong ? 0x262c3b : 0xb8a98a))));
   const platMesh = new THREE.Mesh(
-    new THREE.CylinderGeometry(ARENA_RADIUS + 0.6, ARENA_RADIUS + 2.2, 1.0, 56),
+    new THREE.CylinderGeometry(ARENA_RADIUS + 0.6, ARENA_RADIUS + 2.4, 1.0, 64),
     [
       new THREE.MeshStandardMaterial({ color: rimColHex, roughness: 0.72, metalness: 0.15 }),
-      new THREE.MeshStandardMaterial({ map: plazaTex, color: plazaTint, roughness: isShibuya ? 0.34 : 0.56, metalness: isShibuya ? 0.38 : 0.18 }),
+      new THREE.MeshStandardMaterial({ map: plazaTex, color: plazaTint, roughness: (isShibuya || isShrine) ? 0.36 : 0.56, metalness: (isShibuya || isShrine) ? 0.36 : 0.18 }),
       new THREE.MeshStandardMaterial({ color: rimColHex })
     ]
   );
@@ -449,10 +452,10 @@ export function buildWorld(scene, toonGradient, isMobile, mapId = 'mondstadt') {
   worldGroup.add(platMesh);
 
   // Subtle Rotating Glowing Astronomical Sanctuary Rim Ring
-  const rimGlowHex = isShibuya ? '#5ce8ff' : (isMoonlit ? '#e08cff' : (isSnowpeak ? '#6ef4ff' : (isHuanglong ? '#ffd266' : '#5ef2d6')));
+  const rimGlowHex = isShrine ? '#ff304e' : (isShibuya ? '#5ce8ff' : (isMoonlit ? '#e08cff' : (isSnowpeak ? '#6ef4ff' : (isHuanglong ? '#ffd266' : '#5ef2d6'))));
   const rimSeal = new THREE.Mesh(
     new THREE.PlaneGeometry(ARENA_RADIUS * 2.02, ARENA_RADIUS * 2.02),
-    new THREE.MeshBasicMaterial({ map: createSanctuaryRimTexture(rimGlowHex), transparent: true, opacity: 0.58, blending: THREE.AdditiveBlending, depthWrite: false })
+    new THREE.MeshBasicMaterial({ map: createSanctuaryRimTexture(rimGlowHex), transparent: true, opacity: isShrine ? 0.72 : 0.58, blending: THREE.AdditiveBlending, depthWrite: false })
   );
   rimSeal.rotation.x = -Math.PI / 2;
   rimSeal.position.y = 0.03;
@@ -462,10 +465,123 @@ export function buildWorld(scene, toonGradient, isMobile, mapId = 'mondstadt') {
   // ---------- 7. MAP-SPECIFIC LANDMARKS, LANTERN PILLARS & SOFT PAINTERLY NATURE ----------
   const floatingCrystals = [];
 
-  if (isShibuya) {
+  if (isShrine) {
+    // ================= MAP 6: COLOSSAL SHIBUYA CRATER × MALEVOLENT SHRINE (MAHORAGA BOSS ARENA!) =================
+    // Giant Crimson Eclipse Sun + Floating 8-Spoked Celestial Seal in Sky
+    const eclGrp = new THREE.Group();
+    eclGrp.position.set(0, 74, -140);
+    const eclCore = new THREE.Mesh(new THREE.SphereGeometry(22, 24, 18), new THREE.MeshBasicMaterial({ color: 0x0b0205, fog: false }));
+    const eclRim = new THREE.Mesh(new THREE.RingGeometry(22.5, 29.0, 48), new THREE.MeshBasicMaterial({ color: 0xff2842, transparent: true, opacity: 0.90, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }));
+    const eclHalo = new THREE.Mesh(new THREE.RingGeometry(28.0, 42.0, 48), new THREE.MeshBasicMaterial({ color: 0xff7038, transparent: true, opacity: 0.36, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }));
+    eclGrp.add(eclCore, eclRim, eclHalo);
+    worldGroup.add(eclGrp);
+    updaters.push((t) => { eclHalo.scale.setScalar(1.0 + Math.sin(t * 2.4) * 0.05); });
+
+    // Monumental 3D Malevolent Shrine (Phục Ma Ngự Trù Tử) Temple Monument on North Rim!
+    const shrineMon = new THREE.Group();
+    shrineMon.position.set(0, 0, -(ARENA_RADIUS + 20));
+    const darkStone = new THREE.MeshStandardMaterial({ color: 0x1a0c10, roughness: 0.85, metalness: 0.18 });
+    const boneMat = new THREE.MeshToonMaterial({ color: 0xd9cfc4, gradientMap: toonGradient });
+    const redRoof = new THREE.MeshToonMaterial({ color: 0x7a0f1f, gradientMap: toonGradient });
+    const glowRed = new THREE.MeshBasicMaterial({ color: 0xff2244 });
+    // Stepped colossal altar base
+    const base1 = new THREE.Mesh(new THREE.BoxGeometry(34, 4.5, 22), darkStone); base1.position.y = 2.25;
+    const base2 = new THREE.Mesh(new THREE.BoxGeometry(26, 4.0, 16), darkStone); base2.position.y = 6.5;
+    // Four colossal pillars
+    for (const sx of [-9.5, -4.2, 4.2, 9.5]) {
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.4, 18, 10), darkStone);
+      col.position.set(sx, 16.5, 0);
+      shrineMon.add(col);
+    }
+    // Iconic curved twin pagoda roofs (sweeping horns)
+    const roof1 = new THREE.Mesh(new THREE.ConeGeometry(19, 6.5, 4), redRoof);
+    roof1.position.set(0, 26.5, 0); roof1.rotation.y = Math.PI * 0.25; roof1.scale.set(1.35, 1.0, 0.85);
+    const roof2 = new THREE.Mesh(new THREE.ConeGeometry(13.5, 5.5, 4), redRoof);
+    roof2.position.set(0, 33.0, 0); roof2.rotation.y = Math.PI * 0.25; roof2.scale.set(1.30, 1.0, 0.82);
+    // Menacing Gothic Cursed Demon Skull Shrine Maw (Angular Faceted Skull + Narrow Glowing Slit Eyes + Jagged Fangs!)
+    const skullDark = new THREE.MeshToonMaterial({ color: 0x3b2c32, gradientMap: toonGradient });
+    const skullCore = new THREE.Mesh(new THREE.DodecahedronGeometry(4.6, 0), skullDark);
+    skullCore.position.set(0, 14.8, 3.8); skullCore.scale.set(1.18, 1.32, 0.78);
+    // Sharp curved demon horns flanking skull
+    const hornGeo = new THREE.ConeGeometry(0.95, 7.2, 5);
+    const hornL = new THREE.Mesh(hornGeo, boneMat); hornL.position.set(-4.6, 18.4, 4.4); hornL.rotation.set(0.18, 0, 0.62);
+    const hornR = new THREE.Mesh(hornGeo, boneMat); hornR.position.set(4.6, 18.4, 4.4); hornR.rotation.set(0.18, 0, -0.62);
+    // Narrow fierce slanted crimson slit eyes
+    const eyeL = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.42, 0.6), glowRed); eyeL.position.set(-1.95, 16.0, 7.1); eyeL.rotation.z = -0.26;
+    const eyeR = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.42, 0.6), glowRed); eyeR.position.set(1.95, 16.0, 7.1); eyeR.rotation.z = 0.26;
+    // Open gaping shadowed Demon Maw with sharp white bone fangs!
+    const maw = new THREE.Mesh(new THREE.BoxGeometry(5.8, 3.4, 2.0), new THREE.MeshBasicMaterial({ color: 0x070103 }));
+    maw.position.set(0, 11.4, 6.8);
+    for (let f = -2; f <= 2; f++) {
+      const upperFang = new THREE.Mesh(new THREE.ConeGeometry(0.38, 1.45, 4), boneMat);
+      upperFang.position.set(f * 1.05, 12.4, 7.6); upperFang.rotation.x = Math.PI;
+      const lowerFang = new THREE.Mesh(new THREE.ConeGeometry(0.34, 1.25, 4), boneMat);
+      lowerFang.position.set(f * 1.05 + 0.35, 10.4, 7.6);
+      shrineMon.add(upperFang, lowerFang);
+    }
+    // Hanging bone-fang ornaments under roof eaves
+    for (let k = -3; k <= 3; k++) {
+      const fang = new THREE.Mesh(new THREE.ConeGeometry(0.65, 3.4, 5), boneMat);
+      fang.position.set(k * 3.4, 22.8, 7.5); fang.rotation.x = Math.PI;
+      shrineMon.add(fang);
+    }
+    shrineMon.add(base1, base2, roof1, roof2, skullCore, hornL, hornR, eyeL, eyeR, maw);
+    worldGroup.add(shrineMon);
+
+    // Instanced 28 Ruined Shibuya Skyscrapers + Floating Debris Boulders (2 Draw Calls!)
+    const ruinMat = new THREE.MeshStandardMaterial({ color: 0x18131a, roughness: 0.82, metalness: 0.22 });
+    const ruinBox = new THREE.BoxGeometry(1, 1, 1);
+    const ruinInst = new THREE.InstancedMesh(ruinBox, ruinMat, 28);
+    const rockDebris = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), ruinMat, 24);
+    const rDummy = new THREE.Object3D();
+    for (let i = 0; i < 28; i++) {
+      const a = (i / 28) * Math.PI * 2 + 0.14;
+      if (Math.abs(Math.sin(a) + 1.0) < 0.12 && Math.abs(Math.cos(a)) < 0.35) {
+        rDummy.position.set(0, -100, 0); rDummy.scale.set(0.01, 0.01, 0.01); rDummy.updateMatrix();
+        ruinInst.setMatrixAt(i, rDummy.matrix); continue;
+      }
+      const dist = ARENA_RADIUS + 24 + (i % 3) * 18;
+      const w = 7.5 + (i % 4) * 2.8;
+      const h = 18 + (i % 5) * 13;
+      rDummy.position.set(Math.cos(a) * dist, -2.5 + h * 0.5, Math.sin(a) * dist);
+      rDummy.rotation.set((i % 2 === 0 ? 0.07 : -0.09), -a + Math.PI / 2, (i % 3 - 1) * 0.08);
+      rDummy.scale.set(w, h, w * 0.9);
+      rDummy.updateMatrix();
+      ruinInst.setMatrixAt(i, rDummy.matrix);
+    }
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2;
+      const dist = ARENA_RADIUS + 5 + (i % 4) * 6;
+      const sc = 1.2 + (i % 3) * 0.95;
+      rDummy.position.set(Math.cos(a) * dist, 3.5 + (i % 5) * 4.2, Math.sin(a) * dist);
+      rDummy.rotation.set(i * 0.7, i * 1.1, i * 0.4);
+      rDummy.scale.set(sc * 1.2, sc * 0.85, sc);
+      rDummy.updateMatrix();
+      rockDebris.setMatrixAt(i, rDummy.matrix);
+    }
+    ruinInst.instanceMatrix.needsUpdate = true;
+    rockDebris.instanceMatrix.needsUpdate = true;
+    worldGroup.add(ruinInst, rockDebris);
+
+    // 8 Giant Crimson Ritual Torii Pillars around the 76m Crater Rim
+    const toriiRed = new THREE.MeshToonMaterial({ color: 0x8c1224, gradientMap: toonGradient });
+    const flameMat = new THREE.MeshBasicMaterial({ color: 0xff3b52 });
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+      const pGrp = new THREE.Group();
+      pGrp.position.set(Math.cos(a) * (ARENA_RADIUS + 2.4), 0, Math.sin(a) * (ARENA_RADIUS + 2.4));
+      pGrp.rotation.y = -a + Math.PI / 2;
+      const pil = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.58, 9.2, 8), toriiRed); pil.position.y = 4.6;
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.55, 1.1), darkStone); cap.position.y = 9.3;
+      const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.68, 0), flameMat); orb.position.y = 10.6;
+      pGrp.add(pil, cap, orb);
+      worldGroup.add(pGrp);
+      floatingCrystals.push({ m: orb, baseY: 10.6, phase: i * 0.8 });
+    }
+  } else if (isShibuya) {
     // ================= MAP 5: SHIBUYA NIGHT × INFINITE VOID (JJK DOMAIN ARENA!) =================
     const voidGrp = new THREE.Group();
-    voidGrp.position.set(0, 62, -110);
+    voidGrp.position.set(0, 66, -128);
     const bhCore = new THREE.Mesh(new THREE.SphereGeometry(18, 24, 18), new THREE.MeshBasicMaterial({ color: 0x02010a, fog: false }));
     const bhRim1 = new THREE.Mesh(new THREE.RingGeometry(18.6, 22.8, 48), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }));
     const bhRim2 = new THREE.Mesh(new THREE.RingGeometry(21.5, 32.0, 48), new THREE.MeshBasicMaterial({ color: 0x58c8ff, transparent: true, opacity: 0.48, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }));
@@ -480,7 +596,7 @@ export function buildWorld(scene, toonGradient, isMobile, mapId = 'mondstadt') {
 
     // Instanced Shibuya Scramble Crosswalk (1 Draw Call instead of 28!)
     const stripeMat = new THREE.MeshBasicMaterial({ color: 0xdceeff, transparent: true, opacity: 0.24, depthWrite: false });
-    const cwBarGeo = new THREE.PlaneGeometry(1.05, 5.2);
+    const cwBarGeo = new THREE.PlaneGeometry(1.35, 7.2);
     cwBarGeo.rotateX(-Math.PI / 2);
     const cwInst = new THREE.InstancedMesh(cwBarGeo, stripeMat, 28);
     const cwDummy = new THREE.Object3D();
@@ -489,7 +605,7 @@ export function buildWorld(scene, toonGradient, isMobile, mapId = 'mondstadt') {
       const rotY = dir * (Math.PI * 0.5) + Math.PI * 0.25;
       const cosR = Math.cos(rotY), sinR = Math.sin(rotY);
       for (let s = -3; s <= 3; s++) {
-        const lx = s * 1.9, lz = 16.5;
+        const lx = s * 2.5, lz = ARENA_RADIUS * 0.64;
         cwDummy.position.set(lx * cosR + lz * sinR, 0.025, -lx * sinR + lz * cosR);
         cwDummy.rotation.set(0, rotY, 0);
         cwDummy.updateMatrix();
@@ -509,7 +625,7 @@ export function buildWorld(scene, toonGradient, isMobile, mapId = 'mondstadt') {
     const nCol = new THREE.Color();
     for (let i = 0; i < 24; i++) {
       const a = (i / 24) * Math.PI * 2 + 0.08;
-      const dist = 44 + (i % 3) * 14;
+      const dist = ARENA_RADIUS + 22 + (i % 3) * 16;
       const w = 6.5 + (i % 4) * 2.4;
       const d = 6.5 + ((i + 1) % 3) * 2.2;
       const h = 24 + (i % 5) * 11;
@@ -881,7 +997,7 @@ export function buildWorld(scene, toonGradient, isMobile, mapId = 'mondstadt') {
   }
   const moteGeo = new THREE.BufferGeometry();
   moteGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
-  const moteCol = isShibuya ? 0x70e8ff : (isMoonlit ? 0xff9ef0 : (isSnowpeak ? 0xeafaff : (isHuanglong ? 0xffc266 : 0xfffce0)));
+  const moteCol = isShrine ? 0xff3850 : (isShibuya ? 0x70e8ff : (isMoonlit ? 0xff9ef0 : (isSnowpeak ? 0xeafaff : (isHuanglong ? 0xffc266 : 0xfffce0))));
   const motes = new THREE.Points(
     moteGeo,
     new THREE.PointsMaterial({ color: moteCol, size: isPeakArena ? 0.32 : 0.26, transparent: true, opacity: 0.90, blending: THREE.AdditiveBlending, depthWrite: false })
