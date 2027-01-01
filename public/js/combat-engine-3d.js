@@ -4,10 +4,51 @@
 // and 4 Unique Hero Forte Mechanics (Kael Ember Clone, Raijin Thunder Clone + Time-Stop, Selene Frost Mark Laser, Sylph 3D Jade Dragon)!
 
 import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ELEMENTS, HEROES } from './heroes-data.js';
 import { ARENA_RADIUS, buildWorld, createToonGradient, getGroundHeight } from './world-mondstadt.js';
 import { createHeroRig, preloadHeroModel, setCustomVrmUrl } from './hero-rig-3d.js';
 import { SoundEngine, VfxManager3D } from './vfx-3d.js';
+
+// Genshin Impact Cinematic Color Grading (Vibrant Saturation + Crisp Contrast + Soft Edge Vignette)
+const GENSHIN_GRADE_SHADER = {
+  uniforms: {
+    tDiffuse: { value: null },
+    uSaturation: { value: 1.14 },
+    uContrast: { value: 1.04 },
+    uVignette: { value: 0.22 }
+  },
+  vertexShader: `
+    varying vec2 vUv;
+    void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+  `,
+  fragmentShader: `
+    uniform sampler2D tDiffuse;
+    uniform float uSaturation;
+    uniform float uContrast;
+    uniform float uVignette;
+    varying vec2 vUv;
+    void main() {
+      vec4 tex = texture2D(tDiffuse, vUv);
+      vec3 col = tex.rgb;
+      float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
+      col = mix(vec3(luma), col, uSaturation);
+      col = (col - 0.5) * uContrast + 0.5;
+      // Subtle Genshin warm sunlit highlights + cool sky-tinted shadows
+      col += vec3(0.012, 0.008, -0.004) * smoothstep(0.55, 1.0, luma);
+      col += vec3(-0.004, 0.002, 0.014) * (1.0 - smoothstep(0.0, 0.35, luma));
+      // Soft cinematic edge vignette
+      vec2 d = vUv - 0.5;
+      float vig = 1.0 - dot(d, d) * uVignette * 2.2;
+      col *= clamp(vig, 0.72, 1.0);
+      gl_FragColor = vec4(clamp(col, 0.0, 1.0), tex.a);
+    }
+  `
+};
 
 const GRAVITY = 27.5;
 const PLAY_LIMIT = ARENA_RADIUS - 0.9;
@@ -47,12 +88,19 @@ export class CombatEngine3D {
     this.renderer.setSize(window.innerWidth, window.innerHeight, false);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.07;
-    this.renderer.shadowMap.enabled = false;
+    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.enabled = this.qualityMode !== 'fast';
 
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.25, 380);
+    this.baseFov = 54;
+    this.targetFov = 54;
+    this.fovBoostTimer = 0;
+    this.camera = new THREE.PerspectiveCamera(this.baseFov, window.innerWidth / window.innerHeight, 0.25, 380);
     this.composer = null;
+    this.bloomPass = null;
+    this.gradePass = null;
+    this._rebuildPostProcessing();
     this.lobbyCamDist = 3.85;
     this.lobbyCamYaw = 0;
     this.lobbyCamPitch = 0.08;
@@ -94,6 +142,8 @@ export class CombatEngine3D {
     this.camPos = new THREE.Vector3(0, 4.5, 11);
     this.camLook = new THREE.Vector3(0, 1.4, 0);
     this.camShake = 0;
+    this.shakeDirX = 0;
+    this.shakeDirZ = 0;
 
     this.burstCam = { active: false, timer: 0, duration: 0.96, fighter: null };
 
@@ -141,14 +191,65 @@ export class CombatEngine3D {
     this.camera.aspect = w / Math.max(1, h);
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h, false);
-    if (this.composer) this.composer.setSize(w, h);
+    if (this.composer) {
+      this.composer.setSize(w, h);
+      if (this.bloomPass) this.bloomPass.setSize(Math.max(128, Math.floor(w * 0.5)), Math.max(128, Math.floor(h * 0.5)));
+    }
+  }
+
+  _rebuildPostProcessing() {
+    if (this.composer) {
+      try { this.composer.dispose(); } catch (_) {}
+      this.composer = null;
+      this.bloomPass = null;
+      this.gradePass = null;
+    }
+    const usePost = this.qualityMode !== 'fast' && !(this.isMobile && this.qualityMode === 'fast');
+    this.renderer.shadowMap.enabled = usePost;
+    if (this.world && this.world.setShadowQuality) this.world.setShadowQuality(this.qualityMode);
+    if (!usePost) return;
+
+    const w = Math.max(320, window.innerWidth);
+    const h = Math.max(240, window.innerHeight);
+    const composer = new EffectComposer(this.renderer);
+    composer.addPass(new RenderPass(this.scene, this.camera));
+    const bloom = new UnrealBloomPass(
+      new THREE.Vector2(Math.floor(w * 0.5), Math.floor(h * 0.5)),
+      this.qualityMode === 'high' ? 0.36 : 0.28,
+      0.46,
+      0.86
+    );
+    composer.addPass(bloom);
+    composer.addPass(new OutputPass());
+    const grade = new ShaderPass(GENSHIN_GRADE_SHADER);
+    grade.uniforms.uSaturation.value = 1.14;
+    grade.uniforms.uContrast.value = 1.04;
+    grade.uniforms.uVignette.value = 0.20;
+    composer.addPass(grade);
+    composer.setSize(w, h);
+
+    this.composer = composer;
+    this.bloomPass = bloom;
+    this.gradePass = grade;
+  }
+
+  triggerFovKick(fovVal, duration = 0.38) {
+    this.targetFov = Math.max(this.targetFov, fovVal);
+    this.fovBoostTimer = Math.max(this.fovBoostTimer, duration);
+  }
+
+  kickDirectionalShake(strength, dx = 0, dz = 0) {
+    this.camShake = Math.max(this.camShake, strength);
+    const len = Math.hypot(dx, dz) || 1;
+    this.shakeDirX = dx / len;
+    this.shakeDirZ = dz / len;
   }
 
   _applyQuality() {
     const dpr = window.devicePixelRatio || 1;
     const base = this.qualityMode === 'fast'
-      ? Math.min(0.82, dpr)
-      : (this.qualityMode === 'high' ? Math.min(1.5, dpr) : Math.min(1.0, dpr));
+      ? Math.min(0.85, dpr)
+      : (this.qualityMode === 'high' ? Math.min(1.4, dpr) : Math.min(1.0, dpr));
     const finalScale = Math.max(0.65, base * (this.qualityMode === 'high' ? 1.0 : this.dynamicResScale));
     this.renderer.setPixelRatio(finalScale);
   }
@@ -158,6 +259,7 @@ export class CombatEngine3D {
     this.dynamicResScale = 1.0;
     localStorage.setItem('ab3d_quality', this.qualityMode);
     this._applyQuality();
+    this._rebuildPostProcessing();
     this.resize();
     return this.qualityMode;
   }
@@ -176,6 +278,7 @@ export class CombatEngine3D {
     localStorage.setItem('ab3d_map', next);
     if (this.world) this.world.dispose();
     this.world = buildWorld(this.scene, this.toonGradient, this.isMobile, this.mapId);
+    if (this.world.setShadowQuality) this.world.setShadowQuality(this.qualityMode);
   }
 
   loadCustomVrm(heroId, blobUrl) {
@@ -1090,6 +1193,7 @@ export class CombatEngine3D {
     const toPos = new THREE.Vector3(f.x, f.y, f.z);
     this.vfx.spawnTeleportBlink(fromPos, toPos, f.hero.element, isPerfect);
     this.sfx.playTeleport(isPerfect);
+    if (f.isLocal) this.triggerFovKick(isPerfect ? 65 : 61, isPerfect ? 0.48 : 0.30);
 
     if (brokeStun && f.isLocal) this.spawnPopup(f.x, f.y + 2.4, f.z, 'PHÁ CHOÁNG!', '#7ef9ff', true);
     if (isPerfect) {
@@ -1157,9 +1261,10 @@ export class CombatEngine3D {
       if (this.cb.onSlashFlash) this.cb.onSlashFlash(ELEMENTS[f.hero.element].hex);
 
       if (f.isLocal) {
-        // Crisp 0.42s anime close-up, then pulls out WIDE (18m) so you witness the ENTIRE colossal arena Ultimate!
+        // Crisp 0.42s anime close-up, then pulls out WIDE (18m) + Dynamic FOV 66° so you witness the ENTIRE colossal arena Ultimate!
         this.burstCam = { active: true, timer: 0, duration: 0.42, fighter: f };
         this.triggerSkillCamPullback(7.8, 3.0);
+        this.triggerFovKick(66, 0.95);
         if (this.cb.onBurstBanner) this.cb.onBurstBanner(f.hero, sk);
       }
 
@@ -2249,12 +2354,18 @@ export class CombatEngine3D {
     }
 
     const el = ELEMENTS[elementId] || ELEMENTS.pyro;
-    this.vfx.spawnHitSparks(new THREE.Vector3(victim.x, victim.y, victim.z), elementId, heavy && !isBasic ? 11 : 5, heavy && !isBasic);
+    const hitPos = new THREE.Vector3(victim.x, victim.y + (victim.hero.isBoss ? 2.4 : 1.0), victim.z);
+    this.vfx.spawnHitSparks(new THREE.Vector3(victim.x, victim.y, victim.z), elementId, heavy && !isBasic ? 12 : 6, heavy && !isBasic);
+    if ((heavy && !isBasic) || isCrit) {
+      this.vfx.spawnImpactShockwaveBurst(hitPos, elementId, heavy && !isBasic);
+    }
     this.sfx.playHit(heavy && !isBasic, elementId);
-    // ZERO HITSTOP (0ms khựng) on Basic Attacks! Keep crisp impact hitstop strictly for heavy Skills & Bursts!
+    // Crisp 45-60ms Hitstop + Directional Micro Camera Shake on heavy Skills, Crits & Bursts (zero stutter on light basics!)
     if (heavy && !isBasic) {
-      this.camShake = Math.max(this.camShake, 0.24);
-      this.hitstopTimer = Math.max(this.hitstopTimer, 0.045);
+      this.kickDirectionalShake(0.28, victim.x - srcX, victim.z - srcZ);
+      this.hitstopTimer = Math.max(this.hitstopTimer, isCrit ? 0.058 : 0.046);
+    } else if (isCrit) {
+      this.kickDirectionalShake(0.14, victim.x - srcX, victim.z - srcZ);
     }
 
     const text = customLabel ? `${customLabel} -${dmg}` : (isCrit ? `★ ${dmg}!` : `${dmg}`);
@@ -2873,12 +2984,27 @@ export class CombatEngine3D {
     this.camPos.lerp(this._tmpDesiredPos, smooth);
     this.camLook.lerp(this._tmpLookPos, smooth);
 
-    let sx = 0, sy = 0;
-    if (this.camShake > 0.001) {
-      sx = (Math.random() - 0.5) * this.camShake; sy = (Math.random() - 0.5) * this.camShake;
-      this.camShake = Math.max(0, this.camShake - realDt * 2.2);
+    // Dynamic FOV Spring (Expands smoothly on Dash/Dodge & Ultimates for cinematic anime speed!)
+    if (this.fovBoostTimer > 0) {
+      this.fovBoostTimer = Math.max(0, this.fovBoostTimer - realDt);
+      if (this.fovBoostTimer <= 0) this.targetFov = this.baseFov;
+    } else {
+      this.targetFov = this.baseFov;
     }
-    this.camera.position.set(this.camPos.x + sx, this.camPos.y + sy, this.camPos.z);
+    if (Math.abs(this.camera.fov - this.targetFov) > 0.05) {
+      this.camera.fov = THREE.MathUtils.lerp(this.camera.fov, this.targetFov, Math.min(1, realDt * 10));
+      this.camera.updateProjectionMatrix();
+    }
+
+    let sx = 0, sy = 0, sz = 0;
+    if (this.camShake > 0.001) {
+      const osc = Math.sin(this.time * 58.0);
+      sx = (this.shakeDirX * 0.55 + (Math.random() - 0.5) * 0.45) * this.camShake * osc;
+      sy = (Math.random() - 0.5) * this.camShake * 0.7;
+      sz = (this.shakeDirZ * 0.55 + (Math.random() - 0.5) * 0.45) * this.camShake * osc;
+      this.camShake = Math.max(0, this.camShake - realDt * 2.4);
+    }
+    this.camera.position.set(this.camPos.x + sx, this.camPos.y + sy, this.camPos.z + sz);
     this.camera.lookAt(this.camLook);
   }
 

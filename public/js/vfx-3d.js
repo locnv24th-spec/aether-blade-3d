@@ -2780,6 +2780,45 @@ export class VfxManager3D {
     }
   }
 
+  // ==================== CINEMATIC IMPACT SHOCKWAVE RING + BLOOM PARTICLE BURST ====================
+  spawnImpactShockwaveBurst(pos, elementId = 'pyro', heavy = false) {
+    const el = ELEMENTS[elementId] || ELEMENTS.pyro;
+    const grp = new THREE.Group();
+    grp.position.set(pos.x, pos.y, pos.z);
+    const ringMat = new THREE.MeshBasicMaterial({ color: el.glow, transparent: true, opacity: 0.94, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+    const coreMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.98, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.32, heavy ? 0.85 : 0.56, 24), ringMat);
+    ring.rotation.x = Math.PI * 0.42;
+    const ring2 = new THREE.Mesh(new THREE.RingGeometry(0.22, heavy ? 0.46 : 0.30, 20), coreMat);
+    ring2.rotation.y = Math.PI * 0.5;
+    grp.add(ring, ring2);
+    const rays = [];
+    const rayCount = heavy ? 10 : 6;
+    for (let i = 0; i < rayCount; i++) {
+      const a = (i / rayCount) * Math.PI * 2 + Math.random() * 0.3;
+      const elev = (Math.random() - 0.35) * 1.1;
+      const ray = new THREE.Mesh(new THREE.PlaneGeometry(0.11, heavy ? 1.45 : 0.92), i % 2 === 0 ? coreMat : ringMat);
+      ray.position.set(Math.cos(a) * 0.35, Math.sin(elev) * 0.25, Math.sin(a) * 0.35);
+      ray.rotation.set(elev, -a, Math.PI * 0.5);
+      grp.add(ray);
+      rays.push({ m: ray, vx: Math.cos(a) * (heavy ? 12.5 : 8.5), vy: Math.sin(elev) * 5.2, vz: Math.sin(a) * (heavy ? 12.5 : 8.5) });
+    }
+    this.flashLight(grp.position, el.glow, heavy ? 14.0 : 8.5, 0.20);
+    this.addEffect(grp, heavy ? 0.34 : 0.24, (p, dt) => {
+      const sc = 0.65 + easeOutQuad(p) * (heavy ? 4.4 : 2.8);
+      ring.scale.setScalar(sc);
+      ring2.scale.setScalar(sc * 0.78);
+      for (const r of rays) {
+        r.m.position.x += r.vx * dt;
+        r.m.position.y += r.vy * dt;
+        r.m.position.z += r.vz * dt;
+        r.m.scale.set(1.0 - p * 0.5, 1.0 + p * 0.6, 1.0);
+      }
+      ringMat.opacity = (1 - p) * 0.94;
+      coreMat.opacity = (1 - p) * 0.98;
+    });
+  }
+
   spawnHealSparks(pos, colorHex = 0x4dff9e) {
     const grp = new THREE.Group();
     grp.position.set(pos.x, pos.y + 0.12, pos.z);

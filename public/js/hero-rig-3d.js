@@ -116,6 +116,79 @@ function kineticCurve(p, windupEnd = 0.24, snapEnd = 0.56) {
   return 1.12 - 0.14 * (t * t);
 }
 
+// ---------- STEP 2: GENSHIN IMPACT CUSTOM CEL-SHADING (STEPPED LIGHTING + PURPLE/BLUE SHADOWS + FRESNEL RIM) & DISTANCE-SCALED INVERTED HULL ANIME OUTLINE ----------
+function createGenshinCelMaterial(colorHex, shadowTintHex = 0x5c5b8c, rimHex = 0xb8dcff, rimStrength = 0.48, toonGradient = null) {
+  const mat = new THREE.MeshToonMaterial({ color: colorHex, gradientMap: toonGradient || undefined });
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uShadowTint = { value: new THREE.Color(shadowTintHex) };
+    shader.uniforms.uRimColor = { value: new THREE.Color(rimHex) };
+    shader.uniforms.uRimStrength = { value: rimStrength };
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <common>',
+      `#include <common>
+      uniform vec3 uShadowTint;
+      uniform vec3 uRimColor;
+      uniform float uRimStrength;`
+    );
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <dithering_fragment>',
+      `
+      // Genshin Impact: Crisp Fresnel Rim Lighting + Subtle Cool Purple/Blue Shadow Floor (Never Muddy Black!)
+      vec3 gN = normalize(vNormal);
+      vec3 gV = normalize(vViewPosition);
+      float fresnel = pow(1.0 - max(dot(gN, gV), 0.0), 3.4);
+      float luma = dot(gl_FragColor.rgb, vec3(0.299, 0.587, 0.114));
+      // Gently tint deep shadow bands with cool anime blue-violet
+      float darkMask = 1.0 - smoothstep(0.18, 0.52, luma);
+      gl_FragColor.rgb = mix(gl_FragColor.rgb, gl_FragColor.rgb * 0.72 + uShadowTint * 0.28, darkMask * 0.42);
+      // Crisp backlit anime rim highlight along silhouette edge
+      gl_FragColor.rgb += uRimColor * fresnel * uRimStrength * (0.45 + 0.55 * smoothstep(0.15, 0.85, luma));
+      #include <dithering_fragment>
+      `
+    );
+  };
+  return mat;
+}
+
+const OUTLINE_MAT_CACHE = new Map();
+function getDistanceScaledOutlineMaterial(colorHex = 0x1e161d, thickness = 0.011) {
+  const key = `${colorHex}_${thickness}`;
+  if (OUTLINE_MAT_CACHE.has(key)) return OUTLINE_MAT_CACHE.get(key);
+  const mat = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    uniforms: {
+      uColor: { value: new THREE.Color(colorHex) },
+      uThickness: { value: thickness }
+    },
+    vertexShader: `
+      uniform float uThickness;
+      void main() {
+        vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+        float dist = max(1.5, -mvPos.z);
+        // Auto-scale outline thickness by camera distance so lines stay razor-crisp close up & never blob from afar!
+        float scaleW = uThickness * clamp(dist * 0.048, 0.55, 1.45);
+        vec3 extruded = position + normalize(normal) * scaleW;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(extruded, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 uColor;
+      void main() { gl_FragColor = vec4(uColor, 1.0); }
+    `
+  });
+  OUTLINE_MAT_CACHE.set(key, mat);
+  return mat;
+}
+
+function attachAnimeOutline(mesh, colorHex = 0x1e161d, thickness = 0.012) {
+  const outline = new THREE.Mesh(mesh.geometry, getDistanceScaledOutlineMaterial(colorHex, thickness));
+  outline.name = 'AnimeOutline';
+  outline.castShadow = false;
+  outline.receiveShadow = false;
+  mesh.add(outline);
+  return mesh;
+}
+
 // ---------- Live Luminous 3D Weapon-Tip Energy Ribbon Trail (Crisp & Snappy on Basic 4-Hit + Skills!) ----------
 class WeaponRibbonTrail {
   constructor(scene, elementId, segments = 10) {
@@ -1364,10 +1437,10 @@ function createMahoragaBossRig(hero, toonGradient, scene = null) {
   titan.scale.setScalar(3.0);
   root.add(titan);
 
-  const skinMat = new THREE.MeshToonMaterial({ color: 0xe3e9f0, gradientMap: toonGradient });
-  const skinShadeMat = new THREE.MeshToonMaterial({ color: 0xc2ccd8, gradientMap: toonGradient });
-  const hakamaMat = new THREE.MeshToonMaterial({ color: 0x263430, gradientMap: toonGradient });
-  const sashMat = new THREE.MeshToonMaterial({ color: 0xedf1f7, gradientMap: toonGradient });
+  const skinMat = createGenshinCelMaterial(0xe6ecf4, 0x6c729c, 0xfff0b8, 0.52, toonGradient);
+  const skinShadeMat = createGenshinCelMaterial(0xc6d0de, 0x5c628c, 0xd8e4ff, 0.42, toonGradient);
+  const hakamaMat = createGenshinCelMaterial(0x283834, 0x1a2038, 0xa8d8cc, 0.36, toonGradient);
+  const sashMat = createGenshinCelMaterial(0xf0f4fa, 0x7b82a8, 0xffffff, 0.44, toonGradient);
   const ironMat = new THREE.MeshStandardMaterial({ color: 0x161920, metalness: 0.82, roughness: 0.32 });
   const wrapMat = new THREE.MeshToonMaterial({ color: 0x5c6670, gradientMap: toonGradient });
   const goldMat = new THREE.MeshStandardMaterial({ color: 0xf5cc48, emissive: 0x6b4808, emissiveIntensity: 0.45, metalness: 0.85, roughness: 0.22 });
@@ -1597,6 +1670,20 @@ function createMahoragaBossRig(hero, toonGradient, scene = null) {
   });
   armL.forearm.children[0].material = skinMat;
   armR.forearm.children[0].material = wrapMat;
+
+  // Apply Genshin Camera-Distance-Scaled Inverted-Hull Anime Outlines & Soft Shadows ONLY to Colossal Mahoraga's Core Limbs/Torso/Skull!
+  const mahoMeshes = [];
+  titan.traverse((obj) => {
+    if (obj.isMesh && obj.name !== 'AnimeOutline') mahoMeshes.push(obj);
+  });
+  for (const obj of mahoMeshes) {
+    if (obj.material === bladeAuraMat || obj.material === wheelHaloMat) continue;
+    obj.castShadow = true;
+    obj.receiveShadow = false;
+    if (obj.material === skinMat || obj.material === hakamaMat || obj.material === sashMat || obj.material === bladeMat) {
+      attachAnimeOutline(obj, 0x1c1724, 0.011);
+    }
+  }
 
   // Enrage Golden Aura Ring when Phase 2 (<50% HP)
   const enrageMat = new THREE.MeshBasicMaterial({ color: 0xffd04a, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
@@ -2036,7 +2123,7 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
           loadedVrm.scene.traverse((obj) => {
             if (obj.isMesh) {
               obj.frustumCulled = false;
-              obj.castShadow = false;
+              obj.castShadow = true;
               obj.receiveShadow = false;
               const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
               for (const m of mats) {
@@ -2074,9 +2161,19 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
                   }
                 }
 
-                if (m.isMToonMaterial && /Hair/i.test(mn)) {
-                  m.outlineWidthMode = 'none';
-                  m.outlineWidthFactor = 0;
+                // STEP 2: GENSHIN CEL-SHADING (Sharp Stepped Lighting + Screen-Space Camera-Scaled Thin Anime Outline!)
+                if (m.isMToonMaterial) {
+                  if ('shadingToonyFactor' in m) m.shadingToonyFactor = 0.90;
+                  if ('shadingShiftFactor' in m) m.shadingShiftFactor = -0.06;
+                  const skipOutline = /Hair|Eye|Brow|Lash|Mouth|Tie|Accessory|FACE/i.test(mn);
+                  if (skipOutline) {
+                    m.outlineWidthMode = 'none';
+                    m.outlineWidthFactor = 0;
+                  } else {
+                    m.outlineWidthMode = 'screenCoordinates';
+                    m.outlineWidthFactor = 0.0016;
+                    if (m.outlineColorFactor) m.outlineColorFactor.setHex(0x221820);
+                  }
                 }
 
                 if (m.isMToonMaterial && m.parametricRimColorFactor) {

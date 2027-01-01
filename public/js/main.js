@@ -1011,14 +1011,14 @@ $('btn-toggle-sheathe').addEventListener('click', () => {
 });
 
 function syncQualityBtn() {
-  const labels = { smooth: '⚡ Mượt', fast: '⚡ Siêu Mượt', high: '✨ Nét Cao' };
-  $('btn-quality').textContent = labels[engine.qualityMode] || '⚡ Mượt';
+  const labels = { fast: '⚡ Thấp (Low)', smooth: '✨ Trung Bình (Med)', high: '🌟 Cao (High)' };
+  $('btn-quality').textContent = labels[engine.qualityMode] || '✨ Trung Bình (Med)';
 }
 syncQualityBtn();
 $('btn-quality').addEventListener('click', () => {
   const m = engine.cycleQualityMode();
   syncQualityBtn();
-  showToast(`Đồ họa: ${m === 'fast' ? 'Siêu Mượt (0.8x FPS tối đa)' : (m === 'high' ? 'Nét Cao (1.25x)' : 'Mượt Chuẩn (1.0x)')}`, 'cyan');
+  showToast(`Đồ họa: ${m === 'fast' ? 'Thấp (Tắt Bloom/Bóng · FPS tối đa)' : (m === 'high' ? 'Cao (Bloom + Bóng 2K + Color Grading)' : 'Trung Bình (Bloom + Bóng Mềm 60 FPS)')}`, 'cyan');
 });
 
 // Custom User .VRM File Loader + 360° Free-Inspect Photo Mode!

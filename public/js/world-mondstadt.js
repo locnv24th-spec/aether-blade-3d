@@ -273,7 +273,17 @@ export function buildWorld(scene, toonGradient, isMobile, mapId = 'mondstadt') {
     isShrine ? 1.34 : (isShibuya ? 1.28 : (isMoonlit ? 1.24 : (isSnowpeak ? 1.28 : (isHuanglong ? 1.38 : 1.26))))
   );
   sunLight.position.set(isHuanglong ? -52 : 48, isHuanglong ? 46 : 68, isHuanglong ? -44 : 34);
-  sunLight.castShadow = false;
+  sunLight.castShadow = !isMobile;
+  sunLight.shadow.mapSize.set(isMobile ? 512 : 1024, isMobile ? 512 : 1024);
+  sunLight.shadow.camera.near = 10;
+  sunLight.shadow.camera.far = 180;
+  const sBounds = ARENA_RADIUS + 6;
+  sunLight.shadow.camera.left = -sBounds;
+  sunLight.shadow.camera.right = sBounds;
+  sunLight.shadow.camera.top = sBounds;
+  sunLight.shadow.camera.bottom = -sBounds;
+  sunLight.shadow.bias = -0.0005;
+  sunLight.shadow.normalBias = 0.04;
   worldGroup.add(sunLight);
 
   const rimLight = new THREE.DirectionalLight(
@@ -449,6 +459,7 @@ export function buildWorld(scene, toonGradient, isMobile, mapId = 'mondstadt') {
     ]
   );
   platMesh.position.y = -0.49;
+  platMesh.receiveShadow = true;
   worldGroup.add(platMesh);
 
   // Subtle Rotating Glowing Astronomical Sanctuary Rim Ring
@@ -853,27 +864,50 @@ export function buildWorld(scene, toonGradient, isMobile, mapId = 'mondstadt') {
     worldGroup.add(castleGroup);
     updaters.push((t, dt) => { for (const m of mills) m.rotation.z -= dt * 0.42; });
 
-    // Shimmering Cider Lake
-    const waterUniforms = { uTime: { value: 0 }, uDeep: { value: new THREE.Color(0x1678cf) }, uShallow: { value: new THREE.Color(0x5cdbff) } };
+    // Shimmering Cider Lake — Genshin Stylized Depth-Based Anime Water (Shoreline Foam + Depth Transparency + Sun Specular Sparkles!)
+    const waterUniforms = {
+      uTime: { value: 0 },
+      uDeep: { value: new THREE.Color(0x0f5fb8) },
+      uMid: { value: new THREE.Color(0x28a4e8) },
+      uShallow: { value: new THREE.Color(0x78f0ff) }
+    };
     const lake = new THREE.Mesh(
-      new THREE.CircleGeometry(34, 36).rotateX(-Math.PI / 2),
+      new THREE.CircleGeometry(36, 48).rotateX(-Math.PI / 2),
       new THREE.ShaderMaterial({
         transparent: true,
+        depthWrite: false,
         uniforms: waterUniforms,
-        vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+        vertexShader: `varying vec2 vUv; varying vec3 vWorldPos; void main(){ vUv = uv; vec4 wp = modelMatrix * vec4(position, 1.0); vWorldPos = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }`,
         fragmentShader: `
-          uniform float uTime; uniform vec3 uDeep; uniform vec3 uShallow; varying vec2 vUv;
+          uniform float uTime; uniform vec3 uDeep; uniform vec3 uMid; uniform vec3 uShallow;
+          varying vec2 vUv; varying vec3 vWorldPos;
           void main() {
-            vec2 p = (vUv - 0.5) * 2.0; float dist = length(p);
-            float w = sin(p.x * 20.0 + uTime * 2.1) * cos(p.y * 18.0 - uTime * 1.7);
-            vec3 col = mix(uDeep, uShallow, smoothstep(0.0, 0.94, dist));
-            col += vec3(0.9, 0.99, 1.0) * smoothstep(0.65, 0.96, w * 0.5 + 0.5) * 0.38;
-            gl_FragColor = vec4(col, 0.90);
+            vec2 p = (vUv - 0.5) * 2.0;
+            float dist = length(p);
+            float depth = clamp(1.0 - dist, 0.0, 1.0);
+            // Multi-layered stylized anime ripples
+            float w1 = sin(p.x * 24.0 + uTime * 2.2) * cos(p.y * 22.0 - uTime * 1.8);
+            float w2 = sin((p.x + p.y) * 18.0 - uTime * 2.6);
+            float caustic = smoothstep(0.45, 0.92, (w1 + w2 * 0.5) * 0.5 + 0.5);
+            // Depth-based color gradient: deep sapphire -> turquoise -> bright shallow aqua
+            vec3 col = mix(uShallow, uMid, smoothstep(0.06, 0.45, depth));
+            col = mix(col, uDeep, smoothstep(0.45, 0.95, depth));
+            // Stylized sunlit caustic highlights & shimmering sun glints
+            col += vec3(0.75, 0.96, 1.0) * caustic * 0.28;
+            float glint = smoothstep(0.84, 0.98, sin(p.x * 46.0 + uTime * 3.8) * cos(p.y * 42.0 + uTime * 3.1));
+            col += vec3(1.0, 0.99, 0.90) * glint * 0.72;
+            // Animated crisp white shoreline foam bands lapping along shore rim!
+            float shoreBand = smoothstep(0.76, 0.96, dist + sin(atan(p.y, p.x) * 10.0 + uTime * 2.4) * 0.025);
+            float foamWave = smoothstep(0.35, 0.85, sin(dist * 36.0 - uTime * 3.4) * 0.5 + 0.5) * shoreBand;
+            col = mix(col, vec3(0.96, 0.99, 1.0), clamp(foamWave * 0.88 + smoothstep(0.91, 0.99, dist) * 0.75, 0.0, 1.0));
+            // Depth-based alpha transparency (crystal clear shallow edge -> rich deep center)
+            float alpha = mix(0.42, 0.94, smoothstep(0.0, 0.42, depth)) * (1.0 - smoothstep(0.95, 1.0, dist));
+            gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.95));
           }
         `
       })
     );
-    lake.position.set(44, -0.88, -20);
+    lake.position.set(52, -0.88, -24);
     worldGroup.add(lake);
     updaters.push((t) => { waterUniforms.uTime.value = t; });
 
@@ -970,6 +1004,44 @@ export function buildWorld(scene, toonGradient, isMobile, mapId = 'mondstadt') {
     grassInst.instanceMatrix.needsUpdate = true;
     if (grassInst.instanceColor) grassInst.instanceColor.needsUpdate = true;
     worldGroup.add(grassInst);
+
+    // GPU-INSTANCED STYLIZED WIND-SWAYING ANIME WILDFLOWERS (1 Draw Call, ZERO Shadow Cost!)
+    const flowerCount = isMobile ? 90 : 210;
+    const flowerGeo = new THREE.OctahedronGeometry(0.18, 0);
+    flowerGeo.scale(1.15, 0.65, 1.15);
+    const flowerMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    flowerMat.onBeforeCompile = (shader) => {
+      shader.uniforms.uTime = grassWindUniform;
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>\nuniform float uTime;`);
+      shader.vertexShader = shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>\nvec4 fInst = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);\ntransformed.x += sin(uTime * 2.4 + fInst.x * 0.32 + fInst.z * 0.24) * 0.14;\ntransformed.z += cos(uTime * 2.0 + fInst.z * 0.28) * 0.09;`
+      );
+    };
+    const flowerInst = new THREE.InstancedMesh(flowerGeo, flowerMat, flowerCount);
+    flowerInst.castShadow = false;
+    flowerInst.receiveShadow = false;
+    const flowerPalette = [0xffe86b, 0xff9ec4, 0x8ce8ff, 0xffffff, 0xc9a3ff];
+    const fCol = new THREE.Color();
+    let fPlaced = 0;
+    for (let i = 0; i < flowerCount * 2 && fPlaced < flowerCount; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const dist = ARENA_RADIUS + 2.2 + Math.pow(Math.random(), 0.8) * 42;
+      const fx = Math.cos(a) * dist, fz = Math.sin(a) * dist;
+      if (Math.hypot(fx - 52, fz + 24) < 34) continue;
+      dummy.position.set(fx, getGroundHeight(fx, fz, mapId) + 0.38, fz);
+      dummy.rotation.set(0, Math.random() * 6.28, 0);
+      dummy.scale.setScalar(0.75 + Math.random() * 0.65);
+      dummy.updateMatrix();
+      flowerInst.setMatrixAt(fPlaced, dummy.matrix);
+      fCol.setHex(flowerPalette[fPlaced % flowerPalette.length]);
+      flowerInst.setColorAt(fPlaced, fCol);
+      fPlaced++;
+    }
+    flowerInst.count = fPlaced;
+    flowerInst.instanceMatrix.needsUpdate = true;
+    if (flowerInst.instanceColor) flowerInst.instanceColor.needsUpdate = true;
+    worldGroup.add(flowerInst);
     updaters.push((t) => { grassWindUniform.value = t; });
   }
 
@@ -983,15 +1055,15 @@ export function buildWorld(scene, toonGradient, isMobile, mapId = 'mondstadt') {
     });
   }
 
-  // Drifting Ambient Luminous Motes / Sakura Petals / Snowflakes / Golden Embers
-  const moteCount = isMobile ? 44 : 72;
+  // Drifting Ambient Luminous Motes / Sakura Petals / Snowflakes / Golden Embers across Full 76m Arena!
+  const moteCount = isMobile ? 56 : 110;
   const motePos = new Float32Array(moteCount * 3);
   const motePhase = new Float32Array(moteCount);
   for (let i = 0; i < moteCount; i++) {
     const a = Math.random() * Math.PI * 2;
-    const d = Math.random() * 42;
+    const d = Math.random() * (ARENA_RADIUS + 16);
     motePos[i * 3] = Math.cos(a) * d;
-    motePos[i * 3 + 1] = 0.8 + Math.random() * 14.0;
+    motePos[i * 3 + 1] = 0.8 + Math.random() * 16.0;
     motePos[i * 3 + 2] = Math.sin(a) * d;
     motePhase[i] = Math.random() * Math.PI * 2;
   }
@@ -1000,19 +1072,20 @@ export function buildWorld(scene, toonGradient, isMobile, mapId = 'mondstadt') {
   const moteCol = isShrine ? 0xff3850 : (isShibuya ? 0x70e8ff : (isMoonlit ? 0xff9ef0 : (isSnowpeak ? 0xeafaff : (isHuanglong ? 0xffc266 : 0xfffce0))));
   const motes = new THREE.Points(
     moteGeo,
-    new THREE.PointsMaterial({ color: moteCol, size: isPeakArena ? 0.32 : 0.26, transparent: true, opacity: 0.90, blending: THREE.AdditiveBlending, depthWrite: false })
+    new THREE.PointsMaterial({ color: moteCol, size: isPeakArena ? 0.34 : 0.28, transparent: true, opacity: 0.90, blending: THREE.AdditiveBlending, depthWrite: false })
   );
   worldGroup.add(motes);
   updaters.push((t, dt) => {
     const arr = moteGeo.attributes.position.array;
+    const lim = ARENA_RADIUS + 16;
     for (let i = 0; i < moteCount; i++) {
       const idx = i * 3;
       arr[idx] += (0.70 + Math.sin(t + motePhase[i]) * 0.26) * dt;
-      arr[idx + 1] -= (0.26 + Math.cos(t * 1.3 + motePhase[i]) * 0.20) * dt;
+      arr[idx + 1] -= (0.24 + Math.cos(t * 1.3 + motePhase[i]) * 0.20) * dt;
       arr[idx + 2] += 0.20 * dt;
-      if (arr[idx] > 42) arr[idx] = -42;
-      if (arr[idx + 1] < 0.4) arr[idx + 1] = 14.0;
-      if (arr[idx + 2] > 42) arr[idx + 2] = -42;
+      if (arr[idx] > lim) arr[idx] = -lim;
+      if (arr[idx + 1] < 0.4) arr[idx + 1] = 16.0;
+      if (arr[idx + 2] > lim) arr[idx + 2] = -lim;
     }
     moteGeo.attributes.position.needsUpdate = true;
   });
@@ -1020,6 +1093,18 @@ export function buildWorld(scene, toonGradient, isMobile, mapId = 'mondstadt') {
   return {
     group: worldGroup,
     mapId,
+    setShadowQuality(mode) {
+      if (mode === 'fast') {
+        sunLight.castShadow = false;
+      } else {
+        sunLight.castShadow = true;
+        const sz = mode === 'high' ? 2048 : 1024;
+        if (sunLight.shadow.mapSize.x !== sz) {
+          sunLight.shadow.mapSize.set(sz, sz);
+          if (sunLight.shadow.map) { sunLight.shadow.map.dispose(); sunLight.shadow.map = null; }
+        }
+      }
+    },
     triggerElementalSky(elementId, duration = 3.2) {
       const el = ELEMENTS[elementId];
       if (!el) return;
