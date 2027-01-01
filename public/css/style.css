@@ -494,7 +494,107 @@ html, body {
   left: 0;
   height: 100%;
   width: 0;
-  background: rgba(145, 240, 255, 0.72);
+  background: repeating-linear-gradient(125deg, rgba(160, 248, 255, 0.96) 0 6px, rgba(255, 255, 255, 0.96) 6px 10px);
+  box-shadow: 0 0 10px rgba(120, 240, 255, 0.95);
+  border-right: 2px solid #ffffff;
+  transition: width 0.10s linear;
+}
+.fighter-bar.p2 .shield-fill {
+  left: auto;
+  right: 0;
+  border-right: none;
+  border-left: 2px solid #ffffff;
+}
+
+/* ---------- 5-Second Solo Match Countdown & Crisp Overhead Fighter Tags ---------- */
+.countdown-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 48;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle, rgba(6, 12, 26, 0.45) 0%, rgba(4, 8, 18, 0.12) 70%);
+}
+.countdown-sub {
+  font-size: 16px;
+  font-weight: 900;
+  letter-spacing: 3px;
+  color: #a8f4ff;
+  text-shadow: 0 2px 10px rgba(0,0,0,0.85);
+  margin-bottom: 6px;
+}
+.countdown-num {
+  font-size: 108px;
+  font-weight: 900;
+  line-height: 1;
+  color: #ffe478;
+  text-shadow: 0 0 28px rgba(255, 224, 102, 0.85), 0 6px 18px rgba(0,0,0,0.9);
+  animation: cdPop 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+.countdown-num.go {
+  font-size: 76px;
+  color: #6effb8;
+  text-shadow: 0 0 32px rgba(110, 255, 184, 0.95), 0 6px 18px rgba(0,0,0,0.9);
+}
+.countdown-ready {
+  margin-top: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #dff6ff;
+  background: rgba(10, 18, 34, 0.78);
+  border: 1px solid rgba(126, 249, 255, 0.42);
+  padding: 5px 14px;
+  border-radius: 999px;
+}
+@keyframes cdPop {
+  0% { transform: scale(1.75); opacity: 0.2; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+.overhead-tag {
+  position: fixed;
+  transform: translate(-50%, -100%);
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  z-index: 21;
+}
+.oh-name {
+  font-size: 11px;
+  font-weight: 900;
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+  text-shadow: 0 1px 3px rgba(0,0,0,0.95);
+  border: 1px solid rgba(255,255,255,0.45);
+}
+.overhead-tag.p1 .oh-name { background: rgba(16, 128, 86, 0.85); color: #d8ffef; border-color: #64f7c8; }
+.overhead-tag.p2 .oh-name { background: rgba(176, 28, 44, 0.88); color: #ffe4e8; border-color: #ff7a8a; }
+.oh-bar {
+  position: relative;
+  width: 68px;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(6, 10, 18, 0.82);
+  border: 1px solid rgba(255,255,255,0.35);
+  overflow: hidden;
+}
+.oh-hp { height: 100%; width: 100%; transition: width 0.1s linear; }
+.oh-hp.p1 { background: #48f5a8; }
+.oh-hp.p2 { background: #ff5468; }
+.oh-sh {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  width: 0;
+  background: linear-gradient(90deg, #9ef4ff, #ffffff);
+  box-shadow: 0 0 6px #7ef2ff;
 }
 
 .sub-tracks {

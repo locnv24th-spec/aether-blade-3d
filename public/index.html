@@ -28,9 +28,25 @@
   <div id="slowmo-fx"></div>
   <div id="slash-cut-fx"></div>
 
-  <!-- Floating 3D->2D Damage Popups & Toasts -->
-  <div id="fx-layer"></div>
+  <!-- Floating 3D->2D Damage Popups, Overhead Solo Tags & Toasts -->
+  <div id="fx-layer">
+    <div id="overhead-p1" class="overhead-tag p1 hidden">
+      <div id="oh-p1-name" class="oh-name">BẠN</div>
+      <div class="oh-bar"><div id="oh-p1-hp" class="oh-hp p1"></div><div id="oh-p1-sh" class="oh-sh"></div></div>
+    </div>
+    <div id="overhead-p2" class="overhead-tag p2 hidden">
+      <div id="oh-p2-name" class="oh-name">ĐỐI THỦ</div>
+      <div class="oh-bar"><div id="oh-p2-hp" class="oh-hp p2"></div><div id="oh-p2-sh" class="oh-sh"></div></div>
+    </div>
+  </div>
   <div id="toast-wrap"></div>
+
+  <!-- 5-Second Solo Match Preparation Countdown Overlay -->
+  <div id="countdown-overlay" class="countdown-overlay hidden">
+    <div id="countdown-sub" class="countdown-sub">CHUẨN BỊ SOLO 1V1</div>
+    <div id="countdown-num" class="countdown-num">5</div>
+    <div id="countdown-ready" class="countdown-ready">Đang đồng bộ 2 tướng 3D sắc nét...</div>
+  </div>
 
   <!-- Cinematic Elemental Burst Banner -->
   <div id="burst-banner" class="hidden">

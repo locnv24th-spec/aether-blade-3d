@@ -9,7 +9,7 @@ const { WebSocketServer } = require('ws');
 
 const PORT = parseInt(process.env.PORT || process.argv[2] || '5066', 10);
 const PUBLIC_DIR = path.join(__dirname, 'public');
-const VALID_HEROES = new Set(['kael', 'raijin', 'selene', 'sylph', 'kuro', 'aurelia', 'atlas', 'nyx', 'solaris', 'renji', 'chronos']);
+const VALID_HEROES = new Set(['kael', 'raijin', 'selene', 'sylph', 'kuro', 'aurelia', 'atlas', 'nyx', 'solaris', 'renji', 'chronos', 'gojo']);
 
 function getPublicTunnelUrl() {
   try {
@@ -230,7 +230,7 @@ const server = http.createServer((req, res) => {
     const body = JSON.stringify({
       ok: true,
       game: 'Aether Blade 3D',
-      version: '2.1.0',
+      version: '3.0.0',
       port: PORT,
       lanIp: getLanIp(),
       publicUrl: getPublicTunnelUrl(),

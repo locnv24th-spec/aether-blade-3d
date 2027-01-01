@@ -65,11 +65,44 @@ const engine = new CombatEngine3D($('game-canvas'), {
 
     syncSkillButtons(p1.hero);
     updateLockOnButton(true);
+    if ($('oh-p1-name')) $('oh-p1-name').textContent = `${p1.name} · ${p1.hero.name}`;
+    if ($('oh-p2-name')) $('oh-p2-name').textContent = `${p2.name} · ${p2.hero.name}`;
+    if (mode !== 'dojo' && $('countdown-overlay')) {
+      $('countdown-overlay').classList.remove('hidden');
+      $('countdown-num').className = 'countdown-num';
+      $('countdown-num').textContent = '5';
+      $('countdown-sub').textContent = mode === 'online' ? '🌐 SOLO 1V1 ONLINE — CHUẨN BỊ!' : '⚔ CHUẨN BỊ SOLO!';
+      $('countdown-ready').textContent = 'Đang đồng bộ 2 tướng 3D sắc nét...';
+    } else if ($('countdown-overlay')) {
+      $('countdown-overlay').classList.add('hidden');
+    }
   },
 
-  onHudTick: ({ p1, p2, elapsed, fps, lockOn, slowMo, dojoStats }) => {
+  onCountdownTick: ({ sec, p1Ready, p2Ready }) => {
+    const ov = $('countdown-overlay');
+    const num = $('countdown-num');
+    const rdy = $('countdown-ready');
+    if (!ov || !num) return;
+    if (sec > 0) {
+      ov.classList.remove('hidden');
+      num.className = 'countdown-num';
+      void num.offsetWidth;
+      num.textContent = String(sec);
+      if (rdy) rdy.textContent = (p1Ready && p2Ready) ? '✅ Cả 2 tướng đã sẵn sàng!' : '⏳ Đang tải model 3D siêu tốc...';
+    } else {
+      num.className = 'countdown-num go';
+      void num.offsetWidth;
+      num.textContent = '⚔ CHIẾN!';
+      if (rdy) rdy.textContent = 'Bắt đầu giao chiến!';
+      setTimeout(() => ov.classList.add('hidden'), 650);
+    }
+  },
+
+  onHudTick: ({ p1, p2, elapsed, fps, lockOn, slowMo, dojoStats, p1Screen, p2Screen }) => {
     updateFighterBar('p1', p1);
     updateFighterBar('p2', p2);
+    updateOverheadTag('p1', p1, p1Screen);
+    updateOverheadTag('p2', p2, p2Screen);
 
     const mins = String(Math.floor(elapsed / 60)).padStart(2, '0');
     const secs = String(Math.floor(elapsed % 60)).padStart(2, '0');
@@ -152,7 +185,7 @@ const engine = new CombatEngine3D($('game-canvas'), {
         kuro: '⚔ HƯ KHÔNG KIẾM Ý', aurelia: '✨ VẠN KIẾM QUY TÔNG',
         atlas: '☄ NHAM ĐẾ CƯỜNG HÓA', nyx: '🌙 HUYẾT NGUYỆT CƯỜNG HÓA',
         solaris: '⚡ NGUYÊN KHÍ CƯỜNG HÓA', renji: '🟣 SUSANOO TOÀN CHÂN THỂ',
-        chronos: '🌌 THỜI KHÔNG CƯỜNG HÓA'
+        chronos: '🌌 THỜI KHÔNG CƯỜNG HÓA', gojo: '♾ VÔ HẠ HẠN · LỤC NHÃN'
       };
       awakeEl.textContent = `✦ ${empMap[p1.heroId] || 'CƯỜNG HÓA'} ${p1.awakeTimer.toFixed(1)}s`;
     } else {
@@ -245,7 +278,8 @@ function updateFighterBar(prefix, f) {
   const enPct = Math.max(0, Math.min(100, (f.energy / f.maxEnergy) * 100));
   $(`hud-${prefix}-hp`).style.width = `${hpPct}%`;
   $(`hud-${prefix}-shield`).style.width = `${shPct}%`;
-  $(`hud-${prefix}-hp-txt`).textContent = `${Math.ceil(f.hp)} / ${f.maxHp}`;
+  const shTxt = f.shield >= 5 ? ` (+${Math.round(f.shield)} Khiên)` : '';
+  $(`hud-${prefix}-hp-txt`).textContent = `${Math.ceil(f.hp)} / ${f.maxHp}${shTxt}`;
   const stamEl = $(`hud-${prefix}-stam`);
   if (stamEl) stamEl.style.width = `${stPct}%`;
   $(`hud-${prefix}-en`).style.width = `${enPct}%`;
@@ -255,6 +289,20 @@ function updateFighterBar(prefix, f) {
     immEl.classList.toggle('hidden', !imm);
     if (imm) immEl.textContent = `🛡 MIỄN CHOÁNG ${f.stunImmunity.toFixed(1)}s`;
   }
+}
+
+function updateOverheadTag(prefix, f, scr) {
+  const el = $(`overhead-${prefix}`);
+  if (!el) return;
+  if (!scr || !f || f.hp <= 0 || engine.mode === 'lobby') {
+    el.classList.add('hidden');
+    return;
+  }
+  el.classList.remove('hidden');
+  el.style.left = `${scr.x}px`;
+  el.style.top = `${scr.y}px`;
+  $(`oh-${prefix}-hp`).style.width = `${Math.max(0, Math.min(100, (f.hp / f.maxHp) * 100))}%`;
+  $(`oh-${prefix}-sh`).style.width = `${Math.max(0, Math.min(100, (f.shield / f.maxHp) * 100))}%`;
 }
 
 function syncSkillButtons(hero) {
@@ -516,6 +564,9 @@ function returnToLobby() {
   currentRoomCode = null;
   $('combat-hud').classList.add('hidden');
   $('result-modal').classList.add('hidden');
+  if ($('countdown-overlay')) $('countdown-overlay').classList.add('hidden');
+  if ($('overhead-p1')) $('overhead-p1').classList.add('hidden');
+  if ($('overhead-p2')) $('overhead-p2').classList.add('hidden');
   $('lobby-ui').classList.remove('hidden');
   engine.setLobbyHero(selectedHeroId);
 }

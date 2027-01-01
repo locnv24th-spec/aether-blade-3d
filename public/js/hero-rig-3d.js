@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 import { ELEMENTS, HEROES } from './heroes-data.js';
-import { evaluateCombatClip, evaluateRunCycle } from './anim-clips-3d.js';
+import { evaluateCombatClip, evaluateBurstPose, evaluateRunCycle } from './anim-clips-3d.js';
 
 const MODEL_PATHS = {
   kael: 'models/kael.vrm?v=9',
@@ -20,8 +20,70 @@ const MODEL_PATHS = {
   nyx: 'models/nyx.vrm?v=9',
   solaris: 'models/solaris.vrm?v=12',
   renji: 'models/renji.vrm?v=10',
-  chronos: 'models/chronos.vrm?v=10'
+  chronos: 'models/chronos.vrm?v=10',
+  gojo: 'models/gojo.vrm?v=12'
 };
+
+// ---------- High-Speed Persistent Cache API + In-Memory VRM Buffer Loader (Eliminates Online Model Load Failures!) ----------
+const VRM_MEM_CACHE = new Map();
+const VRM_INFLIGHT = new Map();
+const VRM_CACHE_NAME = 'ab3d-vrm-cache-v10';
+
+export async function fetchVrmBufferCached(url) {
+  if (VRM_MEM_CACHE.has(url)) return VRM_MEM_CACHE.get(url).slice(0);
+  if (VRM_INFLIGHT.has(url)) return (await VRM_INFLIGHT.get(url)).slice(0);
+
+  const job = (async () => {
+    // 1. Try Browser Cache API first (instant local load across refreshes & online matches!)
+    if (typeof caches !== 'undefined' && !url.startsWith('blob:')) {
+      try {
+        const cache = await caches.open(VRM_CACHE_NAME);
+        const hit = await cache.match(url);
+        if (hit && hit.ok) {
+          const buf = await hit.arrayBuffer();
+          if (buf.byteLength > 10000) {
+            VRM_MEM_CACHE.set(url, buf);
+            return buf;
+          }
+        }
+      } catch (_) {}
+    }
+
+    // 2. Network fetch with 3 automatic retries for unstable 4G/5G/Render wakeups!
+    let lastErr = null;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const res = await fetch(url, { cache: 'force-cache' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const cloneForCache = res.clone();
+        const buf = await res.arrayBuffer();
+        if (buf.byteLength < 10000) throw new Error('Incomplete VRM payload');
+        VRM_MEM_CACHE.set(url, buf);
+        if (typeof caches !== 'undefined' && !url.startsWith('blob:')) {
+          caches.open(VRM_CACHE_NAME).then(c => c.put(url, cloneForCache)).catch(() => {});
+        }
+        return buf;
+      } catch (e) {
+        lastErr = e;
+        await new Promise(r => setTimeout(r, 600 * (attempt + 1)));
+      }
+    }
+    throw lastErr || new Error('VRM fetch failed');
+  })();
+
+  VRM_INFLIGHT.set(url, job);
+  try {
+    const buf = await job;
+    return buf.slice(0);
+  } finally {
+    VRM_INFLIGHT.delete(url);
+  }
+}
+
+export function preloadHeroModel(heroId) {
+  const url = CUSTOM_VRM_URLS[heroId] || MODEL_PATHS[heroId];
+  if (url) fetchVrmBufferCached(url).catch(() => {});
+}
 
 export const CUSTOM_VRM_URLS = {};
 
@@ -256,6 +318,24 @@ function buildWeapons(hero) {
     rightWeapon.add(wristR, baseAnchor, tipAnchor);
     rightWeapon.userData.spinPart = wristR.userData.spinPart;
     leftWeapon.add(makeKiWrist());
+  } else if (hero.weaponType === 'infinity_orbs') {
+    // GOJO (JJK): Lapse-Blue Cursed Orb (Left Hand) + Reversal-Red Cursed Orb (Right Hand) + Limitless Ring!
+    function makeCursedOrb(hexCol) {
+      const g = new THREE.Group();
+      const core = new THREE.Mesh(new THREE.SphereGeometry(0.056, 12, 10), coreMat);
+      const shell = new THREE.Mesh(new THREE.SphereGeometry(0.095, 12, 10), new THREE.MeshBasicMaterial({ color: hexCol, transparent: true, opacity: 0.65, blending: THREE.AdditiveBlending, depthWrite: false }));
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.125, 0.010, 6, 18), new THREE.MeshBasicMaterial({ color: hexCol, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending, depthWrite: false }));
+      ring.rotation.x = 0.7;
+      g.add(core, shell, ring);
+      g.userData.spinPart = ring;
+      return g;
+    }
+    baseAnchor.position.set(0, -0.04, 0); tipAnchor.position.set(0, 0.16, 0);
+    const redOrb = makeCursedOrb(0xff2952);
+    const blueOrb = makeCursedOrb(0x24b8ff);
+    rightWeapon.add(redOrb, baseAnchor, tipAnchor);
+    rightWeapon.userData.spinPart = redOrb.userData.spinPart;
+    leftWeapon.add(blueOrb);
   } else if (hero.weaponType === 'kusanagi') {
     // RENJI (SASUKE): Sleek Straight Black-Lacquer Sword of Kusanagi with Chidori Lightning Edge!
     const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.020, 0.36, 8), metalMat); handle.position.y = -0.04;
@@ -351,6 +431,41 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
   );
   backHalo.add(haloOuter, haloInner);
   root.add(backHalo);
+
+  // Translucent 3D Energy Shield Barrier Dome (Visible whenever fighter has Shield / Virtual HP!)
+  const shieldDome = new THREE.Group();
+  shieldDome.position.y = 1.05;
+  const shieldCol = hero.id === 'gojo' ? 0x9b5cff : (hero.id === 'atlas' ? 0xffb84d : 0x5ceeff);
+  const shieldMat = new THREE.MeshBasicMaterial({ color: shieldCol, transparent: true, opacity: 0.24, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+  const shieldWireMat = new THREE.MeshBasicMaterial({ color: 0xd8f8ff, transparent: true, opacity: 0.44, blending: THREE.AdditiveBlending, wireframe: true, depthWrite: false });
+  const shieldShell = new THREE.Mesh(new THREE.IcosahedronGeometry(1.12, 1), shieldMat);
+  shieldShell.scale.set(0.95, 1.12, 0.95);
+  const shieldWire = new THREE.Mesh(new THREE.IcosahedronGeometry(1.15, 1), shieldWireMat);
+  shieldWire.scale.set(0.95, 1.12, 0.95);
+  const shieldBandMat = new THREE.MeshBasicMaterial({ color: shieldCol, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+  const shieldBand = new THREE.Mesh(new THREE.TorusGeometry(1.14, 0.032, 6, 28), shieldBandMat);
+  shieldBand.rotation.x = Math.PI * 0.45;
+  shieldDome.add(shieldShell, shieldWire, shieldBand);
+  shieldDome.visible = false;
+  root.add(shieldDome);
+
+  // Full-Body Hero Elemental Power Aura (8 Rising Vertical Energy Streaks for Ultimate / Awakened / Charging!)
+  const auraGroup = new THREE.Group();
+  const auraStrips = [];
+  const auraMat = new THREE.MeshBasicMaterial({ color: el.glow, transparent: true, opacity: 0.56, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+  const auraInnerMat = new THREE.MeshBasicMaterial({ color: el.color, transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+  const auraBaseRing = new THREE.Mesh(new THREE.RingGeometry(0.68, 1.12, 24).rotateX(-Math.PI / 2), auraInnerMat);
+  auraBaseRing.position.y = 0.06;
+  auraGroup.add(auraBaseRing);
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const strip = new THREE.Mesh(new THREE.ConeGeometry(0.14, 2.2, 4, 1, true), i % 2 === 0 ? auraMat : auraInnerMat);
+    strip.position.set(Math.cos(a) * 0.72, 1.05, Math.sin(a) * 0.72);
+    auraGroup.add(strip);
+    auraStrips.push({ m: strip, a, phase: i * 0.9 });
+  }
+  auraGroup.visible = false;
+  root.add(auraGroup);
 
   // Translucent 3D Crystal Ice / Geo Petrify Prison
   const icePrisonMat = new THREE.MeshBasicMaterial({ color: 0x8ef5ff, transparent: true, opacity: 0.56, side: THREE.DoubleSide, depthWrite: false });
@@ -518,7 +633,7 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
   let blinkTimer = 1.8 + Math.random() * 2.5;
   let springFrameToggle = 0;
 
-  const canAutoSheathe = hero.weaponType !== 'gauntlets' && hero.weaponType !== 'spiritswords' && hero.weaponType !== 'ki_orbs' && hero.weaponType !== 'astral_ring';
+  const canAutoSheathe = hero.weaponType !== 'gauntlets' && hero.weaponType !== 'spiritswords' && hero.weaponType !== 'ki_orbs' && hero.weaponType !== 'astral_ring' && hero.weaponType !== 'infinity_orbs';
 
   function attachWeapons(drawn) {
     if (!vrm) return;
@@ -532,9 +647,9 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
         weaponSocketR.rotation.set(-Math.PI * 0.46, 0, -Math.PI * 0.5);
         rawHandR.add(weaponSocketR);
       }
-      if (rawHandL && (hero.weaponType === 'dualblades' || hero.weaponType === 'bow' || hero.weaponType === 'gauntlets' || hero.weaponType === 'ki_orbs')) {
+      if (rawHandL && (hero.weaponType === 'dualblades' || hero.weaponType === 'bow' || hero.weaponType === 'gauntlets' || hero.weaponType === 'ki_orbs' || hero.weaponType === 'infinity_orbs')) {
         weaponSocketL.position.set(-0.05, -0.01, -0.02);
-        weaponSocketL.rotation.set(hero.weaponType === 'bow' ? 0 : ((hero.weaponType === 'gauntlets' || hero.weaponType === 'ki_orbs') ? -Math.PI * 0.46 : -0.45), hero.weaponType === 'dualblades' ? 0.35 : 0, Math.PI * 0.54);
+        weaponSocketL.rotation.set(hero.weaponType === 'bow' ? 0 : ((hero.weaponType === 'gauntlets' || hero.weaponType === 'ki_orbs' || hero.weaponType === 'infinity_orbs') ? -Math.PI * 0.46 : -0.45), hero.weaponType === 'dualblades' ? 0.35 : 0, Math.PI * 0.54);
         rawHandL.add(weaponSocketL);
       }
       if (hero.weaponType === 'bow') rightWeapon.visible = true;
@@ -560,69 +675,74 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
   const loader = createVrmLoader();
   const modelUrl = CUSTOM_VRM_URLS[hero.id] || MODEL_PATHS[hero.id] || MODEL_PATHS.kael;
 
-  loader.load(
-    modelUrl,
-    (gltf) => {
+  fetchVrmBufferCached(modelUrl)
+    .then((buf) => {
       if (disposed) return;
-      const loadedVrm = gltf.userData.vrm;
-      if (!loadedVrm) return;
+      loader.parse(
+        buf,
+        '',
+        (gltf) => {
+          if (disposed) return;
+          const loadedVrm = gltf.userData.vrm;
+          if (!loadedVrm) return;
 
-      VRMUtils.removeUnnecessaryVertices(gltf.scene);
-      VRMUtils.combineSkeletons(gltf.scene);
-      VRMUtils.rotateVRM0(loadedVrm);
+          VRMUtils.removeUnnecessaryVertices(gltf.scene);
+          VRMUtils.combineSkeletons(gltf.scene);
+          VRMUtils.rotateVRM0(loadedVrm);
 
-      const box = new THREE.Box3().setFromObject(loadedVrm.scene);
-      const rawH = Math.max(0.5, box.max.y - box.min.y);
-      const targetH = isMale ? 1.84 : (hero.id === 'selene' ? 1.67 : 1.72);
-      const sc = targetH / rawH;
-      loadedVrm.scene.scale.setScalar(sc);
-      loadedVrm.scene.position.y = -box.min.y * sc;
+          const box = new THREE.Box3().setFromObject(loadedVrm.scene);
+          const rawH = Math.max(0.5, box.max.y - box.min.y);
+          const targetH = isMale ? 1.84 : (hero.id === 'selene' ? 1.67 : 1.72);
+          const sc = targetH / rawH;
+          loadedVrm.scene.scale.setScalar(sc);
+          loadedVrm.scene.position.y = -box.min.y * sc;
 
-      // Crisp Pure Anime Rendering: ZERO muddy clothing tints, radiant MToon elemental rim-lighting!
-      loadedVrm.scene.traverse((obj) => {
-        if (obj.isMesh) {
-          obj.frustumCulled = false;
-          obj.castShadow = false;
-          obj.receiveShadow = false;
-          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-          for (const m of mats) {
-            if (!m) continue;
-            if (m.isMToonMaterial && m.parametricRimColorFactor) {
-              m.parametricRimColorFactor.setHex(el.glow);
-              m.parametricRimFresnelPowerFactor = 2.8;
-              m.parametricRimLiftFactor = 0.20;
+          // Crisp High-Clarity Anime Rendering so both players stand out razor-sharp in Solo PvP!
+          loadedVrm.scene.traverse((obj) => {
+            if (obj.isMesh) {
+              obj.frustumCulled = false;
+              obj.castShadow = false;
+              obj.receiveShadow = false;
+              const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+              for (const m of mats) {
+                if (!m) continue;
+                if (m.isMToonMaterial && m.parametricRimColorFactor) {
+                  m.parametricRimColorFactor.setHex(el.glow);
+                  m.parametricRimFresnelPowerFactor = 2.4;
+                  m.parametricRimLiftFactor = 0.28;
+                }
+              }
             }
+          });
+
+          modelHolder.add(loadedVrm.scene);
+          loadingOrb.visible = false;
+          vrm = loadedVrm;
+
+          const h = vrm.humanoid;
+          const names = [
+            'hips', 'spine', 'chest', 'upperChest', 'neck', 'head',
+            'leftShoulder', 'leftUpperArm', 'leftLowerArm', 'leftHand',
+            'rightShoulder', 'rightUpperArm', 'rightLowerArm', 'rightHand',
+            'leftUpperLeg', 'leftLowerLeg', 'leftFoot',
+            'rightUpperLeg', 'rightLowerLeg', 'rightFoot'
+          ];
+          for (const n of names) {
+            const node = h.getNormalizedBoneNode(n);
+            if (node) bones[n] = node;
           }
-        }
-      });
+          if (bones.hips) hipsBaseY = bones.hips.position.y;
 
-      modelHolder.add(loadedVrm.scene);
-      loadingOrb.visible = false;
-      vrm = loadedVrm;
-
-      const h = vrm.humanoid;
-      const names = [
-        'hips', 'spine', 'chest', 'upperChest', 'neck', 'head',
-        'leftShoulder', 'leftUpperArm', 'leftLowerArm', 'leftHand',
-        'rightShoulder', 'rightUpperArm', 'rightLowerArm', 'rightHand',
-        'leftUpperLeg', 'leftLowerLeg', 'leftFoot',
-        'rightUpperLeg', 'rightLowerLeg', 'rightFoot'
-      ];
-      for (const n of names) {
-        const node = h.getNormalizedBoneNode(n);
-        if (node) bones[n] = node;
-      }
-      if (bones.hips) hipsBaseY = bones.hips.position.y;
-
-      rawHandR = h.getRawBoneNode('rightHand');
-      rawHandL = h.getRawBoneNode('leftHand');
-      currentlyDrawn = null;
-      attachWeapons(true);
-      vrm.update(0.016);
-    },
-    undefined,
-    (err) => console.error(`Failed loading VRM ${modelUrl}:`, err)
-  );
+          rawHandR = h.getRawBoneNode('rightHand');
+          rawHandL = h.getRawBoneNode('leftHand');
+          currentlyDrawn = null;
+          attachWeapons(true);
+          vrm.update(0.016);
+        },
+        (err) => console.error(`Failed parsing VRM ${modelUrl}:`, err)
+      );
+    })
+    .catch((err) => console.error(`Failed loading VRM ${modelUrl}:`, err));
 
   // 18-Joint Smooth Pose State (VRM0 normalized: -Z FRONT, +Z BACK, -X LEFT, +X RIGHT)
   const pose = {
@@ -720,6 +840,12 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
         tRShZ = 0.10; tRArmX = 0.06; tRArmY = -0.44; tRArmZ = -0.90; tRElbowY = 0.38; tRHandZ = -0.12;
         tWRX = -Math.PI * 0.44; tWRY = -0.14; tWRZ = -Math.PI * 0.46;
         tLShZ = -0.08; tLArmX = -0.08; tLArmY = -0.44; tLArmZ = 0.94; tLElbowY = -0.92; tLHandZ = -0.22;
+      } else if (wType === 'infinity_orbs') {
+        // GOJO (JJK): Effortless Confident Jujutsu Master Stance (Relaxed Power, Blue & Red Orbs Poised!)
+        tHipsY = -0.045 + b * 0.014; tSpineX = -0.05; tSpineY = 0.26; tChestY = 0.14; tHeadY = -0.32; tHeadX = 0.04;
+        tLLegZ = -0.15; tRLegZ = 0.15; tLLegX = 0.18; tLKneeX = -0.22; tRLegX = -0.14; tRKneeX = -0.18;
+        tRArmX = -0.14; tRArmZ = -0.82; tRArmY = 0.44; tRElbowY = 1.05;
+        tLArmX = 0.08; tLArmZ = 1.02; tLArmY = -0.32; tLElbowY = -0.68;
       } else if (wType === 'ki_orbs') {
         // SOLARIS: Commanding Anime Martial-Arts Ki Master Stance (Face 100% Clear, Poised Palms at Chest/Hip!)
         tHipsY = -0.065 + b * 0.014; tSpineX = -0.08; tSpineY = 0.28; tChestY = 0.12; tHeadY = -0.36; tHeadX = 0.05;
@@ -816,8 +942,8 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
       tLLegX = 0.74; tLKneeX = -1.04; tRLegX = -0.58; tRKneeX = -0.52;
       tLArmZ = 0.86; tLArmY = 0.56; tLElbowY = -0.44;
       tRArmZ = -0.86; tRArmY = -0.56; tRElbowY = 0.44;
-    } else if (anim.startsWith('strike') || anim.startsWith('skill') || anim === 'charged_release') {
-      // ================= STUDIO 3-PHASE KEYFRAME COMBAT CLIPS (WIND-UP -> EXACT IMPACT -> FOLLOW-THROUGH!) =================
+    } else if (anim.startsWith('strike') || anim.startsWith('skill') || anim === 'charged_release' || anim === 'plunge_land' || anim === 'teleport_cast') {
+      // ================= STUDIO 3-PHASE KEYFRAME COMBAT CLIPS (STRIKES + SKILLS + PLUNGE LAND + TELEPORT CAST!) =================
       const tmp = {
         hipsX: 0, hipsY: tHipsY, hipsRotX: 0, hipsRotY: 0, hipsRotZ: 0,
         spineX: tSpineX, spineY: 0, spineZ: 0, chestX: tChestX, chestY: 0,
@@ -837,11 +963,18 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
       tLLegX = tmp.lLegX; tLLegZ = tmp.lLegZ; tLKneeX = tmp.lKneeX; tLFootX = tmp.lFootX;
       tRLegX = tmp.rLegX; tRLegZ = tmp.rLegZ; tRKneeX = tmp.rKneeX; tRFootX = tmp.rFootX;
     } else if (anim === 'burst') {
-      const lift = Math.min(1, p * 2.2);
-      tHipsY = -0.04 + Math.sin(p * Math.PI) * 0.24;
-      tSpineX = 0.18 - lift * 0.38; tChestX = 0.18 - lift * 0.32; tHeadX = -0.14 + lift * 0.20; tHeadY = 0;
-      tRArmZ = 1.08 - lift * 0.38; tRArmY = 0.44; tRElbowY = 0.26;
-      tLArmZ = -0.86 + lift * 0.38; tLArmY = -0.44; tLElbowY = -0.34;
+      // DISTINCT SIGNATURE ULTIMATE POSE PER HERO!
+      const bTmp = {
+        hipsY: tHipsY, spineX: tSpineX, spineY: tSpineY, headX: tHeadX,
+        rArmZ: tRArmZ, rArmY: tRArmY, rElbowY: tRElbowY,
+        lArmZ: tLArmZ, lArmY: tLArmY, lElbowY: tLElbowY,
+        lLegX: tLLegX, lKneeX: tLKneeX, rLegX: tRLegX, rKneeX: tRKneeX
+      };
+      evaluateBurstPose(hero.id, p, bTmp);
+      tHipsY = bTmp.hipsY; tSpineX = bTmp.spineX; tSpineY = bTmp.spineY; tHeadX = bTmp.headX; tHeadY = 0;
+      tRArmZ = bTmp.rArmZ; tRArmY = bTmp.rArmY; tRElbowY = bTmp.rElbowY;
+      tLArmZ = bTmp.lArmZ; tLArmY = bTmp.lArmY; tLElbowY = bTmp.lElbowY;
+      tLLegX = bTmp.lLegX; tLKneeX = bTmp.lKneeX; tRLegX = bTmp.rLegX; tRKneeX = bTmp.rKneeX;
     } else if (anim === 'hurt' || anim === 'stun') {
       const shake = Math.sin(time * 28) * 0.08;
       tSpineX = 0.24; tHeadX = 0.22; tHeadY = shake;
@@ -958,6 +1091,38 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
       }
     }
 
+    // 3D Energy Shield Barrier Dome on Fighter (Visible whenever fighter has active Shield / Virtual HP!)
+    const shRatio = state.shieldRatio || 0;
+    const hasShield = shRatio > 0.005 && !(state.blinkVanish > 0);
+    shieldDome.visible = hasShield;
+    if (hasShield) {
+      const pulse = 1.0 + Math.sin(time * 6.5) * 0.035;
+      shieldDome.scale.setScalar(pulse);
+      shieldShell.rotation.y = time * 0.7;
+      shieldWire.rotation.y = -time * 0.9;
+      shieldBand.rotation.z = time * 2.4;
+      shieldMat.opacity = 0.16 + Math.min(0.22, shRatio * 0.45);
+      shieldWireMat.opacity = 0.32 + Math.min(0.35, shRatio * 0.65);
+    }
+
+    // Hero Elemental Power Aura (Rising Energy Streaks during Burst, Awakened State, or Charging!)
+    const showAura = (awake || anim === 'burst' || anim === 'charging') && !(state.blinkVanish > 0);
+    auraGroup.visible = showAura;
+    if (showAura) {
+      const intensity = anim === 'burst' ? 1.35 : 1.0;
+      auraBaseRing.rotation.z = time * 2.8;
+      auraBaseRing.scale.setScalar(intensity + Math.sin(time * 8) * 0.08);
+      for (const st of auraStrips) {
+        st.a += dt * 2.6;
+        const r = 0.68 + Math.sin(time * 5 + st.phase) * 0.16;
+        const rise = ((time * 1.9 + st.phase) % 1.0);
+        st.m.position.set(Math.cos(st.a) * r, 0.35 + rise * 1.65, Math.sin(st.a) * r);
+        st.m.scale.set(0.8 + (1 - rise) * 0.5, 0.6 + rise * 1.1 * intensity, 0.8 + (1 - rise) * 0.5);
+      }
+      auraMat.opacity = (anim === 'burst' ? 0.72 : 0.48);
+      auraInnerMat.opacity = (anim === 'burst' ? 0.56 : 0.34);
+    }
+
     modelHolder.visible = !(state.blinkVanish > 0);
     backHalo.visible = !(state.blinkVanish > 0);
     if (wType === 'spiritswords' || wType === 'astral_ring') spiritFan.visible = !(state.blinkVanish > 0);
@@ -1001,6 +1166,7 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
     root,
     hero,
     update,
+    isLoaded() { return Boolean(vrm); },
     // Extension hook ready for future @pixiv/three-vrm-animation (.vrma) Motion-Capture clips!
     attachVrmaMixer(mixer) { root.userData.vrmaMixer = mixer; },
     dispose() {

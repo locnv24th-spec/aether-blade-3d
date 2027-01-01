@@ -2107,6 +2107,124 @@ export class VfxManager3D {
     });
   }
 
+  // ==================== HERO #12 GOJO SATORU (JJK) VFX: LAPSE BLUE, REVERSAL RED, LIMITLESS INFINITY & HOLLOW PURPLE ====================
+  spawnGojoBlue(centerPos, radius = 5.8, duration = 2.4) {
+    const grp = new THREE.Group();
+    grp.position.set(centerPos.x, 1.85, centerPos.z);
+    const core = new THREE.Mesh(new THREE.SphereGeometry(0.95, 18, 14), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    const blueMat = new THREE.MeshBasicMaterial({ color: 0x0f8cff, transparent: true, opacity: 0.86, blending: THREE.AdditiveBlending, depthWrite: false });
+    const shell = new THREE.Mesh(new THREE.SphereGeometry(1.75, 18, 14), blueMat);
+    const vortexMat = new THREE.MeshBasicMaterial({ color: 0x5ceeff, transparent: true, opacity: 0.82, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+    const ring1 = new THREE.Mesh(new THREE.RingGeometry(1.8, radius * 0.85, 28), vortexMat); ring1.rotation.x = Math.PI * 0.44;
+    const ring2 = new THREE.Mesh(new THREE.TorusGeometry(2.3, 0.12, 6, 24), vortexMat); ring2.rotation.y = 0.7;
+    grp.add(shell, core, ring1, ring2);
+    this.spawnMagicCircle(centerPos, 'plasma', radius, duration);
+    this.flashLight(centerPos, 0x24a8ff, 14.0, 0.5);
+    let popped = false;
+    this.addEffect(grp, duration, (p, dt) => {
+      ring1.rotation.z += dt * 9.0; ring2.rotation.x += dt * 6.5;
+      const sc = p < 0.84 ? (0.35 + Math.min(1, p * 4) * 0.75) : (1.1 - (p - 0.84) * 5.8);
+      grp.scale.setScalar(Math.max(0.05, sc));
+      if (p >= 0.88 && !popped) {
+        popped = true;
+        this.spawnPlungeShockwave(centerPos, 'plasma', radius * 1.2);
+      }
+    });
+  }
+
+  spawnGojoRed(originPos, yaw, length = 16.5) {
+    const grp = new THREE.Group();
+    grp.position.set(originPos.x, originPos.y + 1.35, originPos.z);
+    grp.rotation.y = yaw;
+    const coreMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.98, blending: THREE.AdditiveBlending, depthWrite: false });
+    const redMat = new THREE.MeshBasicMaterial({ color: 0xff1e42, transparent: true, opacity: 0.86, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+    const orb = new THREE.Mesh(new THREE.SphereGeometry(0.95, 16, 12), coreMat); orb.position.z = 1.2;
+    const orbRed = new THREE.Mesh(new THREE.SphereGeometry(1.65, 16, 12), redMat); orbRed.position.z = 1.2;
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(3.4, length, 16, 1, true), redMat);
+    cone.rotation.x = -Math.PI / 2; cone.position.z = length * 0.5 + 1.2;
+    const rings = [];
+    for (let i = 0; i < 5; i++) {
+      const r = new THREE.Mesh(new THREE.TorusGeometry(1.2 + i * 0.55, 0.12, 6, 20), redMat);
+      r.position.z = 1.8 + i * 2.6;
+      grp.add(r); rings.push(r);
+    }
+    grp.add(cone, orbRed, orb);
+    this.flashLight(originPos, 0xff2244, 16.0, 0.45);
+    this.addEffect(grp, 0.62, (p, dt) => {
+      const fade = 1 - p;
+      redMat.opacity = fade * 0.86; coreMat.opacity = fade * 0.98;
+      cone.scale.set(0.6 + p * 0.9, 1, 0.6 + p * 0.9);
+      for (const r of rings) { r.position.z += dt * 16; r.scale.setScalar(1 + p * 0.7); }
+    });
+  }
+
+  // GOJO ULTIMATE (R): INFINITE VOID COSMIC SKY + BLUE & RED FUSION -> 9-METER HOLLOW PURPLE ERASURE SPHERE!
+  spawnGojoHollowPurple(originPos, yaw, fuseDelay = 0.78, travelDur = 1.15) {
+    const grp = new THREE.Group();
+    const dx = Math.sin(yaw); const dz = Math.cos(yaw);
+    const startP = new THREE.Vector3(originPos.x + dx * 2.6, originPos.y + 3.4, originPos.z + dz * 2.6);
+    const endP = new THREE.Vector3(originPos.x + dx * 24.0, originPos.y + 3.4, originPos.z + dz * 24.0);
+
+    // Blue & Red Orbs spiraling toward each other to fuse into Hollow Purple!
+    const blueOrb = new THREE.Mesh(new THREE.SphereGeometry(1.65, 16, 12), new THREE.MeshBasicMaterial({ color: 0x1e9eff, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false }));
+    const redOrb = new THREE.Mesh(new THREE.SphereGeometry(1.65, 16, 12), new THREE.MeshBasicMaterial({ color: 0xff2248, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false }));
+    grp.add(blueOrb, redOrb);
+
+    // Colossal 9-Meter Hollow Purple Erasure Sphere!
+    const purpGrp = new THREE.Group();
+    purpGrp.position.copy(startP);
+    const pCoreMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false });
+    const pMidMat = new THREE.MeshBasicMaterial({ color: 0x9b2bff, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false });
+    const pWireMat = new THREE.MeshBasicMaterial({ color: 0xdf9cff, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, wireframe: true, depthWrite: false });
+    const pCore = new THREE.Mesh(new THREE.SphereGeometry(2.6, 20, 16), pCoreMat);
+    const pMid = new THREE.Mesh(new THREE.SphereGeometry(4.2, 20, 16), pMidMat);
+    const pWire = new THREE.Mesh(new THREE.IcosahedronGeometry(4.8, 2), pWireMat);
+    const pRing = new THREE.Mesh(new THREE.TorusGeometry(5.3, 0.22, 8, 32), pMidMat);
+    purpGrp.add(pMid, pCore, pWire, pRing);
+    purpGrp.scale.setScalar(0.1);
+    grp.add(purpGrp);
+
+    // Infinite Void White-Cyan Horizon Ring overhead!
+    this.spawnMagicCircle(originPos, 'infinity', 15.0, 2.3);
+    this.flashLight(startP, 0xb85cff, 20.0, 0.9);
+
+    let fired = false;
+    const totalDur = fuseDelay + travelDur + 0.45;
+    this.addEffect(grp, totalDur, (p, dt) => {
+      const age = p * totalDur;
+      pWire.rotation.y += dt * 6.0; pWire.rotation.x += dt * 4.0; pRing.rotation.z += dt * 8.0;
+
+      if (age < fuseDelay) {
+        const t = age / fuseDelay;
+        const sep = (1 - t) * 4.2;
+        const ang = t * Math.PI * 3.5;
+        const px = -dz, pz = dx;
+        blueOrb.position.set(startP.x + px * Math.cos(ang) * sep, startP.y + Math.sin(ang) * sep * 0.45, startP.z + pz * Math.cos(ang) * sep);
+        redOrb.position.set(startP.x - px * Math.cos(ang) * sep, startP.y - Math.sin(ang) * sep * 0.45, startP.z - pz * Math.cos(ang) * sep);
+        blueOrb.visible = true; redOrb.visible = true;
+      } else {
+        blueOrb.visible = false; redOrb.visible = false;
+        if (!fired) {
+          fired = true;
+          this.spawnPlungeShockwave(new THREE.Vector3(startP.x, 0.1, startP.z), 'infinity', 12.0);
+          this.flashLight(startP, 0xbf6bff, 24.0, 0.65);
+        }
+        const flyT = Math.min(1, (age - fuseDelay) / travelDur);
+        purpGrp.position.lerpVectors(startP, endP, flyT);
+        const fade = age < fuseDelay + travelDur ? 1.0 : Math.max(0, 1 - (age - fuseDelay - travelDur) / 0.45);
+        purpGrp.scale.setScalar((0.75 + Math.min(1, flyT * 4) * 0.35) * (0.4 + fade * 0.6));
+        pCoreMat.opacity = fade * 0.98; pMidMat.opacity = fade * 0.86; pWireMat.opacity = fade * 0.72;
+      }
+    });
+  }
+
+  // Crisp Directional Teleport Flash-Step Afterimage Trail!
+  spawnAfterimageFlash(fromPos, toPos, elementId) {
+    this.spawnTeleportBlink(fromPos, toPos, elementId, true);
+    const mid = new THREE.Vector3().lerpVectors(fromPos, toPos, 0.5);
+    this.spawnPhantomClone(mid, Math.atan2(toPos.x - fromPos.x, toPos.z - fromPos.z), elementId, 0.48);
+  }
+
   spawnHealSparks(pos, colorHex = 0x4dff9e) {
     const grp = new THREE.Group();
     grp.position.set(pos.x, pos.y + 0.12, pos.z);

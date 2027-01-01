@@ -135,6 +135,18 @@ const SKILL_CLIPS = {
     { t: 0.36, ease: 'snap', pose: { hipsY: -0.06, hipsRotY: Math.PI * 1.9, spineX: -0.28, spineY: 1.15, rArmZ: -0.08, rArmY: 1.25, rElbowY: 0.18, lArmZ: 0.18, lArmY: 0.85, lElbowY: -0.35, lLegX: 0.76, lKneeX: -0.88, rLegX: -0.58, rKneeX: -0.32 } },
     { t: 0.78, ease: 'smooth', pose: { hipsY: -0.14, hipsRotY: Math.PI * 2.0, spineX: -0.20, spineY: 0.62, rArmZ: -0.42, rArmY: 0.75, rElbowY: 0.32, lArmZ: 0.64, lArmY: 0.38, lElbowY: -0.58, lLegX: 0.52, lKneeX: -0.64, rLegX: -0.42, rKneeX: -0.28 } },
     { t: 1.00, ease: 'smooth', pose: { hipsY: -0.06, hipsRotY: Math.PI * 2.0, spineX: -0.08, spineY: 0.26, rArmZ: -0.88, rArmY: -0.38, rElbowY: 0.40, lArmZ: 0.94, lArmY: -0.36, lElbowY: -0.86, lLegX: 0.20, lKneeX: -0.26, rLegX: -0.16, rKneeX: -0.22 } }
+  ],
+  plunge_land: [
+    { t: 0.00, pose: { hipsY: 0.08, hipsRotX: -0.22, spineX: -0.48, rArmX: 0.48, rArmY: 0.62, rArmZ: -1.16, rElbowY: 0.35, lArmX: 0.26, lArmY: -0.55, lArmZ: 0.85, lElbowY: -0.72, lLegX: 0.92, lKneeX: -1.32, rLegX: -0.58, rKneeX: -0.96 } },
+    { t: 0.24, ease: 'snap', pose: { hipsY: -0.36, hipsRotX: -0.28, spineX: -0.64, rArmX: 0.56, rArmY: 0.52, rArmZ: -1.24, rElbowY: 0.24, lArmX: 0.32, lArmY: -0.68, lArmZ: 1.12, lElbowY: -0.86, lLegX: 1.04, lKneeX: -1.42, rLegX: -0.72, rKneeX: -1.12 } },
+    { t: 0.68, ease: 'smooth', pose: { hipsY: -0.30, hipsRotX: -0.20, spineX: -0.48, rArmX: 0.42, rArmY: 0.40, rArmZ: -1.10, rElbowY: 0.32, lArmX: 0.22, lArmY: -0.52, lArmZ: 1.04, lElbowY: -0.82, lLegX: 0.84, lKneeX: -1.12, rLegX: -0.56, rKneeX: -0.88 } },
+    { t: 1.00, ease: 'smooth', pose: { hipsY: -0.06, hipsRotX: -0.04, spineX: -0.08, rArmX: 0.06, rArmY: -0.38, rArmZ: -0.88, rElbowY: 0.40, lArmX: 0.02, lArmY: -0.36, lArmZ: 0.94, lElbowY: -0.86, lLegX: 0.20, lKneeX: -0.26, rLegX: -0.16, rKneeX: -0.22 } }
+  ],
+  teleport_cast: [
+    { t: 0.00, pose: { hipsY: -0.14, hipsRotX: -0.16, hipsRotY: -0.35, spineX: -0.26, spineY: -0.45, rArmX: -0.22, rArmY: 0.95, rArmZ: -0.48, rElbowY: 1.38, lArmX: -0.16, lArmY: -0.75, lArmZ: 0.72, lElbowY: -1.15, lLegX: 0.62, lKneeX: -0.88, rLegX: -0.54, rKneeX: -0.42 } },
+    { t: 0.35, ease: 'snap', pose: { hipsY: -0.24, hipsRotX: -0.34, hipsRotY: 0.42, spineX: -0.48, spineY: 0.56, rArmX: 0.12, rArmY: 1.24, rArmZ: -0.18, rElbowY: 0.28, lArmX: -0.26, lArmY: 0.85, lArmZ: 0.56, lElbowY: -0.48, lLegX: 0.82, lKneeX: -1.06, rLegX: -0.74, rKneeX: -0.48 } },
+    { t: 0.75, ease: 'smooth', pose: { hipsY: -0.16, hipsRotX: -0.18, hipsRotY: 0.24, spineX: -0.28, spineY: 0.32, rArmX: 0.08, rArmY: 0.68, rArmZ: -0.52, rElbowY: 0.42, lArmX: -0.12, lArmY: 0.42, lArmZ: 0.78, lElbowY: -0.68, lLegX: 0.48, lKneeX: -0.62, rLegX: -0.42, rKneeX: -0.34 } },
+    { t: 1.00, ease: 'smooth', pose: { hipsY: -0.06, hipsRotX: -0.04, hipsRotY: 0.0, spineX: -0.08, spineY: 0.24, rArmX: 0.05, rArmY: -0.38, rArmZ: -0.88, rElbowY: 0.40, lArmX: 0.02, lArmY: -0.36, lArmZ: 0.94, lElbowY: -0.86, lLegX: 0.20, lKneeX: -0.26, rLegX: -0.16, rKneeX: -0.22 } }
   ]
 };
 
@@ -171,11 +183,53 @@ const KI_MASTER_STRIKE_CLIPS = {
   ]
 };
 
+export function evaluateBurstPose(heroId, p, outPose) {
+  const lift = Math.min(1, p * 2.2);
+  const snap = Math.max(0, Math.min(1, (p - 0.35) / 0.35));
+  if (heroId === 'solaris') {
+    outPose.hipsY = 0.26 + Math.sin(p * Math.PI) * 0.18;
+    outPose.spineX = 0.22 - snap * 0.52; outPose.headX = -0.28 + snap * 0.36;
+    outPose.rArmZ = 1.48 - snap * 1.56; outPose.rArmY = 0.18 + snap * 1.15; outPose.rElbowY = 0.14;
+    outPose.lArmZ = -1.48 + snap * 1.56; outPose.lArmY = -0.18 - snap * 1.15; outPose.lElbowY = -0.14;
+  } else if (heroId === 'gojo') {
+    outPose.hipsY = 0.22 + Math.sin(p * Math.PI) * 0.14;
+    outPose.spineX = 0.10 - snap * 0.28; outPose.spineY = -0.32 + snap * 0.42;
+    outPose.rArmZ = -0.35 + snap * 0.30; outPose.rArmY = 1.18 + snap * 0.28; outPose.rElbowY = 1.38 - snap * 1.32;
+    outPose.lArmZ = 0.85 - snap * 0.80; outPose.lArmY = -0.45 - snap * 0.95; outPose.lElbowY = -0.95 + snap * 0.88;
+  } else if (heroId === 'renji') {
+    outPose.hipsY = -0.06 + snap * 0.18;
+    outPose.spineX = -0.18 + snap * 0.42; outPose.headX = 0.18 - snap * 0.36;
+    outPose.rArmZ = -0.58 + snap * 0.92; outPose.rArmY = 0.88 - snap * 1.52; outPose.rElbowY = 1.25 - snap * 1.05;
+    outPose.lArmZ = 0.58 - snap * 0.92; outPose.lArmY = -0.88 + snap * 1.52; outPose.lElbowY = -1.25 + snap * 1.05;
+  } else if (heroId === 'raijin' || heroId === 'kuro') {
+    outPose.hipsY = -0.26 + snap * 0.16; outPose.spineX = -0.38; outPose.spineY = -0.88 + snap * 1.85;
+    outPose.lLegX = 0.82; outPose.lKneeX = -1.10; outPose.rLegX = -0.64; outPose.rKneeX = -0.48;
+    outPose.rArmZ = -0.64 + snap * 0.82; outPose.rArmY = -1.15 + snap * 2.45; outPose.rElbowY = 0.65 - snap * 0.45;
+    outPose.lArmZ = 0.72; outPose.lArmY = 0.65 - snap * 1.20; outPose.lElbowY = -0.92;
+  } else if (heroId === 'selene' || heroId === 'aurelia' || heroId === 'chronos') {
+    outPose.hipsY = 0.32 + Math.sin(p * Math.PI) * 0.18;
+    outPose.spineX = 0.16; outPose.headX = -0.10;
+    outPose.rArmZ = -0.12 + lift * 0.55; outPose.rArmY = -0.42; outPose.rElbowY = 0.22;
+    outPose.lArmZ = 0.12 - lift * 0.55; outPose.lArmY = 0.42; outPose.lElbowY = -0.22;
+    outPose.lLegX = 0.28; outPose.lKneeX = -0.58; outPose.rLegX = -0.12; outPose.rKneeX = -0.34;
+  } else if (heroId === 'atlas') {
+    outPose.hipsY = 0.18 - snap * 0.48; outPose.spineX = 0.26 - snap * 0.86;
+    outPose.rArmZ = 1.25 - snap * 2.38; outPose.rArmY = 0.32; outPose.rElbowY = 0.42;
+    outPose.lArmZ = -1.25 + snap * 2.38; outPose.lArmY = -0.32; outPose.lElbowY = -0.42;
+    outPose.lLegX = 0.45 + snap * 0.52; outPose.lKneeX = -0.65 - snap * 0.72;
+  } else {
+    outPose.hipsY = -0.02 + Math.sin(p * Math.PI) * 0.22;
+    outPose.spineX = 0.20 - snap * 0.44; outPose.spineY = -0.34 + snap * 0.72;
+    outPose.rArmZ = 1.28 - snap * 1.95; outPose.rArmY = 0.48; outPose.rElbowY = 0.20;
+    outPose.lArmZ = 0.65; outPose.lArmY = -0.55; outPose.lElbowY = -0.82;
+  }
+}
+
 export function evaluateCombatClip(anim, wType, p, outPose) {
   if (anim.startsWith('strike')) {
     const bank =
       wType === 'ki_orbs' ? KI_MASTER_STRIKE_CLIPS :
-      wType === 'gauntlets' ? BRAWLER_STRIKE_CLIPS :
+      (wType === 'gauntlets' || wType === 'infinity_orbs') ? BRAWLER_STRIKE_CLIPS :
       ((wType === 'bow' || wType === 'spiritswords' || wType === 'astral_ring') ? RANGED_STRIKE_CLIPS : MELEE_STRIKE_CLIPS);
     const clip = bank[anim] || MELEE_STRIKE_CLIPS.strike1;
     sampleKeyframeTrack(clip, p, outPose);

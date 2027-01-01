@@ -45,6 +45,10 @@ export const ELEMENTS = {
   cosmos: {
     id: 'cosmos', label: 'TINH KHÔNG', hex: '#48b8ff', lightHex: '#d4fcff', darkHex: '#0b1845',
     color: 0x3b82f6, glow: 0x78f0ff, skyTop: 0x04091f, skyMid: 0x1d3a8a, skyHorizon: 0x68d4ff
+  },
+  infinity: {
+    id: 'infinity', label: 'VÔ HẠN', hex: '#9f4dff', lightHex: '#a8e6ff', darkHex: '#150830',
+    color: 0x8b3dff, glow: 0x70d8ff, skyTop: 0x050214, skyMid: 0x2a1466, skyHorizon: 0x6ecbff
   }
 };
 
@@ -67,7 +71,7 @@ export const HEROES = {
     skills: [
       { key: 'U', slot: 0, id: 'flame_chain', name: 'Hỏa Ảnh Liên Trảm', short: 'Hỏa Ấn', desc: 'Lướt chém chữ X tích Hỏa Ấn (tối đa 3). Đủ 3 Ấn kích hoạt Ảnh Ảo Hỏa chém đòn thứ 2!', cd: 7.0, energyGain: 19, dmgMult: 1.62, range: 6.2, dashDist: 5.4, castTime: 0.32, type: 'pyro_cross_rush', stun: 0.30, knockback: 2.2 },
       { key: 'I', slot: 1, id: 'solar_fissure', name: 'Nhật Luân Phá Địa', short: 'Địa Chấn', desc: 'Bổ Trọng Kiếm tạo khe nứt dung nham kích nổ 3 cột lửa liên hoàn phía trước mặt.', cd: 10.0, energyGain: 23, dmgMult: 2.02, range: 9.2, radius: 3.2, castTime: 0.38, type: 'pyro_fissure', stun: 0.56, knockback: 3.8 },
-      { key: 'O', slot: 2, id: 'blazing_aegis', name: 'Hỏa Giáp Càn Khôn', short: 'Khiên Hỏa', desc: 'Bộc phát vòng sóng lửa đẩy lùi địch gần, nhận Khiên Hỏa 15% HP và hồi 6% HP.', cd: 12.0, energyGain: 18, dmgMult: 1.32, range: 5.4, radius: 5.4, castTime: 0.28, type: 'pyro_aegis', shieldPct: 0.15, healPct: 0.06, stun: 0.36, knockback: 4.8 },
+      { key: 'O', slot: 2, id: 'blazing_aegis', name: 'Hỏa Vực Thiêu Đốt', short: 'Hỏa Vực', desc: 'Tạo Khiên Hỏa 16% HP, hất văng kẻ áp sát và để lại Vòng Lửa Hộ Thể đốt cháy địch xung quanh trong 3.5s!', cd: 12.0, energyGain: 18, dmgMult: 1.32, range: 5.4, radius: 5.4, castTime: 0.28, type: 'pyro_aegis', shieldPct: 0.16, healPct: 0.05, stun: 0.36, knockback: 4.8 },
       { key: 'R', slot: 3, id: 'dawn_phoenix', name: 'Thiên Hỏa Cự Kiếm', short: 'CỰ KIẾM', desc: 'Triệu hồi Cự Kiếm Mặt Trời 14m giáng từ trời tạo Vùng Dung Nham 6s + cường hóa Sóng Lửa 10s!', cd: 22.0, energyCost: 100, dmgMult: 3.35, range: 18.0, radius: 4.8, castTime: 0.88, type: 'burst_phoenix_flight', buffDuration: 10.0, stun: 0.85, knockback: 5.5 }
     ]
   },
@@ -101,8 +105,8 @@ export const HEROES = {
     archetype: 'Xạ thủ Cung Băng · Kiểm soát cự ly & Đóng Băng',
     description: 'Cung thủ Băng hệ phong cách Ganyu — bắn chuỗi tên băng thanh thoát, lộn thả Hoa Băng, bắn Laser Pha Lê và Tuyệt Đối Linh Độ.',
     stats: {
-      maxHp: 3500, atk: 200, moveSpeed: 7.8, jumpPower: 11.8, attackRange: 13.2, rangedBasic: true, lifesteal: 0.07,
-      comboCadence: [0.28, 0.30, 0.32, 0.38], comboMult: [0.76, 0.88, 1.02, 1.34]
+      maxHp: 3280, atk: 168, moveSpeed: 7.7, jumpPower: 11.8, attackRange: 13.0, rangedBasic: true, lifesteal: 0.06,
+      comboCadence: [0.30, 0.32, 0.34, 0.40], comboMult: [0.66, 0.74, 0.86, 1.12]
     },
     palette: {
       hair: 0xdff5ff, hairAccent: 0x57dbff, eyes: '#38d3ff', skin: 0xfff0e6,
@@ -160,7 +164,7 @@ export const HEROES = {
     skills: [
       { key: 'U', slot: 0, id: 'void_iaido', name: 'Cư Hợp Thiểm Trảm', short: 'Cư Hợp', desc: 'Rút Thái Đao lướt xuyên qua mục tiêu trong nháy mắt để lại vệt chém Hư Không đỏ thẫm!', cd: 7.0, energyGain: 20, dmgMult: 1.68, range: 9.5, dashDist: 8.6, castTime: 0.26, type: 'void_iaido_dash', stun: 0.34, knockback: 2.0 },
       { key: 'I', slot: 1, id: 'void_wave', name: 'Huyết Ảnh Kiếm Khí', short: 'Sóng Kiếm', desc: 'Vung Thái Đao phóng 2 làn Sóng Kiếm Vây Cá Mập lướt sát mặt đất cắt xuyên 16m phía trước.', cd: 10.0, energyGain: 23, dmgMult: 1.96, range: 16.0, speed: 28.0, castTime: 0.32, type: 'void_crescent_wave', stun: 0.45, knockback: 3.0 },
-      { key: 'O', slot: 2, id: 'void_counter', name: 'Vô Hình Phản Trảm', short: 'Phản Trảm', desc: 'Bật kết giới Hư Không nhận Khiên 16% HP, hồi 6% HP và nổ sóng kiếm đẩy lùi kẻ áp sát.', cd: 12.0, energyGain: 19, dmgMult: 1.48, range: 5.8, radius: 5.8, castTime: 0.26, type: 'void_counter_stance', shieldPct: 0.16, healPct: 0.06, stun: 0.48, knockback: 4.5 },
+      { key: 'O', slot: 2, id: 'void_counter', name: 'Cư Hợp Phản Kích', short: 'Phản Kích', desc: 'Bật thế tụ kiếm Hư Không nhận Khiên 14% HP — lập tức dịch chuyển ra sau lưng kẻ địch chém Phản Trảm Hư Không chí mạng!', cd: 11.5, energyGain: 19, dmgMult: 1.62, range: 11.5, radius: 5.4, castTime: 0.28, type: 'void_counter_stance', shieldPct: 0.14, stun: 0.52, knockback: 3.4 },
       { key: 'R', slot: 3, id: 'void_cleave', name: 'Xé Rách Hư Không', short: 'XÉ KHÔNG', desc: 'Chém 1 nhát xé rách không gian 16m — Cánh Tay Susanoo khổng lồ cầm Đại Kiếm 18m thò ra từ vết xé quét ngang toàn đấu trường!', cd: 22.0, energyCost: 100, dmgMult: 3.50, range: 20.0, radius: 11.0, castTime: 1.00, type: 'burst_rift_susanoo', buffDuration: 8.0, stun: 1.00, knockback: 6.2 }
     ]
   },
@@ -171,8 +175,8 @@ export const HEROES = {
     archetype: 'Ngự Kiếm Sư Tầm Trung · 6 Phi Kiếm Bay Quanh Người & Vạn Kiếm Quy Tông',
     description: 'Kiếm tiên điều khiển 6 thanh Phi Kiếm Quang hệ lơ lửng sau lưng — đánh thường phóng kiếm bay siêu mượt, giam địch bằng Kiếm Trận và gọi Vạn Kiếm Quy Tông 20m!',
     stats: {
-      maxHp: 3580, atk: 204, moveSpeed: 7.9, jumpPower: 12.0, attackRange: 13.5, rangedBasic: true, lifesteal: 0.07,
-      comboCadence: [0.25, 0.27, 0.29, 0.36], comboMult: [0.76, 0.88, 1.04, 1.36]
+      maxHp: 3320, atk: 170, moveSpeed: 7.8, jumpPower: 12.0, attackRange: 13.2, rangedBasic: true, lifesteal: 0.06,
+      comboCadence: [0.28, 0.30, 0.32, 0.38], comboMult: [0.66, 0.74, 0.86, 1.14]
     },
     palette: {
       hair: 0xf4f7ff, hairAccent: 0xffd54f, eyes: '#ffcb3d', skin: 0xfff0e6,
@@ -183,7 +187,7 @@ export const HEROES = {
     skills: [
       { key: 'U', slot: 0, id: 'light_volley', name: 'Lưu Quang Kiếm Trận', short: '6 Phi Kiếm', desc: 'Phóng đồng loạt 6 thanh Phi Kiếm ánh sáng truy đuổi đâm thẳng vào mục tiêu!', cd: 7.0, energyGain: 20, dmgMult: 1.64, range: 16.5, speed: 30.0, castTime: 0.28, type: 'light_homing_swords', stun: 0.36, knockback: 2.2 },
       { key: 'I', slot: 1, id: 'light_cage', name: 'Thiên Kiếm Trói Hồn', short: 'Kiếm Giam', desc: 'Giáng 8 thanh Quang Kiếm vây tròn khóa cứng vị trí địch từ xa rồi phát nổ ánh sáng.', cd: 10.0, energyGain: 23, dmgMult: 1.94, range: 15.0, radius: 4.8, castTime: 0.34, type: 'light_sword_cage', stun: 0.72, knockback: 1.8 },
-      { key: 'O', slot: 2, id: 'light_aegis', name: 'Hộ Thân Kiếm Vực', short: 'Kiếm Vực', desc: 'Xoay tròn 6 Phi Kiếm tạo lá chắn 15% HP, hồi 9% HP và đẩy văng kẻ tiếp cận.', cd: 12.0, energyGain: 18, dmgMult: 1.38, range: 5.6, radius: 5.6, castTime: 0.26, type: 'light_blade_aegis', shieldPct: 0.15, healPct: 0.09, stun: 0.38, knockback: 4.8 },
+      { key: 'O', slot: 2, id: 'light_aegis', name: 'Lục Kiếm Hộ Chủ', short: 'Kiếm Hộ', desc: 'Triệu hồi Khiên Quang 14% HP và kích hoạt 3 loạt Phi Kiếm Tự Động truy kích bắn liên tiếp kẻ địch trong 2.4s!', cd: 12.0, energyGain: 18, dmgMult: 1.46, range: 14.5, radius: 5.4, castTime: 0.26, type: 'light_blade_aegis', shieldPct: 0.14, healPct: 0.05, stun: 0.32, knockback: 2.2 },
       { key: 'R', slot: 3, id: 'myriad_swords', name: 'Vạn Kiếm Quy Tông', short: 'VẠN KIẾM', desc: 'Mở Pháp Trận Hoàng Kim 20m trên trời trút 36 thanh Cự Kiếm Ánh Sáng nát mặt đất!', cd: 22.0, energyCost: 100, dmgMult: 3.38, range: 17.5, radius: 8.5, castTime: 0.88, type: 'burst_myriad_swords', buffDuration: 8.0, stun: 0.90, knockback: 4.6 }
     ]
   },
@@ -229,7 +233,7 @@ export const HEROES = {
     skills: [
       { key: 'U', slot: 0, id: 'blood_dash', name: 'Huyết Ảnh Xuyên Tâm', short: 'Huyết Lướt', desc: 'Hóa sương đỏ lướt xuyên qua mục tiêu chém chí mạng và Hút Máu hồi 6% HP!', cd: 7.0, energyGain: 19, dmgMult: 1.62, range: 8.8, dashDist: 7.8, castTime: 0.26, type: 'blood_phantom_dash', lifestealPct: 0.06, stun: 0.34, knockback: 2.0 },
       { key: 'I', slot: 1, id: 'blood_spin', name: 'Huyết Nguyệt Toàn Trảm', short: 'Liêm Xoáy', desc: 'Quét Lưỡi Hái 360° kéo địch lại gần, gây sát thương lớn và Hút Máu 8% HP!', cd: 10.0, energyGain: 23, dmgMult: 1.96, range: 6.2, radius: 6.0, castTime: 0.34, type: 'blood_reaper_spin', lifestealPct: 0.08, stun: 0.56, knockback: -2.2 },
-      { key: 'O', slot: 2, id: 'blood_mist', name: 'U Linh Huyễn Bộ', short: 'Sương Máu', desc: 'Hóa sương máu bất khả xâm phạm 0.9s, nhận Khiên 14% HP và hồi 7% HP!', cd: 12.0, energyGain: 18, dmgMult: 1.38, range: 5.5, radius: 5.5, castTime: 0.24, type: 'blood_mist_veil', shieldPct: 0.14, healPct: 0.07, stun: 0.35, knockback: 4.0 },
+      { key: 'O', slot: 2, id: 'blood_mist', name: 'Huyết Vụ Tàng Hình', short: 'Tàng Hình', desc: 'Hóa sương máu tàng hình bất khả xâm phạm 1.1s, tăng 40% tốc chạy lướt thoát hiểm và hồi 9% HP (không cần khiên)!', cd: 11.5, energyGain: 18, dmgMult: 1.25, range: 5.5, radius: 5.5, castTime: 0.24, type: 'blood_mist_veil', healPct: 0.09, stun: 0.30, knockback: 3.0 },
       { key: 'R', slot: 3, id: 'blood_moon', name: 'Huyết Nguyệt Phán Xét', short: 'TRĂNG ĐỎ', desc: 'Nâng Trăng Đỏ Khổng Lồ 18m trên trời, quét Đại Lưỡi Hái 16m xuyên chiến trường và Hút Máu 18% HP!', cd: 22.0, energyCost: 100, dmgMult: 3.42, range: 16.5, radius: 9.0, castTime: 0.90, type: 'burst_blood_moon', lifestealPct: 0.18, buffDuration: 8.0, stun: 0.92, knockback: 5.0 }
     ]
   },
@@ -241,8 +245,8 @@ export const HEROES = {
     archetype: 'Chuyên Chưởng Pháp Khí Công · Quang Pháo 18m & Nguyên Khí Cầu Khổng Lồ',
     description: 'Bậc thầy chưởng pháp năng lượng — đánh thường bắn liên hoàn Quả Cầu Khí Công, phóng Quang Pháo dài 18m và ngưng tụ Nguyên Khí Cầu khổng lồ 10m ném hủy diệt đấu trường!',
     stats: {
-      maxHp: 3680, atk: 208, moveSpeed: 8.0, jumpPower: 12.6, attackRange: 14.5, rangedBasic: true, lifesteal: 0.08,
-      comboCadence: [0.24, 0.26, 0.28, 0.36], comboMult: [0.76, 0.88, 1.04, 1.38]
+      maxHp: 3380, atk: 172, moveSpeed: 7.9, jumpPower: 12.4, attackRange: 13.8, rangedBasic: true, lifesteal: 0.06,
+      comboCadence: [0.27, 0.29, 0.31, 0.38], comboMult: [0.66, 0.75, 0.88, 1.16]
     },
     palette: {
       hair: 0x10284a, hairAccent: 0x4de8ff, eyes: '#42e8ff', skin: 0xffe4ce,
@@ -253,7 +257,7 @@ export const HEROES = {
     skills: [
       { key: 'U', slot: 0, id: 'ki_barrage', name: 'Liên Hoàn Khí Đạn', short: 'Khí Đạn', desc: 'Tung chưởng hai tay liên tiếp bắn 5 Quả Cầu Năng Lượng xoáy rực sáng hình quạt về phía địch!', cd: 7.0, energyGain: 20, dmgMult: 1.72, range: 17.0, speed: 30.0, castTime: 0.28, type: 'ki_barrage', stun: 0.34, knockback: 2.2 },
       { key: 'I', slot: 1, id: 'ki_beam', name: 'Thái Dương Quang Pháo', short: 'Quang Pháo', desc: 'Chập hai tay gồng khí bắn Tia Chưởng Quang Pháo khổng lồ dài 18m xuyên thẳng đấu trường!', cd: 10.0, energyGain: 24, dmgMult: 2.08, range: 18.5, castTime: 0.38, type: 'ki_beam', stun: 0.65, knockback: 5.2 },
-      { key: 'O', slot: 2, id: 'ki_barrier', name: 'Hộ Thể Khí Thuẫn', short: 'Khí Thuẫn', desc: 'Bộc phát vòng sóng khí công 360° đẩy văng kẻ áp sát, nhận Khiên 16% HP và hồi 7% HP.', cd: 12.0, energyGain: 19, dmgMult: 1.38, range: 6.0, radius: 6.0, castTime: 0.26, type: 'ki_barrier', shieldPct: 0.16, healPct: 0.07, stun: 0.42, knockback: 5.4 },
+      { key: 'O', slot: 2, id: 'ki_barrier', name: 'Thuấn Thân Khí Công', short: 'Thuấn Thân', desc: 'Dịch chuyển tức thời lùi 7m tạo khoảng cách an toàn (kiểu Goku), nhận Khiên Khí 14% HP và bắn 1 Quả Cầu Đẩy Lùi!', cd: 11.5, energyGain: 19, dmgMult: 1.42, range: 12.0, radius: 5.0, castTime: 0.24, type: 'ki_barrier', shieldPct: 0.14, healPct: 0.05, stun: 0.36, knockback: 4.8 },
       { key: 'R', slot: 3, id: 'spirit_bomb', name: 'Nguyên Khí Cầu Khổng Lồ', short: 'KHÍ CẦU', desc: 'Bay lên ngưng tụ Quả Cầu Năng Lượng khổng lồ 10m hút ánh sáng khắp đấu trường rồi ném thẳng vào kẻ địch kích nổ 18m!', cd: 22.0, energyCost: 100, dmgMult: 3.55, range: 20.0, radius: 11.5, castTime: 1.15, type: 'burst_spirit_bomb', buffDuration: 8.0, stun: 1.05, knockback: 6.4 }
     ]
   },
@@ -287,8 +291,8 @@ export const HEROES = {
     archetype: 'Pháp Sư Thời Không (Sáng Tạo) · Hố Đen Hút, Nghịch Chuyển Hồi Máu & Siêu Tân Tinh',
     description: 'Chiến thần tinh vân điều khiển không gian và thời gian — triệu hồi Hố Đen hút mục tiêu, Nghịch Chuyển Thời Gian hồi máu & giảm hồi chiêu, và kích nổ Tinh Vân Siêu Tân Tinh 18m!',
     stats: {
-      maxHp: 3600, atk: 204, moveSpeed: 8.0, jumpPower: 12.2, attackRange: 14.0, rangedBasic: true, lifesteal: 0.09,
-      comboCadence: [0.26, 0.28, 0.30, 0.37], comboMult: [0.76, 0.88, 1.04, 1.36]
+      maxHp: 3320, atk: 168, moveSpeed: 7.9, jumpPower: 12.2, attackRange: 13.5, rangedBasic: true, lifesteal: 0.07,
+      comboCadence: [0.28, 0.30, 0.32, 0.39], comboMult: [0.66, 0.74, 0.86, 1.14]
     },
     palette: {
       hair: 0xdbeeff, hairAccent: 0x52d4ff, eyes: '#5ce8ff', skin: 0xfff2ea,
@@ -302,10 +306,34 @@ export const HEROES = {
       { key: 'O', slot: 2, id: 'cosmos_time_slice', name: 'Lưỡi Hái Thời Không', short: 'Cắt Không', desc: 'Rạch 3 đường không gian cắt chéo tại vị trí địch, gây sát thương lớn và làm chậm 45% trong 2.5s!', cd: 9.5, energyGain: 22, dmgMult: 1.92, range: 15.5, radius: 4.8, castTime: 0.32, type: 'cosmos_time_slice', stun: 0.45, knockback: 2.2 },
       { key: 'R', slot: 3, id: 'cosmos_supernova', name: 'Tinh Vân Siêu Tân Tinh', short: 'TÂN TINH', desc: 'Mở Vòm Ngân Hà 18m xoay hành tinh trên trời, đóng băng thời gian địch 1.2s rồi nổ Siêu Tân Tinh hủy diệt!', cd: 22.0, energyCost: 100, dmgMult: 3.44, range: 18.0, radius: 11.0, castTime: 0.95, type: 'burst_supernova', buffDuration: 8.0, stun: 1.00, knockback: 5.4 }
     ]
+  },
+
+  // ==================== HERO #12: GOJO SATORU (JUJUTSU KAISEN — LIMITLESS!) ====================
+  gojo: {
+    id: 'gojo', name: 'Gojo', title: 'Vô Hạ Hạn Chú Thuật Sư', element: 'infinity', gender: 'male',
+    weaponType: 'infinity_orbs', weaponName: 'Lục Nhãn · Vô Hạ Hạn',
+    archetype: 'Chú Thuật Sư Toàn Năng (JJK) · Thương (Hút), Hách (Đẩy), Vô Hạ Hạn & Hư Thức: Tử!',
+    description: 'Chú thuật sư mạnh nhất sở hữu Lục Nhãn & Vô Hạ Hạn — thể thuật Chú Lực cực mạnh, quả cầu Thương hút trọng lực, Hách thổi bay phá khiên, kết giới Vô Hạ Hạn và Lãnh Địa Vô Lượng Không Xứ + Hư Thức: Tử!',
+    stats: {
+      maxHp: 3860, atk: 208, moveSpeed: 8.3, jumpPower: 12.6, attackRange: 3.9, rangedBasic: false, lifesteal: 0.10,
+      comboCadence: [0.24, 0.26, 0.28, 0.35], comboMult: [0.80, 0.92, 1.08, 1.44]
+    },
+    palette: {
+      hair: 0xf0f4ff, hairAccent: 0x6ce8ff, eyes: '#5ceeff', skin: 0xffe8dc,
+      outfitPrimary: 0x0e101c, outfitSecondary: 0x1c2240, shirt: 0x14182b, trim: 0x6ce8ff, cape: 0x1b1542,
+      weaponPrimary: 0x249eff, weaponGlow: 0xa855ff
+    },
+    avatarTitle: 'Vô Lượng Không Xứ · Hư Thức Tử',
+    skills: [
+      { key: 'U', slot: 0, id: 'gojo_blue', name: 'Thuật Thức: THƯƠNG (Blue)', short: 'THƯƠNG', desc: 'Tạo Quả Cầu Xanh Lam Hút Trọng Lực kéo mạnh đối thủ về tâm rồi bóp nổ gây choáng!', cd: 7.5, energyGain: 21, dmgMult: 1.72, range: 14.5, radius: 5.8, castTime: 0.28, type: 'gojo_blue', stun: 0.56, knockback: -3.6 },
+      { key: 'I', slot: 1, id: 'gojo_red', name: 'Thuật Thức: HÁCH (Red)', short: 'HÁCH', desc: 'Ngưng tụ điểm Đỏ Rực đầu ngón tay bắn Sóng Đẩy Đỏ 16m thổi bay đối thủ văng xa và phá vỡ Khiên!', cd: 9.5, energyGain: 23, dmgMult: 1.98, range: 16.5, castTime: 0.32, type: 'gojo_red', stun: 0.62, knockback: 7.2 },
+      { key: 'O', slot: 2, id: 'gojo_infinity', name: 'Vô Hạ Hạn (Infinity)', short: 'VÔ HẠN', desc: 'Bật Lồng Kết Giới Vô Hạ Hạn nhận Khiên 22% HP, miễn choáng 2.5s và làm chậm 50% mọi kẻ tiếp cận trong 3.5s!', cd: 12.5, energyGain: 19, dmgMult: 1.35, range: 6.2, radius: 6.2, castTime: 0.26, type: 'gojo_infinity', shieldPct: 0.22, healPct: 0.05, stun: 0.38, knockback: 4.5 },
+      { key: 'R', slot: 3, id: 'gojo_purple', name: 'Vô Lượng Không Xứ · Hư Thức Tử', short: 'HƯ THỨC TỬ', desc: 'Mở Lãnh Địa Vô Lượng Không Xứ đóng băng ý thức địch 1.5s rồi hợp nhất Thương + Hách bắn Quả Cầu Tím HƯ THỨC: TỬ 9m xuyên nát đấu trường!', cd: 23.0, energyCost: 100, dmgMult: 3.58, range: 22.0, radius: 11.5, castTime: 1.15, type: 'burst_gojo_purple', buffDuration: 9.0, stun: 1.10, knockback: 6.8 }
+    ]
   }
 };
 
-export const HERO_LIST = ['kael', 'raijin', 'selene', 'sylph', 'kuro', 'aurelia', 'atlas', 'nyx', 'solaris', 'renji', 'chronos'];
+export const HERO_LIST = ['kael', 'raijin', 'selene', 'sylph', 'kuro', 'aurelia', 'atlas', 'nyx', 'solaris', 'renji', 'chronos', 'gojo'];
 
 // 10-Floor AI Ascension Tower Challenge (Leo Tháp 3D!)
 export const TOWER_FLOORS = [
