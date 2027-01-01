@@ -21,7 +21,7 @@ const MODEL_PATHS = {
   solaris: 'models/solaris.vrm?v=12',
   renji: 'models/renji.vrm?v=10',
   chronos: 'models/chronos.vrm?v=10',
-  gojo: 'models/gojo.vrm?v=15'
+  gojo: 'models/raijin.vrm?v=16'
 };
 
 // ---------- High-Speed Persistent Cache API + In-Memory VRM Buffer Loader (Eliminates Online Model Load Failures!) ----------
@@ -251,33 +251,33 @@ function recolorVrmTexture(srcTex, mode) {
   return out;
 }
 
-// ---------- SHINJUKU GOJO REAL-SKINNED-MESH 3D SCULPTOR & 3D-SPACE TEXTURE BAKER ----------
-// Directly sculpts bone-weighted bind-pose vertices BEFORE rotateVRM0 (-Z = front, +Z = back, +Y = up):
-// - Muscular V-taper + tight black short-sleeve compression shirt with pecs, 6-pack abs, scoop neck & bare muscular arms
-// - 100% bone-weighted baggy billowing light-grey Hakama pants + dark-navy obi sash with belt loops + fitted ankle cuffs
-// - Low-cut black martial-arts slip-on flat shoes with thin white soles & bare ankles
-// - Fluffy spiky swept-up silver-white Gojo hair (real VRoid strands, ZERO glued fake cones/tubes!)
+// ---------- SHINJUKU GOJO ADULT M00 3D SCULPTOR & ANATOMICAL TEXTURE BAKER ----------
+// Uses true adult male M00 VRM base (114 individual hair locks + 10 SpringBone physics chains + full bare male body):
+// - Hides loose hoodie Tops mesh; bakes sleek matte-black short-sleeve compression shirt directly onto anatomical Body_00_SKIN
+//   (soft natural MAPPA-anime chest/ab shading, NO harsh grid lines, real 3D bare muscular biceps/forearms/collarbones/ankles!)
+// - Chiseled sharp adult JJK male jawline + narrow Six Eyes + silver-white lashes/brows + 1:8 tall 1.96m proportions
+// - 114-lock fluffy bangs-down silver-white JJK hair (real Pixiv strands + full-rate SpringBone physics!)
+// - Physically-correct vertical gravity-draped ash-grey Hakama pants (ZERO stiff sideways sail!) + navy obi sash & live-swaying bow
 function sampleVrmSkinRGB() {
-  // Exact warm anime peach skin matching Gojo's recolored Face_00_SKIN & Body_00_SKIN (#f6cfb8)!
+  // Warm healthy anime peach skin matching @neverwho_art & JJK anime (#f6cfb8)
   return [246, 207, 184];
 }
 
-function bakeShinjukuGojoTexture(geo, idxStart, idxCount, srcTex, role, skinRGB) {
-  const posAttr = geo.attributes.position;
-  const uvAttr = geo.attributes.uv;
-  if (!posAttr || !uvAttr) return null;
+// Rasterize one or more primitive groups onto a single 512x512 3D-space UV canvas texture with 2px seam dilation
+function bakeShinjukuGojoMultiPrimTexture(primList, srcTex, role, skinRGB) {
+  if (!primList || primList.length === 0) return null;
   const W = 512, H = 512;
   const c = document.createElement('canvas');
   c.width = W; c.height = H;
   const ctx = c.getContext('2d');
 
-  // Seed background cleanly so unpainted UV margin pixels never show black seams
-  if (role === 'tops') {
-    ctx.fillStyle = '#252832';
+  const [sr, sg, sb] = skinRGB;
+  if (role === 'body_skin') {
+    ctx.fillStyle = `rgb(${sr},${sg},${sb})`;
   } else if (role === 'bottoms') {
-    ctx.fillStyle = '#d8dce4';
+    ctx.fillStyle = '#c8ced8';
   } else {
-    ctx.fillStyle = '#191c24';
+    ctx.fillStyle = '#181b22';
   }
   ctx.fillRect(0, 0, W, H);
 
@@ -285,188 +285,164 @@ function bakeShinjukuGojoTexture(geo, idxStart, idxCount, srcTex, role, skinRGB)
   const d = imgData.data;
   const painted = new Uint8Array(W * H);
   const flipY = srcTex ? Boolean(srcTex.flipY) : false;
-  const idx = geo.index;
-  const [sr, sg, sb] = skinRGB;
 
   function evalPixel(x, y, z) {
     const ax = Math.abs(x);
-    if (role === 'tops') {
-      // 1. Open athletic scoop neckline revealing warm bare neck & collarbones on front (-Z)!
-      const neckCurveY = 1.438 - 0.026 * Math.cos(Math.min(1, ax / 0.088) * Math.PI * 0.5);
-      const backNeckY = 1.472 - 0.012 * Math.cos(Math.min(1, ax / 0.080) * Math.PI * 0.5);
-      const isScoopFront = z < 0.018 && ax < 0.088 && y > neckCurveY;
-      const isScoopBack = z >= 0.018 && ax < 0.080 && y > backNeckY;
-      if (isScoopFront || isScoopBack) {
-        // Subtle anime collarbone shadow lines right below throat!
-        const clav = isScoopFront ? Math.exp(-Math.pow((y - (1.448 + ax * 0.16)) / 0.0045, 2)) * (ax > 0.012 && ax < 0.078 ? 1 : 0) : 0;
-        const neckShadow = isScoopFront && y > 1.485 ? 0.07 : 0;
-        const shade = 1 - clav * 0.16 - neckShadow;
-        return [Math.round(sr * shade), Math.round(sg * shade), Math.round(sb * shade)];
-      }
-      // Crisp collar hem edge
-      if (z < 0.018 && ax < 0.095 && y > neckCurveY - 0.009) return [24, 27, 35];
 
-      // 2. Bare Muscular Biceps & Forearms beyond short-sleeve hem (|x| > 0.334)!
-      if (ax > 0.334) {
-        // Soft sleeve cast shadow right below short-sleeve hem
-        const cuffShadow = ax < 0.352 ? (1 - (ax - 0.334) / 0.018) * 0.18 : 0;
-        // Sculpted bicep/brachioradialis contour shading on bare muscular arm
-        const bicepBell = Math.exp(-Math.pow((ax - 0.395) / 0.042, 2));
-        const forearmRidge = Math.exp(-Math.pow((ax - 0.495) / 0.048, 2));
-        const armFront = z < 0.01 ? 1 : 0;
-        const groove = (bicepBell * Math.exp(-Math.pow((y - 1.415) / 0.014, 2)) * 0.11
-                      + forearmRidge * Math.exp(-Math.pow((y - 1.428) / 0.012, 2)) * 0.08) * armFront;
-        const underShadow = y < 1.385 ? 0.09 : 0;
-        const hi = (bicepBell * 0.05 + forearmRidge * 0.03) * (y > 1.425 ? 1 : 0);
-        const shade = Math.max(0.74, Math.min(1.06, 1.0 + hi - cuffShadow - groove - underShadow));
-        return [Math.min(255, Math.round(sr * shade)), Math.min(255, Math.round(sg * shade)), Math.min(255, Math.round(sb * shade))];
-      }
+    if (role === 'body_skin') {
+      // Smooth anti-aliased edge factor (0 = bare skin, 1 = matte-black compression shirt) for razor-clean sleeve & scoop-neck edges even at 2.2m zoom!
+      const neckFrontY = 1.438 - 0.028 * Math.cos(Math.min(1, ax / 0.082) * Math.PI * 0.5);
+      const neckBackY = 1.478 - 0.012 * Math.cos(Math.min(1, ax / 0.076) * Math.PI * 0.5);
+      const neckEdgeDist = z < 0.008 ? (ax >= 0.082 ? 1.0 : (neckFrontY - y) / 0.006) : (ax >= 0.076 ? 1.0 : (neckBackY - y) / 0.006);
+      const sleeveEdgeDist = (0.308 - ax) / 0.006;
+      const bottomEdgeDist = (y - 0.952) / 0.006;
+      const inUpperBody = y >= 0.946 && y <= 1.505 && (ax <= 0.218 || y >= 1.255);
+      const shirtMask = inUpperBody
+        ? Math.max(0, Math.min(1, Math.min(neckEdgeDist, sleeveEdgeDist, bottomEdgeDist)))
+        : 0;
 
-      // 3. Tight Jet-Black Short-Sleeve Compression Shirt (Matte charcoal-black with crisp sculpted pecs & 6-pack abs!)
-      let r = 38, g = 42, b = 52;
-      // Short sleeve hem cuff crease
-      if (ax > 0.318) { r -= 14; g -= 15; b -= 18; }
-      // Athletic shoulder deltoid highlight
-      if (ax > 0.15 && ax < 0.31 && y > 1.39) {
-        const del = Math.exp(-Math.pow((ax - 0.235) / 0.055, 2));
+      // Compute bare anatomical warm anime skin color
+      let shade = 1.0;
+      if (z < 0.01 && ax > 0.012 && ax < 0.078 && y > 1.425 && y < 1.475) {
+        const clav = Math.exp(-Math.pow((y - (1.446 + ax * 0.14)) / 0.0055, 2));
+        shade -= clav * 0.12;
+      }
+      if (ax > 0.304 && y > 1.24) {
+        const sleeveCast = ax < 0.324 ? (1 - (ax - 0.304) / 0.020) * 0.14 : 0;
+        const bicepHi = Math.exp(-Math.pow((ax - 0.385) / 0.052, 2)) * (y > 1.39 ? 0.04 : -0.05);
+        shade += bicepHi - sleeveCast;
+      }
+      shade = Math.max(0.78, Math.min(1.05, shade));
+      const skR = Math.min(255, Math.round(sr * shade));
+      const skG = Math.min(255, Math.round(sg * shade));
+      const skB = Math.min(255, Math.round(sb * shade));
+      if (shirtMask <= 0.001) return [skR, skG, skB];
+
+      // Sleek matte charcoal-black compression fabric (#22252e) with SOFT, NATURAL MAPPA-ANIME muscle contours
+      let r = 34, g = 37, b = 46;
+      const nearCollar = z < 0.008 && ax < 0.090 && y > neckFrontY - 0.009;
+      const nearSleeveHem = ax > 0.292 && ax <= 0.312 && y >= 1.26;
+      if (nearCollar || nearSleeveHem) { r -= 10; g -= 11; b -= 13; }
+      if (ax > 0.14 && ax < 0.295 && y > 1.37) {
+        const del = Math.exp(-Math.pow((ax - 0.215) / 0.058, 2)) * Math.exp(-Math.pow((y - 1.425) / 0.055, 2));
         r += del * 14; g += del * 15; b += del * 18;
       }
-      if (z < 0.015) {
-        // Broad Sculpted Pectoral Muscles (y: 1.29..1.42)
-        const pecY = (y - 1.355) / 0.055;
-        const pecX = (ax - 0.068) / 0.058;
-        const pecDist2 = pecX * pecX + pecY * pecY;
-        if (pecDist2 < 1.35) {
-          const pecHi = Math.max(0, 1 - pecDist2) * (y > 1.345 ? 18 : 8);
-          r += pecHi; g += pecHi * 1.05; b += pecHi * 1.15;
-        }
-        // Sharp lower-pec crease & center sternum valley
-        const lowerPecLine = Math.exp(-Math.pow((y - (1.296 + Math.pow(Math.max(0, ax - 0.025), 1.4) * 0.28)) / 0.007, 2)) * (ax > 0.008 && ax < 0.135 ? 1 : 0);
-        const sternumLine = Math.exp(-Math.pow(ax / 0.009, 2)) * (y > 1.03 && y < 1.40 ? 1 : 0);
-        r -= lowerPecLine * 22 + sternumLine * 16;
-        g -= lowerPecLine * 24 + sternumLine * 17;
-        b -= lowerPecLine * 27 + sternumLine * 19;
-
-        // Crisp 6-Pack Abs (3 sculpted rows x 2 columns, y: 1.04..1.28)
-        if (y > 1.04 && y < 1.285 && ax > 0.010 && ax < 0.072) {
-          const rowPhase = ((y - 1.04) / 0.245) * 3.0;
-          const rowFrac = rowPhase - Math.floor(rowPhase);
-          const abPad = Math.sin(rowFrac * Math.PI) * Math.sin(((ax - 0.010) / 0.062) * Math.PI);
-          const abGroove = Math.exp(-Math.pow((rowFrac - 0.04) / 0.10, 2)) + Math.exp(-Math.pow((rowFrac - 0.96) / 0.10, 2));
-          r += abPad * 14 - abGroove * 14;
-          g += abPad * 15 - abGroove * 15;
-          b += abPad * 18 - abGroove * 17;
-        }
-        // Oblique & serratus athletic rib lines on sides
-        if (y > 1.06 && y < 1.28 && ax >= 0.072 && ax < 0.132) {
-          const obLine = Math.exp(-Math.pow((ax - 0.078) / 0.009, 2));
-          const rib = Math.sin((y - 1.06) * 65) * 4;
-          r -= obLine * 14 - rib; g -= obLine * 15 - rib; b -= obLine * 17 - rib;
-        }
+      if (z < 0.010) {
+        const pecLit = Math.exp(-Math.pow((ax - 0.068) / 0.054, 2)) * Math.exp(-Math.pow((y - 1.365) / 0.048, 2));
+        const pecUnder = Math.exp(-Math.pow((y - 1.298) / 0.016, 2)) * Math.exp(-Math.pow((ax - 0.065) / 0.062, 2));
+        const centerDip = Math.exp(-Math.pow(ax / 0.014, 2)) * Math.exp(-Math.pow((y - 1.26) / 0.16, 2));
+        const coreLit = Math.exp(-Math.pow((ax - 0.036) / 0.032, 2)) * Math.exp(-Math.pow((y - 1.18) / 0.095, 2));
+        const waistTaperShadow = Math.exp(-Math.pow((ax - 0.105) / 0.035, 2)) * (y > 1.02 && y < 1.28 ? 1 : 0);
+        r += pecLit * 15 + coreLit * 7 - pecUnder * 11 - centerDip * 7 - waistTaperShadow * 8;
+        g += pecLit * 16 + coreLit * 8 - pecUnder * 12 - centerDip * 8 - waistTaperShadow * 9;
+        b += pecLit * 19 + coreLit * 9 - pecUnder * 14 - centerDip * 9 - waistTaperShadow * 10;
       } else {
-        // Athletic back V-taper spine groove & shoulder blade shading
-        const spineG = Math.exp(-Math.pow(ax / 0.012, 2)) * (y > 1.08 && y < 1.44 ? 12 : 0);
-        const latHi = Math.exp(-Math.pow((ax - 0.075) / 0.048, 2)) * Math.exp(-Math.pow((y - 1.32) / 0.10, 2)) * 12;
-        r += latHi - spineG; g += latHi - spineG; b += latHi * 1.1 - spineG;
+        const backLat = Math.exp(-Math.pow((ax - 0.072) / 0.048, 2)) * Math.exp(-Math.pow((y - 1.33) / 0.095, 2));
+        const spine = Math.exp(-Math.pow(ax / 0.014, 2)) * (y > 1.05 && y < 1.44 ? 1 : 0);
+        r += backLat * 10 - spine * 8; g += backLat * 11 - spine * 8; b += backLat * 13 - spine * 9;
       }
-      return [Math.max(12, Math.min(88, Math.round(r))), Math.max(14, Math.min(94, Math.round(g))), Math.max(20, Math.min(112, Math.round(b)))];
+      const shR = Math.max(14, Math.min(78, Math.round(r)));
+      const shG = Math.max(16, Math.min(84, Math.round(g)));
+      const shB = Math.max(22, Math.min(98, Math.round(b)));
+      return [
+        Math.round(skR + (shR - skR) * shirtMask),
+        Math.round(skG + (shG - skG) * shirtMask),
+        Math.round(skB + (shB - skB) * shirtMask)
+      ];
     }
 
     if (role === 'bottoms') {
-      // 1. High Light-Grey Waistband + Thick Dark Navy-Black Obi Sash with 4 Light-Grey Belt Loops!
-      if (y >= 0.968 && y <= 1.032) {
-        const isBeltLoop = ax > 0.044 && ax < 0.072;
+      // 1. Sleek High Waistband (2cm lip at top y=1.07..1.11) + Dark Navy Obi Sash (y=1.012..1.072) with 4 Crisp Grey Belt Loops!
+      if (y >= 1.012 && y <= 1.072) {
+        const isBeltLoop = ax > 0.044 && ax < 0.068;
         if (isBeltLoop) {
-          const edge = (Math.abs(ax - 0.044) < 0.004 || Math.abs(ax - 0.072) < 0.004) ? -28 : 0;
-          return [214 + edge, 218 + edge, 226 + edge];
+          const edge = (Math.abs(ax - 0.044) < 0.0035 || Math.abs(ax - 0.068) < 0.0035) ? -22 : 0;
+          return [204 + edge, 209 + edge, 218 + edge];
         }
-        // Dark navy-black cloth obi sash (#1e2740) with soft horizontal sheen
-        const sashSheen = Math.sin(((y - 0.968) / 0.064) * Math.PI) * 14;
-        return [Math.round(28 + sashSheen), Math.round(37 + sashSheen * 1.1), Math.round(62 + sashSheen * 1.3)];
+        const sashSheen = Math.sin(((y - 1.012) / 0.060) * Math.PI) * 12;
+        return [Math.round(25 + sashSheen), Math.round(33 + sashSheen * 1.1), Math.round(56 + sashSheen * 1.3)];
       }
-      // Crisp waistband top & bottom seam line
-      if (y > 1.032) return [218, 222, 230];
+      if (y > 1.072) return [208, 213, 222];
 
-      // 2. Baggy Billowing Light Ash-Grey Shinjuku Hakama Pants with clean anime diagonal drape folds!
+      // 2. Physically-Draped Ash-Grey Shinjuku Hakama Fabric with Soft Natural Anime Folds!
       const legSign = x >= 0 ? 1 : -1;
-      const legCx = legSign * 0.085;
+      const legCx = legSign * 0.082;
       const ang = Math.atan2(z, x - legCx);
-      const fold1 = Math.sin(ang * 4.0 + y * 13.0) * 16;
-      const fold2 = Math.cos(ang * 6.5 - y * 18.0) * 9;
-      // Crisp ankle cuff seam line & subtle darker ankle cuff band (y: 0.18..0.228)
-      const isCuff = y < 0.224;
-      const cuffShadow = Math.exp(-Math.pow((y - 0.226) / 0.010, 2)) * 34;
-      const balloonUnder = Math.exp(-Math.pow((y - 0.29) / 0.055, 2)) * 18;
-      const baseGrey = isCuff ? 176 : 194;
-      const delta = (isCuff ? 0 : (fold1 + fold2)) - cuffShadow - balloonUnder;
+      const drapeFold = Math.sin(ang * 3.5 + y * 9.5) * 12 + Math.cos(ang * 6.0 - y * 13.0) * 6;
+      const isCuff = y < 0.205;
+      const cuffCrease = Math.exp(-Math.pow((y - 0.206) / 0.010, 2)) * 28;
+      const softUnder = Math.exp(-Math.pow((y - 0.26) / 0.055, 2)) * 12;
+      const base = isCuff ? 174 : 194;
+      const delta = (isCuff ? 0 : drapeFold) - cuffCrease - softUnder;
       return [
-        Math.max(128, Math.min(226, Math.round(baseGrey + delta))),
-        Math.max(134, Math.min(230, Math.round(baseGrey + 5 + delta))),
-        Math.max(146, Math.min(238, Math.round(baseGrey + 15 + delta)))
+        Math.max(132, Math.min(224, Math.round(base + delta))),
+        Math.max(137, Math.min(228, Math.round(base + 5 + delta))),
+        Math.max(148, Math.min(236, Math.round(base + 14 + delta)))
       ];
     }
 
     // role === 'shoes': Sleek Low-Cut Black Martial-Arts Flat Shoes + Thin Crisp White Sole + Bare Ankle Top!
-    if (y > 0.076) {
-      // Bare ankle skin blending seamlessly into Body_00_SKIN!
-      const ankleEdge = y < 0.084 ? 0.88 : 1.0;
-      return [Math.round(sr * ankleEdge), Math.round(sg * ankleEdge), Math.round(sb * ankleEdge)];
+    if (y > 0.072) {
+      const rim = y < 0.080 ? 0.90 : 1.0;
+      return [Math.round(sr * rim), Math.round(sg * rim), Math.round(sb * rim)];
     }
-    if (y <= 0.022) {
-      // Crisp thin white rubber sole!
-      return [236, 239, 246];
-    }
-    // Jet-black slip-on martial-arts flat shoe upper
-    const rim = y > 0.068 ? 14 : 0;
-    return [24 + rim, 27 + rim, 35 + rim];
+    if (y <= 0.020) return [236, 239, 246];
+    const topLip = y > 0.064 ? 12 : 0;
+    return [22 + topLip, 25 + topLip, 33 + topLip];
   }
 
-  for (let k = idxStart; k < idxStart + idxCount; k += 3) {
-    const i0 = idx ? idx.getX(k) : k;
-    const i1 = idx ? idx.getX(k + 1) : k + 1;
-    const i2 = idx ? idx.getX(k + 2) : k + 2;
+  for (const prim of primList) {
+    const geo = prim.geo;
+    const posAttr = geo.attributes.position;
+    const uvAttr = geo.attributes.uv;
+    if (!posAttr || !uvAttr) continue;
+    const idx = geo.index;
 
-    const u0 = uvAttr.getX(i0) * W, v0 = (flipY ? 1 - uvAttr.getY(i0) : uvAttr.getY(i0)) * H;
-    const u1 = uvAttr.getX(i1) * W, v1 = (flipY ? 1 - uvAttr.getY(i1) : uvAttr.getY(i1)) * H;
-    const u2 = uvAttr.getX(i2) * W, v2 = (flipY ? 1 - uvAttr.getY(i2) : uvAttr.getY(i2)) * H;
+    for (let k = prim.start; k < prim.start + prim.count; k += 3) {
+      const i0 = idx ? idx.getX(k) : k;
+      const i1 = idx ? idx.getX(k + 1) : k + 1;
+      const i2 = idx ? idx.getX(k + 2) : k + 2;
 
-    const x0 = posAttr.getX(i0), y0 = posAttr.getY(i0), z0 = posAttr.getZ(i0);
-    const x1 = posAttr.getX(i1), y1 = posAttr.getY(i1), z1 = posAttr.getZ(i1);
-    const x2 = posAttr.getX(i2), y2 = posAttr.getY(i2), z2 = posAttr.getZ(i2);
+      const u0 = uvAttr.getX(i0) * W, v0 = (flipY ? 1 - uvAttr.getY(i0) : uvAttr.getY(i0)) * H;
+      const u1 = uvAttr.getX(i1) * W, v1 = (flipY ? 1 - uvAttr.getY(i1) : uvAttr.getY(i1)) * H;
+      const u2 = uvAttr.getX(i2) * W, v2 = (flipY ? 1 - uvAttr.getY(i2) : uvAttr.getY(i2)) * H;
 
-    const denom = (v1 - v2) * (u0 - u2) + (u2 - u1) * (v0 - v2);
-    if (Math.abs(denom) < 1e-4) continue;
-    const invDen = 1 / denom;
+      const x0 = posAttr.getX(i0), y0 = posAttr.getY(i0), z0 = posAttr.getZ(i0);
+      const x1 = posAttr.getX(i1), y1 = posAttr.getY(i1), z1 = posAttr.getZ(i1);
+      const x2 = posAttr.getX(i2), y2 = posAttr.getY(i2), z2 = posAttr.getZ(i2);
 
-    const minX = Math.max(0, Math.floor(Math.min(u0, u1, u2)) - 1);
-    const maxX = Math.min(W - 1, Math.ceil(Math.max(u0, u1, u2)) + 1);
-    const minY = Math.max(0, Math.floor(Math.min(v0, v1, v2)) - 1);
-    const maxY = Math.min(H - 1, Math.ceil(Math.max(v0, v1, v2)) + 1);
+      const denom = (v1 - v2) * (u0 - u2) + (u2 - u1) * (v0 - v2);
+      if (Math.abs(denom) < 1e-4) continue;
+      const invDen = 1 / denom;
 
-    for (let py = minY; py <= maxY; py++) {
-      for (let px = minX; px <= maxX; px++) {
-        const cx = px + 0.5, cy = py + 0.5;
-        let w0 = ((v1 - v2) * (cx - u2) + (u2 - u1) * (cy - v2)) * invDen;
-        let w1 = ((v2 - v0) * (cx - u2) + (u0 - u2) * (cy - v2)) * invDen;
-        let w2 = 1 - w0 - w1;
-        if (w0 < -0.14 || w1 < -0.14 || w2 < -0.14) continue;
-        // Clamp barycentric weights inside triangle for clean 1px seam dilation
-        w0 = Math.max(0, w0); w1 = Math.max(0, w1); w2 = Math.max(0, w2);
-        const ws = w0 + w1 + w2 || 1;
-        w0 /= ws; w1 /= ws; w2 /= ws;
+      const minX = Math.max(0, Math.floor(Math.min(u0, u1, u2)) - 1);
+      const maxX = Math.min(W - 1, Math.ceil(Math.max(u0, u1, u2)) + 1);
+      const minY = Math.max(0, Math.floor(Math.min(v0, v1, v2)) - 1);
+      const maxY = Math.min(H - 1, Math.ceil(Math.max(v0, v1, v2)) + 1);
 
-        const wx = w0 * x0 + w1 * x1 + w2 * x2;
-        const wy = w0 * y0 + w1 * y1 + w2 * y2;
-        const wz = w0 * z0 + w1 * z1 + w2 * z2;
-        const [r, g, b] = evalPixel(wx, wy, wz);
-        const off = (py * W + px) * 4;
-        d[off] = r; d[off + 1] = g; d[off + 2] = b; d[off + 3] = 255;
-        painted[py * W + px] = 1;
+      for (let py = minY; py <= maxY; py++) {
+        for (let px = minX; px <= maxX; px++) {
+          const cx = px + 0.5, cy = py + 0.5;
+          let w0 = ((v1 - v2) * (cx - u2) + (u2 - u1) * (cy - v2)) * invDen;
+          let w1 = ((v2 - v0) * (cx - u2) + (u0 - u2) * (cy - v2)) * invDen;
+          let w2 = 1 - w0 - w1;
+          if (w0 < -0.14 || w1 < -0.14 || w2 < -0.14) continue;
+          w0 = Math.max(0, w0); w1 = Math.max(0, w1); w2 = Math.max(0, w2);
+          const ws = w0 + w1 + w2 || 1;
+          w0 /= ws; w1 /= ws; w2 /= ws;
+
+          const wx = w0 * x0 + w1 * x1 + w2 * x2;
+          const wy = w0 * y0 + w1 * y1 + w2 * y2;
+          const wz = w0 * z0 + w1 * z1 + w2 * z2;
+          const [r, g, b] = evalPixel(wx, wy, wz);
+          const off = (py * W + px) * 4;
+          d[off] = r; d[off + 1] = g; d[off + 2] = b; d[off + 3] = 255;
+          painted[py * W + px] = 1;
+        }
       }
     }
   }
 
-  // 2-pass UV edge dilation so bilinear filtering NEVER samples an unpainted seam border!
   for (let pass = 0; pass < 2; pass++) {
     const nextPainted = painted.slice();
     for (let py = 1; py < H - 1; py++) {
@@ -497,8 +473,46 @@ function bakeShinjukuGojoTexture(geo, idxStart, idxCount, srcTex, role, skinRGB)
 }
 
 function sculptShinjukuGojoMesh(loadedVrm) {
-  const skinRGB = sampleVrmSkinRGB(loadedVrm.scene);
+  const skinRGB = sampleVrmSkinRGB();
+  const bodySkinPrims = [];
+  const bodySkinMats = new Set();
 
+  // Pass 1: Collect all Body_00_SKIN primitives so we bake ONE seamless texture across torso, arms, hands, feet & ankles!
+  loadedVrm.scene.traverse((obj) => {
+    if (!obj.isMesh || !obj.geometry || !obj.geometry.attributes.position) return;
+    const geo = obj.geometry;
+    const pos = geo.attributes.position;
+    const idx = geo.index;
+    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+    const groups = (Array.isArray(obj.material) && geo.groups && geo.groups.length > 0)
+      ? geo.groups
+      : [{ start: 0, count: idx ? idx.count : pos.count, materialIndex: 0 }];
+
+    for (const grp of groups) {
+      const mat = mats[grp.materialIndex];
+      if (!mat) continue;
+      if (/Body_00_SKIN/i.test(String(mat.name || ''))) {
+        bodySkinPrims.push({ geo, start: grp.start, count: grp.count });
+        bodySkinMats.add(mat);
+      }
+    }
+  });
+
+  if (bodySkinPrims.length > 0) {
+    const firstMat = [...bodySkinMats][0];
+    const bodyTex = bakeShinjukuGojoMultiPrimTexture(bodySkinPrims, firstMat.map, 'body_skin', skinRGB);
+    if (bodyTex) {
+      for (const m of bodySkinMats) {
+        m.map = bodyTex;
+        if ('shadeMultiplyTexture' in m) m.shadeMultiplyTexture = bodyTex;
+        if (m.color) m.color.setHex(0xffffff);
+        if (m.shadeColorFactor) m.shadeColorFactor.setHex(0xd4b6a4);
+        m.needsUpdate = true;
+      }
+    }
+  }
+
+  // Pass 2: Sculpt anatomical torso, chiseled JJK male face, gravity-draped Hakama pants, flat shoes & 114-lock bangs-down hair!
   loadedVrm.scene.traverse((obj) => {
     if (!obj.isMesh || !obj.geometry || !obj.geometry.attributes.position) return;
     const geo = obj.geometry;
@@ -515,116 +529,123 @@ function sculptShinjukuGojoMesh(loadedVrm) {
       const mat = mats[grp.materialIndex];
       if (!mat) continue;
       const mn = String(mat.name || '');
+
+      // HIDE Raijin's loose outer hoodie completely — Gojo's skin-tight black compression shirt lives directly on Body_00_SKIN!
+      if (/Tops/i.test(mn)) {
+        mat.transparent = true;
+        mat.opacity = 0;
+        mat.visible = false;
+        mat.needsUpdate = true;
+        if (!Array.isArray(obj.material)) obj.visible = false;
+        continue;
+      }
+
       const vertSet = new Set();
       for (let k = grp.start; k < grp.start + grp.count; k++) {
         vertSet.add(idx ? idx.getX(k) : k);
       }
 
-      // 1. TOPS: Bake exact 3D Shinjuku Black Compression Shirt + Bare Muscular Arms BEFORE vertex sculpting!
-      if (/Tops/i.test(mn)) {
-        const baked = bakeShinjukuGojoTexture(geo, grp.start, grp.count, mat.map, 'tops', skinRGB);
-        if (baked) {
-          mat.map = baked;
-          if ('shadeMultiplyTexture' in mat) mat.shadeMultiplyTexture = baked;
-          if (mat.color) mat.color.setHex(0xffffff);
-          if (mat.shadeColorFactor) mat.shadeColorFactor.setHex(0xb8c0d0);
-          mat.needsUpdate = true;
-        }
+      // 1. BODY_SKIN: Subtle broad athletic V-taper shoulders, sculpted chest, snug tucked waist & crisp short-sleeve cuff lip!
+      if (/Body_00_SKIN/i.test(mn)) {
         for (const vi of vertSet) {
           let x = pos.getX(vi), y = pos.getY(vi), z = pos.getZ(vi);
-          const ax = Math.abs(x), sx = x >= 0 ? 1 : -1;
-          if (ax <= 0.21) {
-            // Broad muscular shoulders & chest V-taper!
-            const shBell = Math.exp(-Math.pow((y - 1.41) / 0.085, 2));
-            const pecBell = z < 0.01 ? Math.exp(-Math.pow((y - 1.355) / 0.068, 2)) * Math.exp(-Math.pow((ax - 0.065) / 0.075, 2)) : 0;
+          const ax = Math.abs(x);
+          if (ax <= 0.215 && y >= 0.94 && y <= 1.50) {
+            const shBell = Math.exp(-Math.pow((y - 1.42) / 0.085, 2));
+            const pecBell = z < 0.01 ? Math.exp(-Math.pow((y - 1.355) / 0.060, 2)) * Math.exp(-Math.pow((ax - 0.065) / 0.065, 2)) : 0;
             const waistBell = Math.exp(-Math.pow((y - 1.07) / 0.085, 2));
-            x *= (1.0 + shBell * 0.09 - waistBell * 0.065);
-            z *= (1.0 + shBell * 0.06 - waistBell * 0.075);
-            z -= pecBell * 0.018; // Defined athletic chest depth toward -Z front!
-            // Tuck bottom hem neatly inside the high-waisted hakama waistband (ZERO clipping!)
-            if (y < 1.015) {
-              const tuck = Math.min(1, (1.015 - y) / 0.06);
-              x *= (1 - tuck * 0.10);
-              z *= (1 - tuck * 0.10);
+            x *= (1.0 + shBell * 0.075 - waistBell * 0.045);
+            z *= (1.0 + shBell * 0.055 - waistBell * 0.055);
+            z -= pecBell * 0.012;
+            // Tuck lower shirt neatly inside waistband so zero clipping!
+            if (y < 1.00) {
+              const tuck = Math.min(1, (1.00 - y) / 0.06);
+              x *= (1 - tuck * 0.06); z *= (1 - tuck * 0.06);
             }
-          } else if (ax <= 0.334) {
-            // Athletic rounded deltoid shoulders inside tight short sleeves
-            const dy = y - 1.422, dz = z - 0.010;
-            const del = Math.sin(((ax - 0.21) / 0.124) * Math.PI);
-            y = 1.422 + dy * (1.04 + del * 0.09);
-            z = 0.010 + dz * (1.04 + del * 0.09);
-          } else {
-            // Snug bare muscular biceps & tapered forearms (eliminates baggy long-sleeve cloth cuffs!)
-            const armT = Math.min(1, (ax - 0.334) / 0.31);
-            const bicep = Math.exp(-Math.pow((armT - 0.20) / 0.18, 2)) * 0.12;
-            const forearm = Math.exp(-Math.pow((armT - 0.56) / 0.20, 2)) * 0.07;
-            const radScale = 0.80 - armT * 0.14 + bicep + forearm;
-            y = 1.420 + (y - 1.420) * radScale;
-            z = 0.010 + (z - 0.010) * radScale;
+          } else if (ax > 0.215 && ax <= 0.308 && y >= 1.26 && y <= 1.50) {
+            // Subtle compression fabric thickness (+4mm) & deltoid fullness on short sleeves
+            const dy = y - 1.395, dz = z - 0.0;
+            const lip = ax > 0.290 ? 1.08 : 1.05;
+            y = 1.395 + dy * lip;
+            z = dz * lip;
           }
           pos.setXYZ(vi, x, y, z);
         }
         dirtyGeo = true;
       }
 
-      // 2. BOTTOMS: 100% Skinned Baggy Ballooning Shinjuku Hakama Pants + Dark Navy Obi Sash + Tailored Ankle Cuffs!
+      // 2. FACE: Sharp handsome adult JJK Gojo jawline & refined chin!
+      else if (/Face_00_SKIN/i.test(mn)) {
+        for (const vi of vertSet) {
+          let x = pos.getX(vi), y = pos.getY(vi), z = pos.getZ(vi);
+          // Subtly slim & sharpen lower jaw/cheeks (y: 1.495..1.575) for mature JJK adult male silhouette!
+          if (y >= 1.495 && y <= 1.578 && z < -0.01) {
+            const jawT = 1.0 - Math.max(0, Math.min(1, (y - 1.500) / 0.078));
+            x *= (1.0 - jawT * 0.065);
+            if (Math.abs(x) < 0.028 && y < 1.525) {
+              y -= 0.005 * jawT;
+              z -= 0.003 * jawT;
+            }
+            pos.setXYZ(vi, x, y, z);
+          }
+        }
+        dirtyGeo = true;
+      }
+
+      // 3. BOTTOMS: Physically-Correct Vertical Gravity-Draped Ash-Grey Hakama Pants (ZERO stiff sideways sail!)
       else if (/Bottoms/i.test(mn)) {
-        const baked = bakeShinjukuGojoTexture(geo, grp.start, grp.count, mat.map, 'bottoms', skinRGB);
+        const baked = bakeShinjukuGojoMultiPrimTexture([{ geo, start: grp.start, count: grp.count }], mat.map, 'bottoms', skinRGB);
         if (baked) {
           mat.map = baked;
           if ('shadeMultiplyTexture' in mat) mat.shadeMultiplyTexture = baked;
           if (mat.color) mat.color.setHex(0xffffff);
-          if (mat.shadeColorFactor) mat.shadeColorFactor.setHex(0xa8b2c4);
+          if (mat.shadeColorFactor) mat.shadeColorFactor.setHex(0xa6b0c2);
           mat.needsUpdate = true;
         }
         for (const vi of vertSet) {
           let x = pos.getX(vi), y = pos.getY(vi), z = pos.getZ(vi);
           const legSign = x >= 0 ? 1 : -1;
-          if (y >= 0.96) {
-            // Crisp high-waisted waistband sitting cleanly outside tucked black compression shirt!
-            x *= 1.07;
-            z *= 1.08;
-          } else if (y >= 0.22) {
-            const t = (y - 0.22) / (0.96 - 0.22); // 0 = ankle cuff, 1 = waist
-            const legCx = legSign * (0.076 + 0.016 * (1 - t));
-            const legCz = 0.005;
+          if (y >= 0.955) {
+            // Tailored high waistband cleanly outside tucked black shirt
+            x *= 1.05; z *= 1.07;
+          } else if (y >= 0.205) {
+            const t = (y - 0.205) / (0.955 - 0.205); // 0 = ankle cuff, 1 = waist
+            const legCx = legSign * (0.078 + 0.012 * (1 - t));
+            const legCz = 0.0;
             const dx = x - legCx;
             const dz = z - legCz;
             const ang = Math.atan2(dz, dx);
-            // Authentic vertical baggy Shinjuku Hakama silhouette (clean hips, billowing shin puff, NO wide triangle skirt!)
-            const shinPuff = Math.exp(-Math.pow((t - 0.24) / 0.26, 2)) * 0.56;
-            const midEase = Math.sin(t * Math.PI) * 0.34;
-            const pleat = 1.0 + 0.035 * Math.sin(ang * 4.0 + y * 6.0);
-            const rScale = (1.06 + midEase + shinPuff) * pleat;
+            // Smooth vertical gravity-weighted baggy martial-arts drape (1.16x upper thigh -> 1.44x soft shin puff, NEVER a wide skirt!)
+            const gravityPuff = Math.exp(-Math.pow((t - 0.25) / 0.28, 2)) * 0.28;
+            const straightBaggy = Math.sin(t * Math.PI) * 0.16;
+            const softPleat = 1.0 + 0.025 * Math.sin(ang * 4.0 + y * 5.0);
+            const rScale = (1.12 + straightBaggy + gravityPuff) * softPleat;
             let nx = legCx + dx * rScale;
             let nz = legCz + dz * rScale;
-            // Keep inner seam cleanly separated & prevent excessive outer flare
             if (y < 0.78 && nx * legSign < 0.008) nx = legSign * 0.008;
-            if (Math.abs(nx) > 0.235) nx = legSign * 0.235;
-            // Gentle authentic fabric drape pooling right above the tailored ankle cuff!
-            if (t > 0.03 && t < 0.24) {
-              y -= 0.022 * Math.sin(((t - 0.03) / 0.21) * Math.PI);
+            if (Math.abs(nx) > 0.188) nx = legSign * 0.188;
+            // Subtle natural gravity drape pooling gently right above the ankle cuff
+            if (t > 0.02 && t < 0.22) {
+              y -= 0.014 * Math.sin(((t - 0.02) / 0.20) * Math.PI);
             }
             x = nx; z = nz;
           } else {
-            // Crisp smooth cylindrical tailored ankle cuff (y=0.194..0.220) — zero jagged frills, exposing bare ankles cleanly!
-            const cuffT = Math.max(0, Math.min(1, (y - 0.082) / (0.22 - 0.082)));
-            const legCx = legSign * 0.092;
-            const legCz = 0.005;
-            const ang = Math.atan2(z - legCz, x - legCx);
-            const cuffR = 0.056;
-            x = legCx + Math.cos(ang) * cuffR;
-            z = legCz + Math.sin(ang) * cuffR;
-            y = 0.194 + cuffT * 0.026;
+            // Smooth proportional ankle cuff taper (y: 0.180..0.205) — ZERO twisted seam vertices or spiky corners!
+            const cuffT = Math.max(0, Math.min(1, (y - 0.060) / (0.205 - 0.060)));
+            const legCx = legSign * 0.084;
+            const legCz = 0.004;
+            x = legCx + (x - legCx) * 0.96;
+            z = legCz + (z - legCz) * 0.96;
+            y = 0.180 + cuffT * 0.025;
           }
           pos.setXYZ(vi, x, y, z);
         }
         dirtyGeo = true;
       }
 
-      // 3. SHOES: Sleek Low-Cut Black Martial-Arts Flat Shoes + Thin Crisp White Soles + Bare Ankle Top!
+      // 4. SHOES: Sleek Low-Cut Black Martial-Arts Flat Shoes + Thin White Sole!
       else if (/Shoes/i.test(mn)) {
-        const baked = bakeShinjukuGojoTexture(geo, grp.start, grp.count, mat.map, 'shoes', skinRGB);
+        const baked = bakeShinjukuGojoMultiPrimTexture([{ geo, start: grp.start, count: grp.count }], mat.map, 'shoes', skinRGB);
         if (baked) {
           mat.map = baked;
           if ('shadeMultiplyTexture' in mat) mat.shadeMultiplyTexture = baked;
@@ -634,44 +655,33 @@ function sculptShinjukuGojoMesh(loadedVrm) {
         }
         for (const vi of vertSet) {
           let x = pos.getX(vi), y = pos.getY(vi), z = pos.getZ(vi);
-          if (y > 0.076) {
+          if (y > 0.072) {
             const legSign = x >= 0 ? 1 : -1;
-            const legCx = legSign * 0.092;
+            const legCx = legSign * 0.088;
             x = legCx + (x - legCx) * 0.88;
-            z = 0.005 + (z - 0.005) * 0.88;
+            z *= 0.88;
             pos.setXYZ(vi, x, y, z);
           }
         }
         dirtyGeo = true;
       }
 
-      // 4. HAIR: Sculpt REAL Bone-Weighted VRoid Hair Strands into Sharp Spiky Swept-Up Shinjuku Gojo Hair!
-      else if (/Hair/i.test(mn) && !/HairBack/i.test(mn)) {
+      // 5. HAIR (114 Individual Pixiv Anime Male Locks!): Soft Fluffy Bangs-Down Gojo JJK Style (Frames Six Eyes Clearly!)
+      else if (/Hair/i.test(mn)) {
         for (const vi of vertSet) {
           let x = pos.getX(vi), y = pos.getY(vi), z = pos.getZ(vi);
-          const dx = x, dy = y - 1.638, dz = z - 0.012;
-          const dist = Math.hypot(dx, dy, dz);
-          const ang = Math.atan2(dz, dx);
-          const crownW = Math.max(0, Math.min(1, (y - 1.648) / 0.115));
-          const tipW = Math.max(0, Math.min(1, (dist - 0.085) / 0.045));
-          // Coherent angular spike tufts (constant along each tuft so spikes look razor-sharp, NOT rounded/mushroom!)
-          const tuft1 = Math.pow(Math.abs(Math.sin(ang * 4.5 + 0.35)), 1.5);
-          const tuft2 = Math.pow(Math.abs(Math.cos(ang * 7.5 - 0.50)), 1.7);
-          const spike = 0.25 + 0.75 * Math.max(tuft1, tuft2 * 0.9);
-          const isFrontBangs = z < -0.050 && y < 1.662;
-          if (isFrontBangs) {
-            // Lift lower bangs slightly higher & part cleanly so Gojo's Six Eyes & handsome face shine clearly!
-            x += (x >= 0 ? 1 : -1) * 0.014 * tipW;
-            y += 0.024 * (1 - Math.min(1, Math.abs(x) / 0.065));
-          } else {
-            // Iconic swept-up spiky crown + crisp diagonal side spikes matching @neverwho_art!
-            const lift = (0.068 * crownW + 0.024 * tipW) * spike;
-            const flare = 1.0 + (0.34 * crownW + 0.14 * tipW) * spike;
-            // Slightly sweep upper crown backward-upward like Shinjuku Gojo!
-            const sweepBack = 0.022 * crownW * spike;
-            x = dx * flare;
-            z = 0.012 + dz * flare + sweepBack;
-            y += lift;
+          // Part only the narrow center bang tips directly covering pupils so glowing Six Eyes shine clearly!
+          if (z < -0.105 && y < 1.615 && Math.abs(x) < 0.044) {
+            const eyeClear = 1.0 - Math.abs(x) / 0.044;
+            x += (x >= 0 ? 1 : -1) * 0.015 * eyeClear;
+            y += 0.014 * eyeClear;
+            z -= 0.004 * eyeClear;
+          }
+          // Subtle airy fluffy crown volume typical of Gojo's relaxed bangs-down JJK anime hair!
+          if (y > 1.71) {
+            const crown = Math.min(1, (y - 1.71) / 0.09);
+            y += 0.014 * crown;
+            x *= (1.0 + 0.04 * crown);
           }
           pos.setXYZ(vi, x, y, z);
         }
@@ -874,41 +884,40 @@ function buildWeapons(hero) {
     rightWeapon.userData.spinPart = wristR.userData.spinPart;
     leftWeapon.add(makeKiWrist());
   } else if (hero.weaponType === 'infinity_orbs') {
-    // GOJO (JJK): 2 Floating Cursed-Energy FIRE ORBS under both hands — LEFT = Blue Fire Orb (Thương), RIGHT = Red Fire Orb (Hách)!
+    // GOJO (JJK): Compact, Crisp Red (Right) & Blue (Left) Cursed-Energy Fire Orbs — sized cleanly so they NEVER block face or chest!
     const flameTex = getCursedFlameTex();
     function makeCursedFireOrb(outerHex, midHex) {
       const g = new THREE.Group();
       const core = new THREE.Mesh(
-        new THREE.SphereGeometry(0.056, 14, 12),
+        new THREE.SphereGeometry(0.034, 14, 12),
         new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.96, blending: THREE.AdditiveBlending, depthWrite: false })
       );
       const glowShell = new THREE.Mesh(
-        new THREE.SphereGeometry(0.112, 16, 12),
-        createFresnelGlassMaterial(outerHex, 1.8, 0.88, 0.36)
+        new THREE.SphereGeometry(0.068, 16, 12),
+        createFresnelGlassMaterial(outerHex, 2.0, 0.86, 0.34)
       );
-      // 9 layered flickering translucent flame tongues licking upward & swirling around the sphere!
+      // 7 tight crisp swirling translucent flame tongues
       const flames = [];
-      const fMatOuter = new THREE.MeshBasicMaterial({ map: flameTex, color: outerHex, transparent: true, opacity: 0.86, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
-      const fMatMid = new THREE.MeshBasicMaterial({ map: flameTex, color: midHex, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
-      for (let i = 0; i < 9; i++) {
-        const a = (i / 9) * Math.PI * 2;
-        const plane = new THREE.Mesh(new THREE.PlaneGeometry(0.21, 0.36), i % 2 === 0 ? fMatOuter : fMatMid);
-        plane.position.set(Math.cos(a) * 0.055, 0.095, Math.sin(a) * 0.055);
+      const fMatOuter = new THREE.MeshBasicMaterial({ map: flameTex, color: outerHex, transparent: true, opacity: 0.84, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+      const fMatMid = new THREE.MeshBasicMaterial({ map: flameTex, color: midHex, transparent: true, opacity: 0.90, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+      for (let i = 0; i < 7; i++) {
+        const a = (i / 7) * Math.PI * 2;
+        const plane = new THREE.Mesh(new THREE.PlaneGeometry(0.125, 0.215), i % 2 === 0 ? fMatOuter : fMatMid);
+        plane.position.set(Math.cos(a) * 0.034, 0.056, Math.sin(a) * 0.034);
         plane.rotation.y = a;
         plane.rotation.x = -0.14;
         g.add(plane);
-        flames.push({ m: plane, a, phase: i * 0.95 });
+        flames.push({ m: plane, a, phase: i * 1.05 });
       }
       g.userData.cursedFlames = flames;
       g.add(glowShell, core);
       return g;
     }
-    baseAnchor.position.set(0, -0.04, 0); tipAnchor.position.set(0, 0.16, 0);
-    // Right Hand = Blazing RED Fire Orb (Hách!), Left Hand = Electric BLUE Fire Orb (Thương!)
+    baseAnchor.position.set(0, -0.04, 0); tipAnchor.position.set(0, 0.14, 0);
     const redFireOrb = makeCursedFireOrb(0xff1e40, 0xff6e7f);
     const blueFireOrb = makeCursedFireOrb(0x1694ff, 0x72f0ff);
-    redFireOrb.position.set(0, 0.05, 0.06);
-    blueFireOrb.position.set(0, 0.05, 0.06);
+    redFireOrb.position.set(0, 0.04, 0.045);
+    blueFireOrb.position.set(0, 0.04, 0.045);
     rightWeapon.add(redFireOrb, baseAnchor, tipAnchor);
     rightWeapon.userData.cursedOrb = redFireOrb;
     leftWeapon.add(blueFireOrb);
@@ -1250,13 +1259,13 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
 
           const box = new THREE.Box3().setFromObject(loadedVrm.scene);
           const rawH = Math.max(0.5, box.max.y - box.min.y);
-          // Canon Tall Gojo Satoru stature (1.94m — tallest fighter in the arena!)
-          const targetH = hero.id === 'gojo' ? 1.94 : (isMale ? 1.84 : (hero.id === 'selene' ? 1.67 : 1.72));
+          // Canon Tall 1.96m Adult JJK Gojo Satoru stature (1:8 adult male proportions!)
+          const targetH = hero.id === 'gojo' ? 1.96 : (isMale ? 1.84 : (hero.id === 'selene' ? 1.67 : 1.72));
           const sc = targetH / rawH;
           loadedVrm.scene.scale.setScalar(sc);
           loadedVrm.scene.position.y = -box.min.y * sc;
 
-          // Crisp High-Clarity Anime Rendering + Authentic Shinjuku Gojo Satoru Styling
+          // Crisp High-Clarity Anime Rendering + Authentic Adult JJK Gojo Satoru Styling
           loadedVrm.scene.traverse((obj) => {
             if (obj.isMesh) {
               obj.frustumCulled = false;
@@ -1278,19 +1287,20 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
                     if (m.shadeColorFactor) m.shadeColorFactor.setHex(shadeHex);
                     m.needsUpdate = true;
                   };
-                  if (/Hair|FaceBrow|FaceEyelash|FaceEyeline/i.test(mn)) {
+                  if (/Hair|FaceBrow|FaceEyelash/i.test(mn)) {
                     applyRecolor('silver_hair', 0xc2cde0);
-                  } else if (/Face_00_SKIN|Body_00_SKIN/i.test(mn)) {
+                  } else if (/FaceEyeline/i.test(mn)) {
+                    // Crisp deep slate-indigo eye outline so Gojo's Six Eyes look razor sharp & expressive!
+                    if (m.color) m.color.setHex(0x1f2b42);
+                    if (m.shadeColorFactor) m.shadeColorFactor.setHex(0x121928);
+                    m.needsUpdate = true;
+                  } else if (/Face_00_SKIN/i.test(mn)) {
                     applyRecolor('warm_skin', 0xd6a68d);
                   } else if (/EyeIris/i.test(mn)) {
                     applyRecolor('six_eyes', 0x2692e8);
-                    if (m.emissive) { m.emissive.setHex(0x38d8ff); m.emissiveIntensity = 0.62; }
+                    if (m.emissive) { m.emissive.setHex(0x38d8ff); m.emissiveIntensity = 0.65; }
                   } else if (/Tie|Accessory/i.test(mn)) {
-                    // Hide school necktie completely so Gojo's open-collar black compression shirt is 100% clean!
-                    m.transparent = true;
-                    m.opacity = 0;
-                    m.visible = false;
-                    m.needsUpdate = true;
+                    m.transparent = true; m.opacity = 0; m.visible = false; m.needsUpdate = true;
                   }
                 }
 
@@ -1304,25 +1314,32 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
             }
           });
 
-          // Attach Sleek Compact Dark-Navy Obi Waist Bow + 2 Soft Ribbon Tails on Gojo's Front-Right Waist!
+          // Attach Live-Physics-Animated Dark-Navy Obi Waist Bow + 2 Cloth Ribbon Tails on Gojo's Front-Right Waist!
           if (hero.id === 'gojo') {
             const rawHips = loadedVrm.humanoid ? loadedVrm.humanoid.getRawBoneNode('hips') : null;
             if (rawHips) {
-              const obiMat = new THREE.MeshToonMaterial({ color: 0x202a46 });
+              const obiMat = new THREE.MeshToonMaterial({ color: 0x1e2742 });
               const bowGrp = new THREE.Group();
-              // In VRM0 rawHips local space (before parent rotation, -Z is front; rawHips sits near y≈0.95):
-              // Place cleanly on Gojo's front-left/right waist matching @neverwho_art!
-              bowGrp.position.set(0.035, 0.065, -0.116);
-              const knot = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.042, 0.032), obiMat);
-              const loopL = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.011, 6, 12), obiMat);
-              loopL.position.set(-0.032, 0.004, -0.004); loopL.scale.set(1.2, 0.72, 0.55); loopL.rotation.z = 0.28;
-              const loopR = loopL.clone(); loopR.position.x = 0.032; loopR.rotation.z = -0.28;
-              const tail1 = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.145, 0.008), obiMat);
-              tail1.position.set(-0.018, -0.082, -0.010); tail1.rotation.set(-0.18, 0.12, -0.16);
-              const tail2 = new THREE.Mesh(new THREE.BoxGeometry(0.030, 0.135, 0.008), obiMat);
-              tail2.position.set(0.044, -0.072, -0.012); tail2.rotation.set(-0.22, -0.14, 0.44);
-              bowGrp.add(knot, loopL, loopR, tail1, tail2);
+              // Mounted cleanly on the exact front surface of Gojo's raised Dark-Navy Obi Sash (ZERO z-clipping!)
+              bowGrp.position.set(0.032, 0.082, -0.128);
+              const knot = new THREE.Mesh(new THREE.BoxGeometry(0.040, 0.038, 0.028), obiMat);
+              const loopL = new THREE.Mesh(new THREE.TorusGeometry(0.024, 0.010, 6, 12), obiMat);
+              loopL.position.set(-0.028, 0.004, -0.004); loopL.scale.set(1.2, 0.72, 0.55); loopL.rotation.z = 0.28;
+              const loopR = loopL.clone(); loopR.position.x = 0.028; loopR.rotation.z = -0.28;
+              // Pivot each ribbon tail at the knot top so live gravity/cloth-physics sway bends naturally from the knot!
+              const tailPivot1 = new THREE.Group();
+              tailPivot1.position.set(-0.012, -0.014, -0.008);
+              const tail1 = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.138, 0.007), obiMat);
+              tail1.position.set(-0.006, -0.068, 0); tail1.rotation.z = -0.14;
+              tailPivot1.add(tail1);
+              const tailPivot2 = new THREE.Group();
+              tailPivot2.position.set(0.016, -0.012, -0.008);
+              const tail2 = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.128, 0.007), obiMat);
+              tail2.position.set(0.024, -0.060, 0); tail2.rotation.z = 0.36;
+              tailPivot2.add(tail2);
+              bowGrp.add(knot, loopL, loopR, tailPivot1, tailPivot2);
               rawHips.add(bowGrp);
+              root.userData.gojoObiTails = [tailPivot1, tailPivot2];
             }
           }
 
@@ -1343,6 +1360,11 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
             if (node) bones[n] = node;
           }
           if (bones.hips) hipsBaseY = bones.hips.position.y;
+          // True 1:8 Adult JJK Gojo Proportions (refined slightly smaller head relative to tall 1.96m lean athletic frame!)
+          if (hero.id === 'gojo') {
+            const rawHead = h.getRawBoneNode('head');
+            if (rawHead) rawHead.scale.set(0.89, 0.92, 0.90);
+          }
 
           rawHandR = h.getRawBoneNode('rightHand');
           rawHandL = h.getRawBoneNode('leftHand');
@@ -1452,11 +1474,11 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
         tWRX = -Math.PI * 0.44; tWRY = -0.14; tWRZ = -Math.PI * 0.46;
         tLShZ = -0.08; tLArmX = -0.08; tLArmY = -0.44; tLArmZ = 0.94; tLElbowY = -0.92; tLHandZ = -0.22;
       } else if (wType === 'infinity_orbs') {
-        // SHINJUKU GOJO (JJK): Exact Reference Image Stance — Right Hand Raised Coolly beside Right Shoulder (RED Fire Orb), Left Hand Out Low by Left Hip (BLUE Fire Orb), Chest & 6-Pack Abs 100% Unobstructed!
-        tHipsY = -0.02 + b * 0.014; tSpineX = 0.03; tSpineY = 0.16; tChestY = 0.08; tHeadY = -0.18; tHeadX = 0.03; tHeadZ = -0.05;
-        tLLegZ = -0.09; tRLegZ = 0.09; tLLegX = 0.08; tLKneeX = -0.10; tRLegX = -0.08; tRKneeX = -0.10;
-        tRArmX = -0.42; tRArmZ = -0.42; tRArmY = -0.14; tRElbowY = 1.48;
-        tLArmX = 0.06; tLArmZ = 1.02; tLArmY = 0.18; tLElbowY = -0.46;
+        // ADULT JJK GOJO SATORU: Tall Confident Reference Stance — Right Hand Raised UP & OUT beside Right Shoulder (Compact RED Orb), Left Hand Relaxed by Left Hip (Compact BLUE Orb), Face, Chest & Obi Bow 100% Unobstructed!
+        tHipsY = -0.015 + b * 0.012; tSpineX = 0.02; tSpineY = 0.14; tChestY = 0.06; tHeadY = -0.16; tHeadX = 0.03; tHeadZ = -0.04;
+        tLLegZ = -0.06; tRLegZ = 0.06; tLLegX = 0.06; tLKneeX = -0.07; tRLegX = -0.05; tRKneeX = -0.06;
+        tRArmX = -0.22; tRArmZ = -0.32; tRArmY = -0.44; tRElbowY = 1.22;
+        tLArmX = 0.05; tLArmZ = 1.08; tLArmY = 0.14; tLElbowY = -0.38;
       } else if (wType === 'ki_orbs') {
         // SOLARIS: Commanding Anime Martial-Arts Ki Master Stance (Face 100% Clear, Poised Palms at Chest/Hip!)
         tHipsY = -0.065 + b * 0.014; tSpineX = -0.08; tSpineY = 0.28; tChestY = 0.12; tHeadY = -0.36; tHeadX = 0.05;
@@ -1662,15 +1684,24 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
 
     if (rightWeapon.userData.spinPart) rightWeapon.userData.spinPart.rotation.z = time * 3.4;
 
-    // Animate Gojo's Flickering Red (Right) & Blue (Left) Cursed-Energy Fire Orbs!
+    // Animate Gojo's Compact Red (Right) & Blue (Left) Cursed-Energy Fire Orbs + Live Obi Ribbon Cloth Physics!
     for (const orb of [rightWeapon.userData.cursedOrb, leftWeapon.userData.cursedOrb]) {
       if (!orb || !orb.userData.cursedFlames) continue;
       orb.rotation.y = time * 2.8;
       for (const fl of orb.userData.cursedFlames) {
-        const flick = 0.82 + Math.sin(time * 16.0 + fl.phase) * 0.24;
-        fl.m.scale.set(0.9 + Math.cos(time * 12 + fl.phase) * 0.12, flick, 1.0);
-        fl.m.position.y = 0.05 + Math.sin(time * 10 + fl.phase) * 0.018;
+        const flick = 0.84 + Math.sin(time * 16.0 + fl.phase) * 0.22;
+        fl.m.scale.set(0.92 + Math.cos(time * 12 + fl.phase) * 0.10, flick, 1.0);
+        fl.m.position.y = 0.036 + Math.sin(time * 10 + fl.phase) * 0.012;
       }
+    }
+    if (root.userData.gojoObiTails) {
+      const moveSway = (anim === 'run' || anim === 'dodge') ? (state.speedRatio || 1) : 0;
+      const windA = Math.sin(time * 3.4) * 0.06 + moveSway * 0.34;
+      const windB = Math.cos(time * 4.1) * 0.07 + moveSway * 0.26;
+      root.userData.gojoObiTails[0].rotation.x = -0.14 - windA;
+      root.userData.gojoObiTails[0].rotation.z = Math.sin(time * 2.6) * 0.06;
+      root.userData.gojoObiTails[1].rotation.x = -0.18 - windB;
+      root.userData.gojoObiTails[1].rotation.z = Math.cos(time * 2.9) * 0.07;
     }
 
     // Live 3D Weapon-Tip Energy Ribbon Trail ONLY during active strike sweep window (p = 0.20..0.72) for razor-clean sync!
