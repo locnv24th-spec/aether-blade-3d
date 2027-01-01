@@ -21,7 +21,7 @@ const MODEL_PATHS = {
   solaris: 'models/solaris.vrm?v=12',
   renji: 'models/renji.vrm?v=10',
   chronos: 'models/chronos.vrm?v=10',
-  gojo: 'models/gojo.vrm?v=12'
+  gojo: 'models/gojo.vrm?v=13'
 };
 
 // ---------- High-Speed Persistent Cache API + In-Memory VRM Buffer Loader (Eliminates Online Model Load Failures!) ----------
@@ -319,23 +319,23 @@ function buildWeapons(hero) {
     rightWeapon.userData.spinPart = wristR.userData.spinPart;
     leftWeapon.add(makeKiWrist());
   } else if (hero.weaponType === 'infinity_orbs') {
-    // GOJO (JJK): Lapse-Blue Cursed Orb (Left Hand) + Reversal-Red Cursed Orb (Right Hand) + Limitless Ring!
-    function makeCursedOrb(hexCol) {
+    // GOJO (JJK): Clean Sleek Minimalist Fingertip Cursed Sparks (Subtle Blue Left / Red Right — Bare Hands Clear!)
+    function makeCursedSpark(hexCol) {
       const g = new THREE.Group();
-      const core = new THREE.Mesh(new THREE.SphereGeometry(0.056, 12, 10), coreMat);
-      const shell = new THREE.Mesh(new THREE.SphereGeometry(0.095, 12, 10), new THREE.MeshBasicMaterial({ color: hexCol, transparent: true, opacity: 0.65, blending: THREE.AdditiveBlending, depthWrite: false }));
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.125, 0.010, 6, 18), new THREE.MeshBasicMaterial({ color: hexCol, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending, depthWrite: false }));
+      const core = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 8), coreMat);
+      const aura = new THREE.Mesh(new THREE.SphereGeometry(0.058, 10, 8), new THREE.MeshBasicMaterial({ color: hexCol, transparent: true, opacity: 0.48, blending: THREE.AdditiveBlending, depthWrite: false }));
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.072, 0.006, 6, 16), new THREE.MeshBasicMaterial({ color: hexCol, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending, depthWrite: false }));
       ring.rotation.x = 0.7;
-      g.add(core, shell, ring);
+      g.add(core, aura, ring);
       g.userData.spinPart = ring;
       return g;
     }
-    baseAnchor.position.set(0, -0.04, 0); tipAnchor.position.set(0, 0.16, 0);
-    const redOrb = makeCursedOrb(0xff2952);
-    const blueOrb = makeCursedOrb(0x24b8ff);
-    rightWeapon.add(redOrb, baseAnchor, tipAnchor);
-    rightWeapon.userData.spinPart = redOrb.userData.spinPart;
-    leftWeapon.add(blueOrb);
+    baseAnchor.position.set(0, -0.02, 0); tipAnchor.position.set(0, 0.12, 0);
+    const redSpark = makeCursedSpark(0xff2248);
+    const blueSpark = makeCursedSpark(0x24c6ff);
+    rightWeapon.add(redSpark, baseAnchor, tipAnchor);
+    rightWeapon.userData.spinPart = redSpark.userData.spinPart;
+    leftWeapon.add(blueSpark);
   } else if (hero.weaponType === 'kusanagi') {
     // RENJI (SASUKE): Sleek Straight Black-Lacquer Sword of Kusanagi with Chidori Lightning Edge!
     const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.020, 0.36, 8), metalMat); handle.position.y = -0.04;
@@ -692,12 +692,13 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
 
           const box = new THREE.Box3().setFromObject(loadedVrm.scene);
           const rawH = Math.max(0.5, box.max.y - box.min.y);
-          const targetH = isMale ? 1.84 : (hero.id === 'selene' ? 1.67 : 1.72);
+          // Canon Tall Gojo Satoru stature (1.94m — tallest fighter in the arena!)
+          const targetH = hero.id === 'gojo' ? 1.94 : (isMale ? 1.84 : (hero.id === 'selene' ? 1.67 : 1.72));
           const sc = targetH / rawH;
           loadedVrm.scene.scale.setScalar(sc);
           loadedVrm.scene.position.y = -box.min.y * sc;
 
-          // Crisp High-Clarity Anime Rendering so both players stand out razor-sharp in Solo PvP!
+          // Crisp High-Clarity Anime Rendering + Authentic Iconic Gojo Satoru Styling (White Hair, Six-Eyes Blue, White Shirt, Black Pants!)
           loadedVrm.scene.traverse((obj) => {
             if (obj.isMesh) {
               obj.frustumCulled = false;
@@ -706,8 +707,43 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
               const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
               for (const m of mats) {
                 if (!m) continue;
+                const mn = String(m.name || '');
+
+                if (hero.id === 'gojo') {
+                  if (/Hair|FaceBrow|FaceEyelash/i.test(mn)) {
+                    // PURE SNOW-WHITE GOJO HAIR & WHITE EYELASHES/BROWS!
+                    m.map = null;
+                    if ('shadeMultiplyTexture' in m) m.shadeMultiplyTexture = null;
+                    if (m.color) m.color.setHex(0xf8fbff);
+                    if (m.shadeColorFactor) m.shadeColorFactor.setHex(0xc8dcf5);
+                    m.needsUpdate = true;
+                  } else if (/EyeIris/i.test(mn)) {
+                    // GLOWING SIX-EYES CRYSTAL SKY-BLUE IRIS!
+                    m.map = null;
+                    if ('shadeMultiplyTexture' in m) m.shadeMultiplyTexture = null;
+                    if (m.color) m.color.setHex(0x38e8ff);
+                    if (m.shadeColorFactor) m.shadeColorFactor.setHex(0x0b78d6);
+                    if (m.emissive) { m.emissive.setHex(0x28d6ff); m.emissiveIntensity = 0.65; }
+                    m.needsUpdate = true;
+                  } else if (/Tops/i.test(mn)) {
+                    // CRISP PURE WHITE SHIRT (Áo Trắng Gojo!)
+                    m.map = null;
+                    if ('shadeMultiplyTexture' in m) m.shadeMultiplyTexture = null;
+                    if (m.color) m.color.setHex(0xffffff);
+                    if (m.shadeColorFactor) m.shadeColorFactor.setHex(0xd4e2f4);
+                    m.needsUpdate = true;
+                  } else if (/Bottoms|Shoes|Tie|Accessory/i.test(mn)) {
+                    // SLEEK JET-BLACK LONG PANTS, SHOES & TIE (Quần Đen Gojo!)
+                    m.map = null;
+                    if ('shadeMultiplyTexture' in m) m.shadeMultiplyTexture = null;
+                    if (m.color) m.color.setHex(0x161822);
+                    if (m.shadeColorFactor) m.shadeColorFactor.setHex(0x08090f);
+                    m.needsUpdate = true;
+                  }
+                }
+
                 if (m.isMToonMaterial && m.parametricRimColorFactor) {
-                  m.parametricRimColorFactor.setHex(el.glow);
+                  m.parametricRimColorFactor.setHex(hero.id === 'gojo' ? 0x5ceeff : el.glow);
                   m.parametricRimFresnelPowerFactor = 2.4;
                   m.parametricRimLiftFactor = 0.28;
                 }
@@ -841,11 +877,11 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
         tWRX = -Math.PI * 0.44; tWRY = -0.14; tWRZ = -Math.PI * 0.46;
         tLShZ = -0.08; tLArmX = -0.08; tLArmY = -0.44; tLArmZ = 0.94; tLElbowY = -0.92; tLHandZ = -0.22;
       } else if (wType === 'infinity_orbs') {
-        // GOJO (JJK): Effortless Confident Jujutsu Master Stance (Relaxed Power, Blue & Red Orbs Poised!)
-        tHipsY = -0.045 + b * 0.014; tSpineX = -0.05; tSpineY = 0.26; tChestY = 0.14; tHeadY = -0.32; tHeadX = 0.04;
-        tLLegZ = -0.15; tRLegZ = 0.15; tLLegX = 0.18; tLKneeX = -0.22; tRLegX = -0.14; tRKneeX = -0.18;
-        tRArmX = -0.14; tRArmZ = -0.82; tRArmY = 0.44; tRElbowY = 1.05;
-        tLArmX = 0.08; tLArmZ = 1.02; tLArmY = -0.32; tLElbowY = -0.68;
+        // GOJO SATORU (JJK): Tall Effortless Jujutsu-King Stance (Left Hand Relaxed at Pocket/Hip, Right Hand Cool Poised!)
+        tHipsY = -0.025 + b * 0.014; tSpineX = 0.02; tSpineY = 0.24; tChestY = 0.12; tHeadY = -0.28; tHeadX = 0.02; tHeadZ = -0.05;
+        tLLegZ = -0.12; tRLegZ = 0.12; tLLegX = 0.14; tLKneeX = -0.14; tRLegX = -0.10; tRKneeX = -0.12;
+        tLArmX = 0.10; tLArmZ = 1.18; tLArmY = -0.18; tLElbowY = -0.46;
+        tRArmX = -0.16; tRArmZ = -0.82; tRArmY = 0.42; tRElbowY = 1.12;
       } else if (wType === 'ki_orbs') {
         // SOLARIS: Commanding Anime Martial-Arts Ki Master Stance (Face 100% Clear, Poised Palms at Chest/Hip!)
         tHipsY = -0.065 + b * 0.014; tSpineX = -0.08; tSpineY = 0.28; tChestY = 0.12; tHeadY = -0.36; tHeadX = 0.05;
@@ -1091,18 +1127,19 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
       }
     }
 
-    // 3D Energy Shield Barrier Dome on Fighter (Visible whenever fighter has active Shield / Virtual HP!)
+    // 3D Energy Shield / Limitless Infinity Barrier Dome on Fighter!
     const shRatio = state.shieldRatio || 0;
-    const hasShield = shRatio > 0.005 && !(state.blinkVanish > 0);
+    const isInf = Boolean(state.infinityActive);
+    const hasShield = (shRatio > 0.005 || isInf) && !(state.blinkVanish > 0);
     shieldDome.visible = hasShield;
     if (hasShield) {
-      const pulse = 1.0 + Math.sin(time * 6.5) * 0.035;
+      const pulse = (isInf ? 1.12 : 1.0) + Math.sin(time * (isInf ? 9.5 : 6.5)) * 0.038;
       shieldDome.scale.setScalar(pulse);
-      shieldShell.rotation.y = time * 0.7;
-      shieldWire.rotation.y = -time * 0.9;
-      shieldBand.rotation.z = time * 2.4;
-      shieldMat.opacity = 0.16 + Math.min(0.22, shRatio * 0.45);
-      shieldWireMat.opacity = 0.32 + Math.min(0.35, shRatio * 0.65);
+      shieldShell.rotation.y = time * (isInf ? 1.6 : 0.7);
+      shieldWire.rotation.y = -time * (isInf ? 2.1 : 0.9);
+      shieldBand.rotation.z = time * (isInf ? 4.8 : 2.4);
+      shieldMat.opacity = isInf ? 0.30 : (0.16 + Math.min(0.22, shRatio * 0.45));
+      shieldWireMat.opacity = isInf ? 0.68 : (0.32 + Math.min(0.35, shRatio * 0.65));
     }
 
     // Hero Elemental Power Aura (Rising Energy Streaks during Burst, Awakened State, or Charging!)

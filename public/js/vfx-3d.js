@@ -1716,7 +1716,16 @@ export class VfxManager3D {
     const grp = new THREE.Group();
     const glowMat = new THREE.MeshBasicMaterial({ color: el.glow, transparent: true, opacity: 0.96, depthWrite: false });
     const coreMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-    if (style === 'kiblast' || style === 'kicomet') {
+    if (style === 'red_blast') {
+      // GOJO CHARGED ATTACK: Blazing Crimson-Red Cursed Reversal Blast (Hách Đỏ!)
+      const core = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 12), coreMat);
+      const redShell = new THREE.Mesh(new THREE.SphereGeometry(0.76, 14, 12), new THREE.MeshBasicMaterial({ color: 0xff1a3c, transparent: true, opacity: 0.84, blending: THREE.AdditiveBlending, depthWrite: false }));
+      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.72, 3.6, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xff2248, transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false }));
+      tail.rotation.x = -Math.PI / 2; tail.position.z = -1.7;
+      const ringA = new THREE.Mesh(new THREE.TorusGeometry(0.92, 0.065, 6, 20), new THREE.MeshBasicMaterial({ color: 0xff6b84, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false }));
+      ringA.rotation.x = 0.5;
+      grp.add(tail, redShell, core, ringA);
+    } else if (style === 'kiblast' || style === 'kicomet') {
       // SOLARIS REBUILT: Sleek Aerodynamic Anime Plasma Comet Bolt (Pointed White-Cyan Core + Tapered Flame Tail + Dual Tilted Gold Energy Rings!)
       const isComet = style === 'kicomet';
       const s = isComet ? 1.65 : 1.0;
@@ -2223,6 +2232,41 @@ export class VfxManager3D {
     this.spawnTeleportBlink(fromPos, toPos, elementId, true);
     const mid = new THREE.Vector3().lerpVectors(fromPos, toPos, 0.5);
     this.spawnPhantomClone(mid, Math.atan2(toPos.x - fromPos.x, toPos.z - fromPos.z), elementId, 0.48);
+  }
+
+  spawnInfinityDeflect(pos) {
+    const grp = new THREE.Group();
+    grp.position.set(pos.x, pos.y + 1.25, pos.z);
+    const mat = new THREE.MeshBasicMaterial({ color: 0x6ceeff, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.65, 0.92, 6), mat);
+    const ring2 = new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.045, 6, 20), new THREE.MeshBasicMaterial({ color: 0xa855ff, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending }));
+    grp.add(ring, ring2);
+    this.flashLight(grp.position, 0x5ceeff, 8.0, 0.22);
+    this.addEffect(grp, 0.34, (p, dt) => {
+      ring.rotation.z += dt * 7; ring2.rotation.x += dt * 8;
+      const sc = 0.7 + easeOutQuad(p) * 1.4;
+      grp.scale.setScalar(sc);
+      mat.opacity = (1 - p) * 0.92;
+      ring2.material.opacity = (1 - p) * 0.88;
+    });
+  }
+
+  spawnRedImpactBurst(pos) {
+    const grp = new THREE.Group();
+    grp.position.set(pos.x, Math.max(1.0, pos.y), pos.z);
+    const rMat = new THREE.MeshBasicMaterial({ color: 0xff1c40, transparent: true, opacity: 0.94, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+    const wMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.96, blending: THREE.AdditiveBlending, depthWrite: false });
+    const sph = new THREE.Mesh(new THREE.SphereGeometry(0.95, 14, 12), wMat);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.09, 6, 24), rMat); ring.rotation.x = Math.PI * 0.42;
+    const ring2 = ring.clone(); ring2.rotation.y = Math.PI * 0.5;
+    grp.add(sph, ring, ring2);
+    this.flashLight(grp.position, 0xff2244, 14.0, 0.28);
+    this.addEffect(grp, 0.40, (p) => {
+      const sc = 0.6 + easeOutQuad(p) * 3.1;
+      ring.scale.setScalar(sc); ring2.scale.setScalar(sc * 0.9);
+      sph.scale.setScalar(Math.max(0.06, 1.4 - p * 1.3));
+      rMat.opacity = (1 - p) * 0.94; wMat.opacity = (1 - p) * 0.96;
+    });
   }
 
   spawnHealSparks(pos, colorHex = 0x4dff9e) {

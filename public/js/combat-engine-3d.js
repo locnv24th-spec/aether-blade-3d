@@ -223,7 +223,7 @@ export class CombatEngine3D {
       turnLean: 0, footstepIndex: -1, sprintWindTimer: 0,
       charging: false, chargeTime: 0,
       pendingEvents: [],
-      dodgeCharges: 3, maxDodge: 3, dodgeRegen: 0, dodgeIframes: 0, blinkVanish: 0, counterReady: false,
+      dodgeCharges: 3, maxDodge: 3, dodgeRegen: 0, dodgeIframes: 0, infinityTimer: 0, blinkVanish: 0, counterReady: false,
       awakeTimer: 0, stunTimer: 0, stunImmunity: 0, hadStun: false,
       frozenTimer: 0, // Deep Freeze (Selene R) or Time-Freeze (Raijin R)!
       slowFactor: 1.0,
@@ -434,6 +434,16 @@ export class CombatEngine3D {
       fired: false,
       fn: () => {
         const pos = new THREE.Vector3(f.x, f.y, f.z);
+        if (f.heroId === 'gojo') {
+          // GOJO CHARGED ATTACK: Fires Blazing Crimson-Red Cursed Reversal Blast (Hách Đỏ!)
+          this.vfx.spawnGojoRed(pos, f.yaw, 9.5);
+          this.camShake = Math.max(this.camShake, 0.36);
+          this.spawnProjectile(f, opp, {
+            speed: 35, range: 17.5, dmg: Math.round(dmg * 1.08), stun: 0.52, knockback: 5.4,
+            style: 'red_blast', heavy: true, label: '🔴 TRỌNG KÍCH: HÁCH!'
+          });
+          return;
+        }
         if (isRanged) {
           this.vfx.spawnSlash(pos, f.yaw, f.hero.element, 1.85, 0.12, true);
           this.spawnProjectile(f, opp, {
@@ -677,7 +687,9 @@ export class CombatEngine3D {
             if (f.isLocal || this.mode !== 'online') {
               if (step === 3 && (f.heroId === 'kael' || f.heroId === 'sylph')) f.forteStacks = Math.min(3, f.forteStacks + 1);
               if (f.heroId === 'nyx' && step === 3) f.hp = Math.min(f.maxHp, f.hp + Math.round(f.maxHp * 0.02));
-              this.applyDamage(f, opp, dmg, heavy ? 0.24 : 0.08, heavy ? 2.6 : 1.0, heavy, isCounter ? '⚡ PHẢN KÍCH!' : null, true);
+              const basicLabel = isCounter ? '⚡ PHẢN KÍCH!' : (f.heroId === 'gojo' && step === 3 ? '⚡ HẮC THIỂM!' : null);
+              if (f.heroId === 'gojo' && step === 3) this.vfx.spawnRedImpactBurst(new THREE.Vector3(opp.x, opp.y + 1.1, opp.z));
+              this.applyDamage(f, opp, dmg, heavy ? 0.24 : 0.08, heavy ? 2.6 : 1.0, heavy, basicLabel, true);
             }
           }
         }
@@ -1453,12 +1465,14 @@ export class CombatEngine3D {
         }
       }
     } else if (sk.type === 'gojo_infinity') {
-      // GOJO O: LIMITLESS INFINITY — 22% 3D Barrier Dome + Stun Immunity + 3.5s 50% Slow Field!
-      f.stunImmunity = Math.max(f.stunImmunity, 2.5);
+      // GOJO O: LIMITLESS INFINITY — FULL 3.0 SECONDS UNTOUCHABLE (CANNOT BE HIT BY ANY ATTACK/SKILL/ULT!)
+      f.infinityTimer = 3.0;
+      f.stunImmunity = Math.max(f.stunImmunity, 3.0);
       const pos = new THREE.Vector3(f.x, 0, f.z);
-      this.vfx.spawnMagicCircle(pos, 'infinity', 6.2, 3.5);
+      this.vfx.spawnMagicCircle(pos, 'infinity', 6.2, 3.0);
       this.vfx.spawnPlungeShockwave(pos, 'infinity', 6.2);
-      this.activeDomains.push({ kind: 'time_slow', owner: f, target: opp, pos: pos.clone(), radius: 6.4, timer: 3.5 });
+      this.activeDomains.push({ kind: 'time_slow', owner: f, target: opp, pos: pos.clone(), radius: 6.4, timer: 3.0 });
+      if (f.isLocal) this.spawnPopup(f.x, f.y + 2.5, f.z, '♾ VÔ HẠ HẠN 3s!', '#7ef5ff', true);
       if (opp && canHit && Math.hypot(opp.x - f.x, opp.z - f.z) <= 6.4) {
         this.applyDamage(f, opp, dmg, sk.stun, sk.knockback, true, '♾ VÔ HẠ HẠN!');
       }
@@ -1490,6 +1504,12 @@ export class CombatEngine3D {
 
   applyDamage(attacker, victim, rawDmg, stunDur, knockback, heavy, customLabel = null, isBasic = false) {
     if (!victim || victim.hp <= 0 || this.matchEnded) return;
+    if (victim.infinityTimer > 0) {
+      this.vfx.spawnInfinityDeflect(new THREE.Vector3(victim.x, victim.y, victim.z));
+      this.sfx.playTeleport(true);
+      this.spawnPopup(victim.x, victim.y + 2.35, victim.z, '♾ VÔ HẠ HẠN CHẶN!', '#7ef5ff', true);
+      return;
+    }
     if (victim.dodgeIframes > 0) {
       if (victim.isLocal) this.spawnPopup(victim.x, victim.y + 2.1, victim.z, 'NÉ!', '#7ef9ff', false);
       return;
@@ -1606,7 +1626,7 @@ export class CombatEngine3D {
         this.p2.netX = msg.x; this.p2.netY = msg.y; this.p2.netZ = msg.z; this.p2.netYaw = msg.yaw;
         this.p2.netVx = msg.vx || 0; this.p2.netVz = msg.vz || 0; this.p2.netLastTs = this.time;
         this.p2.hp = msg.hp; this.p2.shield = msg.sh || 0; this.p2.energy = msg.en || 0;
-        this.p2.awakeTimer = msg.aw || 0; this.p2.grounded = Boolean(msg.gr);
+        this.p2.awakeTimer = msg.aw || 0; this.p2.infinityTimer = msg.inf || 0; this.p2.grounded = Boolean(msg.gr);
         if (msg.an && msg.an !== this.p2.anim) { this.p2.anim = msg.an; this.p2.animTime = 0; this.p2.animDuration = msg.ad || 0.4; }
         break;
       case 'fx': {
@@ -1643,6 +1663,11 @@ export class CombatEngine3D {
         break;
       }
       case 'hit':
+        if (this.p1.infinityTimer > 0) {
+          this.vfx.spawnInfinityDeflect(new THREE.Vector3(this.p1.x, this.p1.y, this.p1.z));
+          this.spawnPopup(this.p1.x, this.p1.y + 2.35, this.p1.z, '♾ VÔ HẠ HẠN CHẶN!', '#7ef5ff', true);
+          return;
+        }
         if (this.p1.dodgeIframes > 0) { this.spawnPopup(this.p1.x, this.p1.y + 2.1, this.p1.z, 'NÉ!', '#7ef9ff', false); return; }
         this.applyDamageDirect(this.p1, msg.el, msg.dmg, msg.isCrit, msg.stun, msg.kb, msg.heavy, msg.ax, msg.az, msg.label);
         break;
@@ -1707,6 +1732,7 @@ export class CombatEngine3D {
   updateFighter(f, opp, dt, isRemoteOnline) {
     if (!f) return;
     if (f.dodgeIframes > 0) f.dodgeIframes = Math.max(0, f.dodgeIframes - dt);
+    if (f.infinityTimer > 0) f.infinityTimer = Math.max(0, f.infinityTimer - dt);
     if (f.blinkVanish > 0) f.blinkVanish = Math.max(0, f.blinkVanish - dt);
     if (f.awakeTimer > 0) f.awakeTimer = Math.max(0, f.awakeTimer - dt);
     if (f.cloneTimer > 0) f.cloneTimer = Math.max(0, f.cloneTimer - dt);
@@ -1763,7 +1789,7 @@ export class CombatEngine3D {
         anim: f.anim, animTime: f.animTime, animDuration: f.animDuration,
         speedRatio: clamp(spd / f.hero.stats.moveSpeed, 0, 1), grounded: f.grounded,
         awake: f.awakeTimer > 0, airHeight: f.y, blinkVanish: 0,
-        shieldRatio: f.shield / Math.max(1, f.maxHp),
+        shieldRatio: f.shield / Math.max(1, f.maxHp), infinityActive: f.infinityTimer > 0,
         weaponDrawn: f.anim !== 'idle' && f.anim !== 'run',
         parryWindow: f.parryWindow > 0, forteStacks: f.forteStacks, frostMarks: f.frostMarks, cameraPos: this.camera.position
       });
@@ -1884,7 +1910,7 @@ export class CombatEngine3D {
       speedRatio: clamp(hSpeed / f.hero.stats.moveSpeed, 0, 1), turnLean: f.turnLean || 0,
       grounded: f.grounded,
       awake: f.awakeTimer > 0, airHeight: Math.max(0, f.y - groundY), blinkVanish: f.blinkVanish,
-      shieldRatio: f.shield / Math.max(1, f.maxHp),
+      shieldRatio: f.shield / Math.max(1, f.maxHp), infinityActive: f.infinityTimer > 0,
       weaponDrawn: f.weaponDrawnTimer > 0,
       parryWindow: f.parryWindow > 0, forteStacks: f.forteStacks, frostMarks: f.frostMarks, cameraPos: this.camera.position
     });
@@ -1917,15 +1943,20 @@ export class CombatEngine3D {
         }
       }
       const t = pr.target;
-      const hitRad = isGroundFin ? 2.4 : (pr.style === 'kicomet' ? 1.95 : 1.35);
+      const hitRad = isGroundFin ? 2.4 : ((pr.style === 'kicomet' || pr.style === 'red_blast') ? 2.05 : 1.35);
       if (!hit && t && t.hp > 0 && Math.hypot(t.x - pr.x, t.z - pr.z) < hitRad && Math.abs((t.y + 1.1) - (isGroundFin ? 1.4 : pr.y)) < 2.2) {
         hit = true;
-        if (pr.style === 'kiblast' || pr.style === 'kicomet') {
-          this.vfx.spawnKiImpactRing(new THREE.Vector3(pr.x, pr.y, pr.z), pr.style === 'kicomet');
+        if (t.infinityTimer > 0) {
+          this.vfx.spawnInfinityDeflect(new THREE.Vector3(pr.x, pr.y, pr.z));
+          this.sfx.playTeleport(true);
+          this.spawnPopup(t.x, t.y + 2.35, t.z, '♾ VÔ HẠ HẠN CHẶN!', '#7ef5ff', true);
+        } else {
+          if (pr.style === 'red_blast') this.vfx.spawnRedImpactBurst(new THREE.Vector3(pr.x, pr.y, pr.z));
+          else if (pr.style === 'kiblast' || pr.style === 'kicomet') this.vfx.spawnKiImpactRing(new THREE.Vector3(pr.x, pr.y, pr.z), pr.style === 'kicomet');
+          if (pr.applyMark) t.frostMarks = Math.min(3, (t.frostMarks || 0) + 1);
+          if (pr.owner.isLocal || this.mode !== 'online') this.applyDamage(pr.owner, t, pr.dmg, pr.stun, pr.knockback, pr.heavy, pr.label, pr.isBasic);
+          else this.vfx.spawnHitSparks(new THREE.Vector3(pr.x, pr.y - 1, pr.z), pr.owner.hero.element, 5, pr.heavy && !pr.isBasic);
         }
-        if (pr.applyMark) t.frostMarks = Math.min(3, (t.frostMarks || 0) + 1);
-        if (pr.owner.isLocal || this.mode !== 'online') this.applyDamage(pr.owner, t, pr.dmg, pr.stun, pr.knockback, pr.heavy, pr.label, pr.isBasic);
-        else this.vfx.spawnHitSparks(new THREE.Vector3(pr.x, pr.y - 1, pr.z), pr.owner.hero.element, 5, pr.heavy && !pr.isBasic);
       }
       if (hit || pr.traveled >= pr.maxRange || Math.hypot(pr.x, pr.z) > ARENA_RADIUS + 4) {
         this.scene.remove(pr.mesh);
@@ -2140,7 +2171,7 @@ export class CombatEngine3D {
             type: 'state', x: +this.p1.x.toFixed(2), y: +this.p1.y.toFixed(2), z: +this.p1.z.toFixed(2),
             vx: +this.p1.vx.toFixed(2), vz: +this.p1.vz.toFixed(2),
             yaw: +this.p1.yaw.toFixed(3), hp: Math.round(this.p1.hp), sh: Math.round(this.p1.shield),
-            en: Math.round(this.p1.energy), aw: +this.p1.awakeTimer.toFixed(1),
+            en: Math.round(this.p1.energy), aw: +this.p1.awakeTimer.toFixed(1), inf: +this.p1.infinityTimer.toFixed(1),
             gr: this.p1.grounded ? 1 : 0, an: this.p1.anim, ad: +this.p1.animDuration.toFixed(2)
           });
         }

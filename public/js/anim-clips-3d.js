@@ -225,11 +225,57 @@ export function evaluateBurstPose(heroId, p, outPose) {
   }
 }
 
+// BESPOKE GOJO SATORU (JJK) FULL MARTIAL-ARTS & LIMITLESS ANIMATION SUITE!
+const GOJO_STRIKE_CLIPS = {
+  // Hit 1: Effortless High-Speed Right Open-Palm Snap Thrust (Blue-Imbued Strike!)
+  strike1: [
+    { t: 0.00, pose: { hipsY: -0.04, hipsRotY: -0.22, spineX: -0.06, spineY: -0.34, rArmX: -0.10, rArmY: -0.45, rArmZ: -0.78, rElbowY: 1.15, lArmX: 0.06, lArmY: -0.28, lArmZ: 1.08, lElbowY: -0.58, lLegX: 0.24, lKneeX: -0.28, rLegX: -0.20, rKneeX: -0.20 } },
+    { t: 0.22, ease: 'in', pose: { hipsY: -0.10, hipsRotY: -0.48, spineX: -0.12, spineY: -0.68, rArmX: -0.18, rArmY: -0.85, rArmZ: -0.58, rElbowY: 1.48, lArmX: 0.10, lArmY: -0.44, lArmZ: 0.96, lElbowY: -0.78, lLegX: 0.54, lKneeX: -0.64, rLegX: -0.42, rKneeX: -0.26 } },
+    { t: 0.46, ease: 'snap', pose: { hipsY: -0.08, hipsRotY: 0.54, spineX: -0.14, spineY: 0.84, rArmX: 0.02, rArmY: 1.44, rArmZ: -0.04, rElbowY: 0.06, lArmX: -0.12, lArmY: 0.56, lArmZ: 1.04, lElbowY: -0.92, lLegX: 0.68, lKneeX: -0.76, rLegX: -0.54, rKneeX: -0.22 } },
+    { t: 1.00, ease: 'smooth', pose: { hipsY: -0.03, hipsRotY: 0.06, spineX: -0.04, spineY: 0.22, rArmX: -0.10, rArmY: 0.36, rArmZ: -0.88, rElbowY: 0.96, lArmX: 0.08, lArmY: -0.22, lArmZ: 1.12, lElbowY: -0.54, lLegX: 0.16, lKneeX: -0.20, rLegX: -0.12, rKneeX: -0.16 } }
+  ],
+  // Hit 2: Athletic High-Speed Spinning Roundhouse Kick!
+  strike2: [
+    { t: 0.00, pose: { hipsY: -0.06, hipsRotY: 0.35, spineX: -0.08, spineY: 0.45, lArmZ: 0.72, lArmY: -0.45, rArmZ: -0.78, rArmY: 0.45, lLegX: 0.32, lKneeX: -0.42, rLegX: -0.22, rKneeX: -0.28 } },
+    { t: 0.24, ease: 'in', pose: { hipsY: 0.04, hipsRotY: -0.85, spineX: 0.18, spineZ: -0.26, spineY: -0.45, lArmZ: 0.42, lArmY: -0.68, rArmZ: -0.42, rArmY: 0.68, lLegX: 0.18, lKneeX: -0.26, rLegX: 1.15, rKneeX: -1.25 } },
+    { t: 0.50, ease: 'snap', pose: { hipsY: 0.08, hipsRotY: -1.55, spineX: 0.24, spineZ: -0.34, spineY: -0.68, lArmZ: 0.32, lArmY: -0.78, rArmZ: -0.52, rArmY: 0.72, lLegX: -0.14, lKneeX: -0.18, rLegX: 1.48, rLegZ: 0.38, rKneeX: -0.12 } },
+    { t: 1.00, ease: 'smooth', pose: { hipsY: -0.03, hipsRotY: 0.0, spineX: -0.04, spineZ: 0, spineY: 0.22, rArmX: -0.10, rArmY: 0.36, rArmZ: -0.88, rElbowY: 0.96, lArmX: 0.08, lArmY: -0.22, lArmZ: 1.12, lElbowY: -0.54, lLegX: 0.16, lKneeX: -0.20, rLegX: -0.12, rKneeX: -0.16 } }
+  ],
+  // Hit 3: Blistering Twin-Hand Cursed Energy Flurry!
+  strike3: [
+    { t: 0.00, pose: { hipsY: -0.10, hipsRotY: -0.38, spineX: -0.14, spineY: -0.56, lArmX: 0.0, lArmY: -1.22, lArmZ: 0.10, lElbowY: -0.12, rArmX: 0.0, rArmY: 0.65, rArmZ: -0.65, rElbowY: 1.42, lLegX: 0.52, lKneeX: -0.64, rLegX: -0.44, rKneeX: -0.28 } },
+    { t: 0.34, ease: 'snap', pose: { hipsY: -0.12, hipsRotY: 0.52, spineX: -0.18, spineY: 0.76, lArmX: 0.0, lArmY: 0.65, lArmZ: 0.74, lElbowY: -1.35, rArmX: 0.04, rArmY: 1.42, rArmZ: -0.06, rElbowY: 0.08, lLegX: 0.66, lKneeX: -0.78, rLegX: -0.56, rKneeX: -0.26 } },
+    { t: 0.68, ease: 'snap', pose: { hipsY: -0.08, hipsRotY: -0.46, spineX: -0.16, spineY: -0.72, lArmX: 0.04, lArmY: -1.42, lArmZ: 0.06, lElbowY: -0.08, rArmX: 0.0, rArmY: -0.52, rArmZ: -0.78, rElbowY: 1.32, lLegX: 0.58, lKneeX: -0.68, rLegX: -0.48, rKneeX: -0.26 } },
+    { t: 1.00, ease: 'smooth', pose: { hipsY: -0.03, hipsRotY: 0.0, spineX: -0.04, spineY: 0.22, rArmX: -0.10, rArmY: 0.36, rArmZ: -0.88, rElbowY: 0.96, lArmX: 0.08, lArmY: -0.22, lArmZ: 1.12, lElbowY: -0.54, lLegX: 0.16, lKneeX: -0.20, rLegX: -0.12, rKneeX: -0.16 } }
+  ],
+  // Hit 4 (Finisher): Iconic Gojo BLACK FLASH (Hắc Thiểm) Explosive Gut-Punch!
+  strike4: [
+    { t: 0.00, pose: { hipsY: -0.14, hipsRotY: -0.45, spineX: -0.16, spineY: -0.68, rArmX: 0.08, rArmY: -1.08, rArmZ: -0.55, rElbowY: 1.48, lArmX: 0.0, lArmY: -0.85, lArmZ: 0.28, lElbowY: -0.35, lLegX: 0.58, lKneeX: -0.76, rLegX: -0.48, rKneeX: -0.38 } },
+    { t: 0.26, ease: 'in', pose: { hipsY: -0.22, hipsRotY: -0.72, spineX: -0.24, spineY: -1.02, rArmX: 0.14, rArmY: -1.32, rArmZ: -0.42, rElbowY: 1.56, lArmX: -0.06, lArmY: -1.05, lArmZ: 0.16, lElbowY: -0.22, lLegX: 0.78, lKneeX: -0.96, rLegX: -0.64, rKneeX: -0.44 } },
+    { t: 0.50, ease: 'snap', pose: { hipsY: -0.14, hipsRotY: 0.74, spineX: -0.26, spineY: 1.08, rArmX: 0.04, rArmY: 1.54, rArmZ: -0.02, rElbowY: 0.04, lArmX: -0.18, lArmY: 0.92, lArmZ: 0.86, lElbowY: -1.18, lLegX: 0.86, lKneeX: -0.98, rLegX: -0.70, rKneeX: -0.24 } },
+    { t: 0.80, ease: 'smooth', pose: { hipsY: -0.12, hipsRotY: 0.54, spineX: -0.18, spineY: 0.78, rArmX: 0.04, rArmY: 1.32, rArmZ: -0.14, rElbowY: 0.16, lArmX: -0.10, lArmY: 0.68, lArmZ: 0.94, lElbowY: -0.96, lLegX: 0.68, lKneeX: -0.76, rLegX: -0.54, rKneeX: -0.24 } },
+    { t: 1.00, ease: 'smooth', pose: { hipsY: -0.03, hipsRotY: 0.0, spineX: -0.04, spineY: 0.22, rArmX: -0.10, rArmY: 0.36, rArmZ: -0.88, rElbowY: 0.96, lArmX: 0.08, lArmY: -0.22, lArmZ: 1.12, lElbowY: -0.54, lLegX: 0.16, lKneeX: -0.20, rLegX: -0.12, rKneeX: -0.16 } }
+  ]
+};
+
+// Gojo's Iconic Finger-Flick Red Reversal Cast (Used for Charged Attack Red Blast & Skill I!)
+const GOJO_RED_FLICK_CLIP = [
+  { t: 0.00, pose: { hipsY: -0.06, hipsRotY: -0.28, spineX: -0.06, spineY: -0.35, rArmX: -0.12, rArmY: 0.68, rArmZ: -0.45, rElbowY: 1.36, lArmX: 0.08, lArmY: -0.24, lArmZ: 1.12, lElbowY: -0.56, lLegX: 0.34, lKneeX: -0.42, rLegX: -0.26, rKneeX: -0.24 } },
+  { t: 0.28, ease: 'snap', pose: { hipsY: -0.04, hipsRotY: 0.32, spineX: -0.10, spineY: 0.42, rArmX: 0.0, rArmY: 1.48, rArmZ: -0.04, rElbowY: 0.04, lArmX: 0.08, lArmY: -0.18, lArmZ: 1.18, lElbowY: -0.48, lLegX: 0.46, lKneeX: -0.52, rLegX: -0.34, rKneeX: -0.22 } },
+  { t: 0.72, ease: 'smooth', pose: { hipsY: -0.04, hipsRotY: 0.26, spineX: -0.08, spineY: 0.34, rArmX: 0.0, rArmY: 1.36, rArmZ: -0.08, rElbowY: 0.12, lArmX: 0.08, lArmY: -0.20, lArmZ: 1.16, lElbowY: -0.50, lLegX: 0.38, lKneeX: -0.44, rLegX: -0.28, rKneeX: -0.22 } },
+  { t: 1.00, ease: 'smooth', pose: { hipsY: -0.03, hipsRotY: 0.0, spineX: -0.04, spineY: 0.22, rArmX: -0.10, rArmY: 0.36, rArmZ: -0.88, rElbowY: 0.96, lArmX: 0.08, lArmY: -0.22, lArmZ: 1.12, lElbowY: -0.54, lLegX: 0.16, lKneeX: -0.20, rLegX: -0.12, rKneeX: -0.16 } }
+];
+
 export function evaluateCombatClip(anim, wType, p, outPose) {
+  if (wType === 'infinity_orbs' && (anim === 'charged_release' || anim === 'skill2')) {
+    sampleKeyframeTrack(GOJO_RED_FLICK_CLIP, p, outPose);
+    return true;
+  }
   if (anim.startsWith('strike')) {
     const bank =
+      wType === 'infinity_orbs' ? GOJO_STRIKE_CLIPS :
       wType === 'ki_orbs' ? KI_MASTER_STRIKE_CLIPS :
-      (wType === 'gauntlets' || wType === 'infinity_orbs') ? BRAWLER_STRIKE_CLIPS :
+      wType === 'gauntlets' ? BRAWLER_STRIKE_CLIPS :
       ((wType === 'bow' || wType === 'spiritswords' || wType === 'astral_ring') ? RANGED_STRIKE_CLIPS : MELEE_STRIKE_CLIPS);
     const clip = bank[anim] || MELEE_STRIKE_CLIPS.strike1;
     sampleKeyframeTrack(clip, p, outPose);

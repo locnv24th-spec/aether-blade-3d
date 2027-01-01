@@ -312,22 +312,22 @@ export const HEROES = {
   gojo: {
     id: 'gojo', name: 'Gojo', title: 'Vô Hạ Hạn Chú Thuật Sư', element: 'infinity', gender: 'male',
     weaponType: 'infinity_orbs', weaponName: 'Lục Nhãn · Vô Hạ Hạn',
-    archetype: 'Chú Thuật Sư Toàn Năng (JJK) · Thương (Hút), Hách (Đẩy), Vô Hạ Hạn & Hư Thức: Tử!',
-    description: 'Chú thuật sư mạnh nhất sở hữu Lục Nhãn & Vô Hạ Hạn — thể thuật Chú Lực cực mạnh, quả cầu Thương hút trọng lực, Hách thổi bay phá khiên, kết giới Vô Hạ Hạn và Lãnh Địa Vô Lượng Không Xứ + Hư Thức: Tử!',
+    archetype: 'Chú Thuật Sư Mạnh Nhất (JJK) · Trọng Kích Hách Đỏ · Vô Hạ Hạn 3s Bất Tử · Hư Thức Tử!',
+    description: 'Gojo Satoru cao ráo (1m94) tóc trắng mắt xanh Lục Nhãn, áo trắng quần đen — đánh thường Hắc Thiểm, Trọng Kích bắn chưởng Đỏ Hách, Vô Hạ Hạn 3 giây KHÔNG THỂ DÍNH CHIÊU và Lãnh Địa Vô Lượng Không Xứ · Hư Thức: Tử!',
     stats: {
-      maxHp: 3860, atk: 208, moveSpeed: 8.3, jumpPower: 12.6, attackRange: 3.9, rangedBasic: false, lifesteal: 0.10,
+      maxHp: 3860, atk: 208, moveSpeed: 8.4, jumpPower: 12.8, attackRange: 4.0, rangedBasic: false, lifesteal: 0.10,
       comboCadence: [0.24, 0.26, 0.28, 0.35], comboMult: [0.80, 0.92, 1.08, 1.44]
     },
     palette: {
-      hair: 0xf0f4ff, hairAccent: 0x6ce8ff, eyes: '#5ceeff', skin: 0xffe8dc,
-      outfitPrimary: 0x0e101c, outfitSecondary: 0x1c2240, shirt: 0x14182b, trim: 0x6ce8ff, cape: 0x1b1542,
-      weaponPrimary: 0x249eff, weaponGlow: 0xa855ff
+      hair: 0xf7fbff, hairAccent: 0x45eeff, eyes: '#38e8ff', skin: 0xffeae0,
+      outfitPrimary: 0xffffff, outfitSecondary: 0x14161f, shirt: 0xffffff, trim: 0x45eeff, cape: 0x14161f,
+      weaponPrimary: 0x24b8ff, weaponGlow: 0x45eeff
     },
     avatarTitle: 'Vô Lượng Không Xứ · Hư Thức Tử',
     skills: [
       { key: 'U', slot: 0, id: 'gojo_blue', name: 'Thuật Thức: THƯƠNG (Blue)', short: 'THƯƠNG', desc: 'Tạo Quả Cầu Xanh Lam Hút Trọng Lực kéo mạnh đối thủ về tâm rồi bóp nổ gây choáng!', cd: 7.5, energyGain: 21, dmgMult: 1.72, range: 14.5, radius: 5.8, castTime: 0.28, type: 'gojo_blue', stun: 0.56, knockback: -3.6 },
-      { key: 'I', slot: 1, id: 'gojo_red', name: 'Thuật Thức: HÁCH (Red)', short: 'HÁCH', desc: 'Ngưng tụ điểm Đỏ Rực đầu ngón tay bắn Sóng Đẩy Đỏ 16m thổi bay đối thủ văng xa và phá vỡ Khiên!', cd: 9.5, energyGain: 23, dmgMult: 1.98, range: 16.5, castTime: 0.32, type: 'gojo_red', stun: 0.62, knockback: 7.2 },
-      { key: 'O', slot: 2, id: 'gojo_infinity', name: 'Vô Hạ Hạn (Infinity)', short: 'VÔ HẠN', desc: 'Bật Lồng Kết Giới Vô Hạ Hạn nhận Khiên 22% HP, miễn choáng 2.5s và làm chậm 50% mọi kẻ tiếp cận trong 3.5s!', cd: 12.5, energyGain: 19, dmgMult: 1.35, range: 6.2, radius: 6.2, castTime: 0.26, type: 'gojo_infinity', shieldPct: 0.22, healPct: 0.05, stun: 0.38, knockback: 4.5 },
+      { key: 'I', slot: 1, id: 'gojo_red', name: 'Thuật Thức: HÁCH (Red)', short: 'HÁCH', desc: 'Búng ngón tay tụ điểm Đỏ Rực bắn Sóng Đẩy Đỏ 16m thổi bay đối thủ văng xa và phá vỡ Khiên!', cd: 9.5, energyGain: 23, dmgMult: 1.98, range: 16.5, castTime: 0.32, type: 'gojo_red', stun: 0.62, knockback: 7.2 },
+      { key: 'O', slot: 2, id: 'gojo_infinity', name: 'Vô Hạ Hạn (3s Bất Tử)', short: 'VÔ HẠN', desc: 'Bật Kết Giới Vô Hạ Hạn suốt 3 GIÂY KHÔNG THỂ DÍNH BẤT KỲ ĐÒN ĐÁNH / CHIÊU / NỘ NÀO + Khiên 18% & làm chậm 50% kẻ lại gần!', cd: 16.0, energyGain: 19, dmgMult: 1.25, range: 6.2, radius: 6.2, castTime: 0.26, type: 'gojo_infinity', shieldPct: 0.18, stun: 0.38, knockback: 4.5 },
       { key: 'R', slot: 3, id: 'gojo_purple', name: 'Vô Lượng Không Xứ · Hư Thức Tử', short: 'HƯ THỨC TỬ', desc: 'Mở Lãnh Địa Vô Lượng Không Xứ đóng băng ý thức địch 1.5s rồi hợp nhất Thương + Hách bắn Quả Cầu Tím HƯ THỨC: TỬ 9m xuyên nát đấu trường!', cd: 23.0, energyCost: 100, dmgMult: 3.58, range: 22.0, radius: 11.5, castTime: 1.15, type: 'burst_gojo_purple', buffDuration: 9.0, stun: 1.10, knockback: 6.8 }
     ]
   }

@@ -175,9 +175,12 @@ const engine = new CombatEngine3D($('game-canvas'), {
       }
     }
 
-    // Active Ultimate Empowerment Indicator
+    // Active Limitless Infinity (3s Invulnerable) OR Ultimate Empowerment Indicator
     const awakeEl = $('hud-awake-badge');
-    if (p1.awakeTimer > 0.1) {
+    if ((p1.infinityTimer || 0) > 0.05) {
+      awakeEl.classList.remove('hidden');
+      awakeEl.textContent = `♾ VÔ HẠ HẠN (BẤT TỬ) ${p1.infinityTimer.toFixed(1)}s`;
+    } else if (p1.awakeTimer > 0.1) {
       awakeEl.classList.remove('hidden');
       const empMap = {
         kael: '🔥 SÓNG LỬA CƯỜNG HÓA', raijin: '⚡ VÔ TƯỞNG LÔI TỐC',
