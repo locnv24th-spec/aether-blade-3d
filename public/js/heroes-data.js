@@ -313,7 +313,7 @@ export const HEROES = {
     id: 'gojo', name: 'Gojo', title: 'Vô Hạ Hạn Chú Thuật Sư', element: 'infinity', gender: 'male',
     weaponType: 'infinity_orbs', weaponName: 'Lục Nhãn · Vô Hạ Hạn',
     archetype: 'Chú Thuật Sư Mạnh Nhất (JJK) · Trọng Kích Hách Đỏ · Vô Hạ Hạn 3s Bất Tử · Hư Thức Tử!',
-    description: 'Gojo Satoru cao ráo (1m94) tóc trắng mắt xanh Lục Nhãn, áo trắng quần đen — đánh thường Hắc Thiểm, Trọng Kích bắn chưởng Đỏ Hách, Vô Hạ Hạn 3 giây KHÔNG THỂ DÍNH CHIÊU và Lãnh Địa Vô Lượng Không Xứ · Hư Thức: Tử!',
+    description: 'Gojo Satoru phiên bản Shinjuku (1m94) tóc trắng bạc vuốt dựng, mắt xanh Lục Nhãn, áo thun bó cộc tay đen, đai eo đen, quần ống rộng trắng xám và ngọn lửa Chú Lực xanh uốn quanh hai tay — Trọng Kích bắn chưởng Đỏ Hách, Vô Hạ Hạn 3s bất tử và Hư Thức: Tử!',
     stats: {
       maxHp: 3860, atk: 208, moveSpeed: 8.4, jumpPower: 12.8, attackRange: 4.0, rangedBasic: false, lifesteal: 0.10,
       comboCadence: [0.24, 0.26, 0.28, 0.35], comboMult: [0.80, 0.92, 1.08, 1.44]
