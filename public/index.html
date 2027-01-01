@@ -71,6 +71,8 @@
           <span id="net-dot" class="net-dot"></span>
           <span id="net-label">Đang nối...</span>
           <span class="net-sep">·</span>
+          <span id="net-ping" class="net-ping">--ms</span>
+          <span class="net-sep">·</span>
           <span id="net-online-count">1 Online</span>
         </div>
         <button id="btn-toggle-sheathe" class="icon-pill" title="Cất sau lưng / Rút vũ khí">⚔ Rút</button>
@@ -108,6 +110,7 @@
         <div class="diff-row map-grid">
           <span class="diff-caption">Bản đồ 360°:</span>
           <button class="map-pill active" data-map="mondstadt">🌿 Mondstadt</button>
+          <button class="map-pill" data-map="shibuya">🌌 Shibuya JJK</button>
           <button class="map-pill" data-map="huanglong">🏔 Hoàng Long</button>
           <button class="map-pill" data-map="moonlit">🌙 Ánh Trăng</button>
           <button class="map-pill" data-map="snowpeak">❄ Đỉnh Tuyết</button>
@@ -156,6 +159,7 @@
 
       <div class="hud-center-box">
         <div id="hud-mode-tag" class="mode-tag">⚔ SOLO AI</div>
+        <div id="hud-bo3-score" class="bo3-score hidden">BO3 · 0 - 0</div>
         <div id="hud-timer" class="timer-txt">00:00</div>
         <div id="hud-fps" class="fps-txt">60 FPS</div>
       </div>
@@ -217,6 +221,13 @@
     <!-- Active Spirit Avatar Empowerment Indicator -->
     <div id="hud-awake-badge" class="awake-badge hidden">✦ VIÊM ĐẾ PHÁP TƯỚNG 14.0s</div>
 
+    <!-- Live Interactive Enhanced Basic Attack Pip Bar (Gojo U / Kael U / Raijin U / Renji U!) -->
+    <div id="enhanced-basic-hud" class="enhanced-basic-hud hidden">
+      <span id="eb-label" class="eb-label">⚡ HẮC THIỂM · BẤM ĐÁNH</span>
+      <span id="eb-pips" class="eb-pips"></span>
+      <span id="eb-timer" class="eb-timer">4.0s</span>
+    </div>
+
     <!-- Bottom-Left Dynamic Floating Virtual Joystick Zone (Touch anywhere on left half!) -->
     <div id="joystick-zone">
       <div id="joystick-base">
@@ -274,6 +285,11 @@
       <button id="btn-copy-invite" class="btn-primary online hidden" style="margin-bottom:10px;width:100%;">🔗 Chép Link Mời Solo (1 Chạm Vào Phòng)</button>
 
       <div class="modal-actions-col">
+        <div class="bo-row">
+          <span class="diff-caption">Thể thức:</span>
+          <button class="bo-pill active" data-bo="1">BO1 (1 Trận)</button>
+          <button class="bo-pill" data-bo="3">🏆 BO3 (Đấu 3 Thắng 2)</button>
+        </div>
         <button id="btn-quick-match" class="btn-primary online">🌐 Ghép Trận Nhanh 1v1</button>
         <button id="btn-create-room" class="btn-primary ai">🔑 Tạo Phòng Riêng (Mã 4 Ký Tự)</button>
         <div class="join-room-row">

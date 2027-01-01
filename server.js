@@ -153,14 +153,24 @@ function leaveRoom(client, notifyReason) {
   broadcastStats();
 }
 
-function startDuelRoom(host, guest, code) {
+const VALID_MAPS = new Set(['mondstadt', 'huanglong', 'moonlit', 'snowpeak', 'shibuya']);
+
+function startDuelRoom(host, guest, code, opts = {}) {
   removeFromQueue(host.id);
   removeFromQueue(guest.id);
   const roomCode = code || genRoomCode();
+  const prevRoom = rooms.get(roomCode);
+  const bo = (opts.bo === 3 || (prevRoom && prevRoom.bo === 3)) ? 3 : 1;
+  const mapId = VALID_MAPS.has(opts.mapId) ? opts.mapId : (prevRoom && VALID_MAPS.has(prevRoom.mapId) ? prevRoom.mapId : 'shibuya');
   const room = {
     code: roomCode,
     hostId: host.id,
     guestId: guest.id,
+    bo,
+    mapId,
+    p1Wins: 0,
+    p2Wins: 0,
+    round: 1,
     createdAt: Date.now(),
     startedAt: Date.now(),
     active: true,
@@ -176,6 +186,8 @@ function startDuelRoom(host, guest, code) {
     type: 'match_start',
     roomCode,
     side: 'p1',
+    bo,
+    mapId,
     self: { id: host.id, name: host.name, heroId: host.heroId },
     opponent: { id: guest.id, name: guest.name, heroId: guest.heroId },
     seed: Date.now()
@@ -185,6 +197,8 @@ function startDuelRoom(host, guest, code) {
     type: 'match_start',
     roomCode,
     side: 'p2',
+    bo,
+    mapId,
     self: { id: guest.id, name: guest.name, heroId: guest.heroId },
     opponent: { id: host.id, name: host.name, heroId: host.heroId },
     seed: Date.now()
@@ -374,6 +388,8 @@ wss.on('connection', (ws, req) => {
         if (typeof msg.heroId === 'string' && VALID_HEROES.has(msg.heroId)) {
           client.heroId = msg.heroId;
         }
+        const bo = msg.bo === 3 ? 3 : 1;
+        const mapId = VALID_MAPS.has(msg.mapId) ? msg.mapId : 'shibuya';
         removeFromQueue(client.id);
         leaveRoom(client);
         const code = genRoomCode();
@@ -381,13 +397,18 @@ wss.on('connection', (ws, req) => {
           code,
           hostId: client.id,
           guestId: null,
+          bo,
+          mapId,
+          p1Wins: 0,
+          p2Wins: 0,
+          round: 1,
           createdAt: Date.now(),
           active: false,
           rematchVotes: new Set()
         });
         client.roomCode = code;
         client.side = 'p1';
-        sendJson(ws, { type: 'room_created', roomCode: code });
+        sendJson(ws, { type: 'room_created', roomCode: code, bo, mapId });
         broadcastStats();
         break;
       }
@@ -419,7 +440,7 @@ wss.on('connection', (ws, req) => {
         }
         removeFromQueue(client.id);
         leaveRoom(client);
-        startDuelRoom(host, client, code);
+        startDuelRoom(host, client, code, { bo: room.bo, mapId: room.mapId });
         break;
       }
 

@@ -153,7 +153,7 @@ export class CombatEngine3D {
   }
 
   setMap(mapId) {
-    const valid = ['mondstadt', 'huanglong', 'moonlit', 'snowpeak'];
+    const valid = ['mondstadt', 'huanglong', 'moonlit', 'snowpeak', 'shibuya'];
     const next = valid.includes(mapId) ? mapId : 'mondstadt';
     if (next === this.mapId && this.world) return;
     this.mapId = next;
@@ -224,6 +224,7 @@ export class CombatEngine3D {
       charging: false, chargeTime: 0,
       pendingEvents: [],
       dodgeCharges: 3, maxDodge: 3, dodgeRegen: 0, dodgeIframes: 0, infinityTimer: 0, blinkVanish: 0, counterReady: false,
+      enhancedBasic: null,
       awakeTimer: 0, stunTimer: 0, stunImmunity: 0, hadStun: false,
       frozenTimer: 0, // Deep Freeze (Selene R) or Time-Freeze (Raijin R)!
       slowFactor: 1.0,
@@ -241,7 +242,7 @@ export class CombatEngine3D {
     };
   }
 
-  startMatch({ mode, selfHeroId, oppHeroId, selfName, oppName, aiDifficulty, localSide, towerFloor }) {
+  startMatch({ mode, selfHeroId, oppHeroId, selfName, oppName, aiDifficulty, localSide, towerFloor, bo, mapId }) {
     this.sfx.unlock();
     if (this.lobbyPreview) {
       this.scene.remove(this.lobbyPreview.root);
@@ -254,6 +255,9 @@ export class CombatEngine3D {
     this.towerFloor = towerFloor || null;
     this.aiDifficulty = towerFloor ? towerFloor.diff : (aiDifficulty || 'normal');
     this.localSide = localSide || 'p1';
+    this.bo = (this.mode === 'online' || this.mode === 'ai') && bo === 3 ? 3 : 1;
+    this.roundWins = { p1: 0, p2: 0 };
+    this.currentRound = 1;
     this.matchActive = true;
     this.matchEnded = false;
     this.matchElapsed = 0;
@@ -268,6 +272,7 @@ export class CombatEngine3D {
     preloadHeroModel(oppHeroId);
 
     if (towerFloor && towerFloor.mapId) this.setMap(towerFloor.mapId);
+    else if (mapId) this.setMap(mapId);
 
     const p1Z = this.localSide === 'p1' ? 9.5 : -9.5;
     const p2Z = -p1Z;
@@ -290,7 +295,40 @@ export class CombatEngine3D {
     this.camPos.set(this.p1.x + Math.sin(this.camYaw) * this.camDist, 4.6, this.p1.z + Math.cos(this.camYaw) * this.camDist);
     this.camLook.set(this.p2.x, 1.4, this.p2.z);
 
-    if (this.cb.onMatchStarted) this.cb.onMatchStarted({ p1: this.p1, p2: this.p2, mode: this.mode, towerFloor: this.towerFloor });
+    if (this.cb.onMatchStarted) {
+      this.cb.onMatchStarted({ p1: this.p1, p2: this.p2, mode: this.mode, towerFloor: this.towerFloor, bo: this.bo, roundWins: this.roundWins, currentRound: this.currentRound });
+    }
+  }
+
+  startNextRound() {
+    if (!this.p1 || !this.p2) return;
+    this.currentRound += 1;
+    this.matchEnded = false;
+    this.preMatchTimer = 3.0;
+    this.lastCountdownSec = 3;
+    for (const pr of this.projectiles) this.scene.remove(pr.mesh);
+    this.projectiles = [];
+    this.activeDomains = [];
+    this.activeObstacles = [];
+    this.vfx.clear();
+
+    const p1Z = this.localSide === 'p1' ? 9.5 : -9.5;
+    const p2Z = -p1Z;
+    const p1Yaw = this.localSide === 'p1' ? Math.PI : 0;
+    const p2Yaw = this.localSide === 'p1' ? 0 : Math.PI;
+    const resetFighter = (f, z, yaw) => {
+      f.x = 0; f.y = 0; f.z = z; f.vx = 0; f.vy = 0; f.vz = 0; f.yaw = yaw; f.grounded = true;
+      f.netX = 0; f.netY = 0; f.netZ = z; f.netYaw = yaw;
+      f.hp = f.maxHp; f.shield = 0; f.stamina = f.maxStamina; f.energy = 35;
+      f.cds = [0, 0, 0, 0]; f.dodgeCharges = f.maxDodge; f.dodgeIframes = 0; f.infinityTimer = 0;
+      f.awakeTimer = 0; f.stunTimer = 0; f.stunImmunity = 0; f.frozenTimer = 0; f.enhancedBasic = null;
+      f.pendingEvents = []; f.actionLock = 0; f.anim = 'idle'; f.animTime = 0; f.comboCount = 0; f.comboStep = 0;
+    };
+    resetFighter(this.p1, p1Z, p1Yaw);
+    resetFighter(this.p2, p2Z, p2Yaw);
+    if (this.cb.onRoundStart) {
+      this.cb.onRoundStart({ currentRound: this.currentRound, roundWins: this.roundWins, bo: this.bo });
+    }
   }
 
   resetDojoStats() {
@@ -558,7 +596,115 @@ export class CombatEngine3D {
     }
   }
 
+  executeEnhancedBasic(f, opp) {
+    const eb = f.enhancedBasic;
+    if (!eb || eb.charges <= 0) return false;
+    eb.charges -= 1;
+    eb.stage = (eb.stage || 1) + 1;
+    const isFinal = eb.charges <= 0;
+    if (isFinal) f.enhancedBasic = null;
+
+    this.faceTarget(f, opp);
+    f.weaponDrawnTimer = 3.0;
+    f.pendingEvents = [];
+    const awakeBonus = f.awakeTimer > 0 ? 1.24 : 1.0;
+    const baseAtk = f.hero.stats.atk * (f.atkMult || 1.0) * awakeBonus;
+    const canHit = f.isLocal || this.mode !== 'online';
+
+    if (eb.kind === 'gojo_blitz') {
+      // GOJO INTERACTIVE MANUAL U COMBO:
+      // Press Basic #1 (Stage 2) = Blink Behind + Blue Suction Palm
+      // Press Basic #2 (Stage 3) = Blink Flank + 360° Spinning Armor-Break Kick
+      // Press Basic #3 (Stage 4) = Explosive Blink + ⚡ BLACK FLASH (HẮC THIỂM!) Finisher!
+      const stage = eb.stage; // 2, 3, or 4
+      const prevP = new THREE.Vector3(f.x, f.y, f.z);
+      const angles = { 2: Math.PI, 3: Math.PI * 0.58, 4: 0.12 };
+      const targetPos = opp ? new THREE.Vector3(opp.x, 0, opp.z) : new THREE.Vector3(f.x + Math.sin(f.yaw) * 4.2, 0, f.z + Math.cos(f.yaw) * 4.2);
+      const blinkDist = stage === 4 ? 2.05 : 2.25;
+      const ang = (opp ? opp.yaw : f.yaw) + (angles[stage] || 0);
+      let nx = targetPos.x + Math.sin(ang) * blinkDist;
+      let nz = targetPos.z + Math.cos(ang) * blinkDist;
+      const dc = Math.hypot(nx, nz);
+      if (dc > PLAY_LIMIT) { nx *= PLAY_LIMIT / dc; nz *= PLAY_LIMIT / dc; }
+      f.x = nx; f.z = nz;
+      this.faceTarget(f, opp);
+      f.dodgeIframes = Math.max(f.dodgeIframes, 0.22);
+      f.anim = stage === 2 ? 'strike2' : (stage === 3 ? 'strike3' : 'strike4');
+      f.animTime = 0; f.animDuration = stage === 4 ? 0.44 : 0.34;
+      f.actionLock = stage === 4 ? 0.26 : 0.18;
+      f.attackThreatTimer = 0.36;
+
+      this.vfx.spawnAfterimageFlash(prevP, new THREE.Vector3(f.x, f.y, f.z), stage === 4 ? 'blood' : 'plasma');
+      this.vfx.spawnGojoTaijutsuStrike(new THREE.Vector3(f.x, f.y, f.z), f.yaw, stage === 4 ? 3 : (stage === 3 ? 2 : 1));
+      this.sfx.playSlash(stage === 4 ? 3 : stage - 1, 'gauntlets');
+
+      if (stage === 4) {
+        const hitPos = opp ? new THREE.Vector3(opp.x, opp.y + 1.15, opp.z) : new THREE.Vector3(f.x + Math.sin(f.yaw) * 2.2, 1.1, f.z + Math.cos(f.yaw) * 2.2);
+        this.vfx.spawnBlackFlashImpact(hitPos);
+        this.vfx.spawnGroundCrater(new THREE.Vector3(hitPos.x, 0, hitPos.z), 'blood', 4.8, 3.2);
+        this.sfx.playParry();
+        this.camShake = 0.62;
+        this.hitstopTimer = 0.07;
+        if (this.cb.onSlashFlash) this.cb.onSlashFlash('#ff1a3c');
+      }
+
+      if (opp && canHit && Math.hypot(opp.x - f.x, opp.z - f.z) <= (stage === 4 ? 5.6 : 4.8)) {
+        if (stage === 2) {
+          // Pull target slightly closer for smooth follow-up feel!
+          opp.x = f.x + (opp.x - f.x) * 0.72; opp.z = f.z + (opp.z - f.z) * 0.72;
+          this.applyDamage(f, opp, Math.round(baseAtk * 0.96), 0.26, 0.2, false, '🔵 THỨC 2: THƯƠNG HÚT!', true);
+        } else if (stage === 3) {
+          if (opp.shield > 0) opp.shield = Math.max(0, opp.shield * 0.55);
+          this.applyDamage(f, opp, Math.round(baseAtk * 1.14), 0.30, 1.4, true, '🔴 THỨC 3: PHÁ GIÁP!', true);
+        } else {
+          if (opp.shield > 0) { opp.shield = 0; this.spawnPopup(opp.x, opp.y + 2.5, opp.z, '💥 VỠ KHIÊN!', '#ff5c77', true); }
+          opp.vy = 8.4; opp.grounded = false;
+          this.applyDamage(f, opp, Math.round(baseAtk * 1.68), 0.60, 4.4, true, '⚡ THỨC 4: HẮC THIỂM!', false);
+        }
+      }
+      if (f.isLocal && this.mode === 'online' && this.netSend) {
+        this.netSend({ type: 'fx', kind: 'slash', x: f.x, y: f.y, z: f.z, yaw: f.yaw, el: stage === 4 ? 'blood' : 'infinity', scale: stage === 4 ? 2.2 : 1.5, tilt: 0, heavy: stage >= 3 });
+      }
+      return true;
+    }
+
+    // EXPANDED INTERACTIVE ENHANCED BASICS FOR KAEL, RAIJIN & RENJI!
+    const dirX = Math.sin(f.yaw), dirZ = Math.cos(f.yaw);
+    f.anim = isFinal ? 'strike4' : 'strike2';
+    f.animTime = 0; f.animDuration = 0.40; f.actionLock = 0.22;
+    this.sfx.playSlash(isFinal ? 3 : 1, f.hero.weaponType);
+
+    if (eb.kind === 'pyro_wave') {
+      f.vx = dirX * 6.5; f.vz = dirZ * 6.5;
+      this.vfx.spawnSlash(new THREE.Vector3(f.x, f.y, f.z), f.yaw, 'pyro', isFinal ? 2.2 : 1.75, isFinal ? 1.4 : 0.35, true);
+      this.spawnProjectile(f, opp, { speed: 27, range: 14.5, dmg: Math.round(baseAtk * (isFinal ? 1.32 : 1.05)), stun: 0.22, knockback: 2.2, style: 'swordwave', heavy: true, label: isFinal ? '🔥 HỎA LIÊN TRẢM!' : '🔥 HỎA SÓNG!', isBasic: true });
+      if (opp && canHit && Math.hypot(opp.x - f.x, opp.z - f.z) <= 4.6) {
+        this.applyDamage(f, opp, Math.round(baseAtk * 0.65), 0.18, 1.4, true, '🔥 CƯỜNG HÓA!', true);
+      }
+    } else if (eb.kind === 'raijin_flash' || eb.kind === 'renji_chidori') {
+      const elId = eb.kind === 'renji_chidori' ? 'uchiha' : 'electro';
+      const fromP = new THREE.Vector3(f.x, f.y, f.z);
+      const stepDist = opp ? Math.min(5.6, Math.max(1.8, Math.hypot(opp.x - f.x, opp.z - f.z) - 1.4)) : 4.8;
+      let nx = f.x + dirX * stepDist, nz = f.z + dirZ * stepDist;
+      const dc = Math.hypot(nx, nz);
+      if (dc > PLAY_LIMIT) { nx *= PLAY_LIMIT / dc; nz *= PLAY_LIMIT / dc; }
+      f.x = nx; f.z = nz;
+      this.faceTarget(f, opp);
+      const toP = new THREE.Vector3(f.x, f.y, f.z);
+      this.vfx.spawnAfterimageFlash(fromP, toP, elId);
+      this.vfx.spawnSlash(toP, f.yaw, elId, isFinal ? 2.15 : 1.75, 0.45, true);
+      if (isFinal) this.vfx.spawnSlash(toP, f.yaw, elId, 2.0, -0.45, true);
+      if (opp && canHit && Math.hypot(opp.x - f.x, opp.z - f.z) <= 4.8) {
+        this.applyDamage(f, opp, Math.round(baseAtk * (isFinal ? 1.38 : 1.08)), isFinal ? 0.34 : 0.18, isFinal ? 2.8 : 1.4, true, eb.kind === 'renji_chidori' ? '⚡ LÔI KIẾM!' : '⚡ LÔI THIỂM!', true);
+      }
+    }
+    return true;
+  }
+
   executeBasicAttack(f, opp) {
+    if (f.enhancedBasic && f.enhancedBasic.charges > 0 && f.enhancedBasic.timer > 0) {
+      if (this.executeEnhancedBasic(f, opp)) return;
+    }
     this.faceTarget(f, opp);
     if (f.weaponDrawnTimer <= 0.05) this.sfx.playDrawWeapon();
     f.weaponDrawnTimer = 2.6; // Auto-sheathes smoothly behind back after 2.6s of free running/idle!
@@ -1099,7 +1245,8 @@ export class CombatEngine3D {
       this.vfx.spawnSlash(pPos, f.yaw, 'pyro', 1.85, 0.55, true);
       this.vfx.spawnSlash(pPos, f.yaw, 'pyro', 1.85, -0.55, true);
       this.vfx.spawnMagicCircle(pPos, 'pyro', 3.2, 0.65);
-      // Kael FORTE: At 3 Ember Stacks, consume to unleash Phantom Shadow Clone double-cleave!
+      // Grant 2 manual Enhanced Flame Sword-Wave Basic Attacks for crisp hands-on feel!
+      f.enhancedBasic = { kind: 'pyro_wave', charges: 2, maxCharges: 2, timer: 4.0, stage: 1, label: '🔥 HỎA SÓNG' };
       let bonus = 1.0;
       if (f.forteStacks >= 3) {
         f.forteStacks = 0; bonus = 1.40;
@@ -1147,6 +1294,7 @@ export class CombatEngine3D {
       this.vfx.spawnAfterimageFlash(fromPos, toPos, 'electro');
       this.vfx.spawnSlash(toPos, f.yaw, 'electro', 1.85, 0.5, true);
       this.vfx.spawnSlash(toPos, f.yaw, 'electro', 1.85, -0.5, true);
+      f.enhancedBasic = { kind: 'raijin_flash', charges: 2, maxCharges: 2, timer: 4.0, stage: 1, label: '⚡ LÔI THIỂM' };
       if (opp && canHit && Math.hypot(opp.x - f.x, opp.z - f.z) <= 4.6) this.applyDamage(f, opp, dmg, sk.stun, sk.knockback, true);
     } else if (sk.type === 'electro_flurry') {
       f.vx = dirX * 11.5; f.vz = dirZ * 11.5;
@@ -1389,6 +1537,7 @@ export class CombatEngine3D {
         const toPos = new THREE.Vector3(f.x, f.y, f.z);
         this.vfx.spawnTeleportBlink(fromPos, toPos, 'electro', true);
         this.vfx.spawnElementalZone(toPos, 'electro', 3.4, 'bolt');
+        f.enhancedBasic = { kind: 'renji_chidori', charges: 2, maxCharges: 2, timer: 4.0, stage: 1, label: '⚡ LÔI KIẾM' };
         if (opp && canHit) {
           const midX = (fromPos.x + toPos.x) * 0.5; const midZ = (fromPos.z + toPos.z) * 0.5;
           if (Math.hypot(opp.x - midX, opp.z - midZ) <= 4.6 || Math.hypot(opp.x - toPos.x, opp.z - toPos.z) <= 4.0) {
@@ -1472,60 +1621,31 @@ export class CombatEngine3D {
         this.applyDamage(f, opp, dmg, sk.stun, sk.knockback, true, '⏳ CẮT KHÔNG GIAN!');
       }
     } else if (sk.type === 'gojo_blue_blitz' || sk.type === 'gojo_blue') {
-      // GOJO NEW U SKILL: SPATIAL TELEPORT 3-ANGLE BLITZ -> EXPLOSIVE BLACK FLASH FINISHER (HẮC THIỂM!)
-      f.dodgeIframes = Math.max(f.dodgeIframes, 0.65);
-      f.actionLock = 0.64;
-      const anchor = opp ? new THREE.Vector3(opp.x, 0, opp.z) : new THREE.Vector3(f.x + dirX * 7.0, 0, f.z + dirZ * 7.0);
-      const angles = [0, Math.PI * 0.62, -Math.PI * 0.68];
-      const hitDmg = Math.round(dmg * 0.22);
+      // GOJO INTERACTIVE U SKILL: Pressing U executes ONLY Stage 1 (Spatial Blink-In Strike),
+      // then empowers Gojo's next 3 MANUAL Basic Attacks (Stage 2 Blue Suction -> Stage 3 Armor-Break Kick -> Stage 4 ⚡ BLACK FLASH!)
+      const prevP = new THREE.Vector3(f.x, f.y, f.z);
+      const tgt = opp ? new THREE.Vector3(opp.x, 0, opp.z) : new THREE.Vector3(f.x + dirX * 7.0, 0, f.z + dirZ * 7.0);
+      const jumpDist = opp ? Math.min(sk.range || 16.0, Math.max(0, Math.hypot(tgt.x - f.x, tgt.z - f.z) - 2.15)) : 7.0;
+      let nx = f.x + dirX * jumpDist;
+      let nz = f.z + dirZ * jumpDist;
+      const dc = Math.hypot(nx, nz);
+      if (dc > PLAY_LIMIT) { nx *= PLAY_LIMIT / dc; nz *= PLAY_LIMIT / dc; }
+      f.x = nx; f.z = nz;
+      this.faceTarget(f, opp);
+      f.dodgeIframes = Math.max(f.dodgeIframes, 0.28);
+      f.anim = 'teleport_cast'; f.animTime = 0; f.animDuration = 0.34;
+      f.actionLock = 0.20;
 
-      // 3 High-Speed Spatial Teleport Strikes from 3 different angles around enemy!
-      for (let k = 0; k < 3; k++) {
-        f.pendingEvents.push({
-          time: k * 0.16,
-          fired: false,
-          fn: () => {
-            if (f.hp <= 0) return;
-            const curOpp = opp ? new THREE.Vector3(opp.x, 0, opp.z) : anchor;
-            const prevP = new THREE.Vector3(f.x, f.y, f.z);
-            const ang = f.yaw + angles[k];
-            let nx = curOpp.x + Math.sin(ang) * 2.25;
-            let nz = curOpp.z + Math.cos(ang) * 2.25;
-            const dc = Math.hypot(nx, nz);
-            if (dc > PLAY_LIMIT) { nx *= PLAY_LIMIT / dc; nz *= PLAY_LIMIT / dc; }
-            f.x = nx; f.z = nz;
-            this.faceTarget(f, opp);
-            f.anim = k === 1 ? 'strike2' : 'teleport_cast'; f.animTime = 0; f.animDuration = 0.22;
-            this.vfx.spawnAfterimageFlash(prevP, new THREE.Vector3(f.x, f.y, f.z), 'plasma');
-            this.vfx.spawnKiPalmBurst(new THREE.Vector3(f.x, f.y, f.z), f.yaw, k);
-            this.sfx.playSlash(k, 'gauntlets');
-            if (opp && canHit && Math.hypot(opp.x - f.x, opp.z - f.z) <= 4.6) {
-              this.applyDamage(f, opp, hitDmg, 0.24, 0.4, false, `🔵 THUẤN DI ${k + 1}/3`, true);
-            }
-          }
-        });
+      this.vfx.spawnAfterimageFlash(prevP, new THREE.Vector3(f.x, f.y, f.z), 'plasma');
+      this.vfx.spawnGojoTaijutsuStrike(new THREE.Vector3(f.x, f.y, f.z), f.yaw, 0);
+      this.sfx.playSlash(0, 'gauntlets');
+
+      // Unlock 3 Manual Enhanced Basic Attacks for 4.2 seconds (can weave Dodge L / Jump / Skills freely!)
+      f.enhancedBasic = { kind: 'gojo_blitz', charges: 3, maxCharges: 3, timer: 4.2, stage: 1, label: '⚡ HẮC THIỂM' };
+      if (f.isLocal) this.spawnPopup(f.x, f.y + 2.45, f.z, '🔵 THỨC 1 · ĐÁNH THƯỜNG x3!', '#7ef5ff', true);
+      if (opp && canHit && Math.hypot(opp.x - f.x, opp.z - f.z) <= 4.8) {
+        this.applyDamage(f, opp, Math.round(dmg * 0.48), 0.26, 0.6, false, '🔵 THỨC 1: THUẤN DI!', false);
       }
-
-      // Finisher (0.50s): Explosive JJK BLACK FLASH (HẮC THIỂM!) Punch!
-      f.pendingEvents.push({
-        time: 0.50,
-        fired: false,
-        fn: () => {
-          if (f.hp <= 0) return;
-          this.faceTarget(f, opp);
-          f.anim = 'strike4'; f.animTime = 0.22; f.animDuration = 0.36;
-          const hitPos = opp ? new THREE.Vector3(opp.x, opp.y, opp.z) : new THREE.Vector3(f.x + Math.sin(f.yaw) * 2.4, 0, f.z + Math.cos(f.yaw) * 2.4);
-          this.vfx.spawnBlackFlashImpact(hitPos);
-          this.sfx.playParry();
-          this.camShake = 0.62;
-          this.hitstopTimer = 0.08;
-          if (this.cb.onSlashFlash) this.cb.onSlashFlash('#ff1a3c');
-          if (opp && canHit && Math.hypot(opp.x - f.x, opp.z - f.z) <= 5.8) {
-            opp.vy = 8.5; opp.grounded = false;
-            this.applyDamage(f, opp, Math.round(dmg * 0.52), sk.stun, sk.knockback, true, '⚡ HẮC THIỂM!');
-          }
-        }
-      });
     } else if (sk.type === 'gojo_red') {
       // GOJO I: REVERSAL RED — Blazing Crimson Repulsion Wave blows enemy far back & shatters shields!
       this.vfx.spawnGojoRed(new THREE.Vector3(f.x, f.y, f.z), f.yaw, 16.5);
@@ -1683,7 +1803,24 @@ export class CombatEngine3D {
     loser.anim = 'ko'; loser.animTime = 0; loser.animDuration = 1.5;
     const playerWon = loser !== this.p1;
     if (this.mode === 'online' && loser.isLocal && this.netSend) this.netSend({ type: 'ko' });
-    if (this.cb.onMatchEnded) this.cb.onMatchEnded({ won: playerWon, elapsed: this.matchElapsed, mode: this.mode });
+
+    if (this.bo === 3) {
+      if (playerWon) this.roundWins.p1 += 1;
+      else this.roundWins.p2 += 1;
+      const needed = 2;
+      if (this.roundWins.p1 < needed && this.roundWins.p2 < needed) {
+        if (this.cb.onRoundEnded) {
+          this.cb.onRoundEnded({ won: playerWon, currentRound: this.currentRound, roundWins: { ...this.roundWins } });
+        }
+        setTimeout(() => {
+          if (this.matchActive && this.mode !== 'lobby') this.startNextRound();
+        }, 2400);
+        return;
+      }
+    }
+    if (this.cb.onMatchEnded) {
+      this.cb.onMatchEnded({ won: playerWon, elapsed: this.matchElapsed, mode: this.mode, bo: this.bo, roundWins: { ...this.roundWins } });
+    }
   }
 
   spawnPopup(x, y, z, text, color, big) {
@@ -1808,6 +1945,10 @@ export class CombatEngine3D {
     if (!f) return;
     if (f.dodgeIframes > 0) f.dodgeIframes = Math.max(0, f.dodgeIframes - dt);
     if (f.infinityTimer > 0) f.infinityTimer = Math.max(0, f.infinityTimer - dt);
+    if (f.enhancedBasic) {
+      f.enhancedBasic.timer -= dt;
+      if (f.enhancedBasic.timer <= 0 || f.enhancedBasic.charges <= 0) f.enhancedBasic = null;
+    }
     if (f.blinkVanish > 0) f.blinkVanish = Math.max(0, f.blinkVanish - dt);
     if (f.awakeTimer > 0) f.awakeTimer = Math.max(0, f.awakeTimer - dt);
     if (f.cloneTimer > 0) f.cloneTimer = Math.max(0, f.cloneTimer - dt);

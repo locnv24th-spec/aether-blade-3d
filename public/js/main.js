@@ -33,6 +33,8 @@ function getWsUrl() {
 let selectedHeroId = localStorage.getItem('ab3d_hero') || 'kael';
 if (!HEROES[selectedHeroId]) selectedHeroId = 'kael';
 let selectedAiDiff = 'normal';
+let selectedOnlineBo = 1;
+let wsRetryDelay = 1500;
 let towerProgress = Math.max(1, Math.min(TOWER_FLOORS.length, parseInt(localStorage.getItem('ab3d_tower_floor') || '1', 10) || 1));
 let activeTowerFloor = null;
 let playerName = localStorage.getItem('ab3d_name') || `Lữ Khách ${Math.floor(100 + Math.random() * 899)}`;
@@ -47,7 +49,7 @@ let onlineOpponent = null;
 
 // ---------- Boot 3D Engine ----------
 const engine = new CombatEngine3D($('game-canvas'), {
-  onMatchStarted: ({ p1, p2, mode, towerFloor }) => {
+  onMatchStarted: ({ p1, p2, mode, towerFloor, bo, roundWins, currentRound }) => {
     $('lobby-ui').classList.add('hidden');
     $('result-modal').classList.add('hidden');
     $('online-modal').classList.add('hidden');
@@ -56,10 +58,15 @@ const engine = new CombatEngine3D($('game-canvas'), {
     $('hud-p1-name').textContent = `${p1.name} · ${p1.hero.name}`;
     $('hud-p2-name').textContent = `${p2.name} · ${p2.hero.name}`;
     $('hud-mode-tag').textContent =
-      mode === 'online' ? '🌐 SOLO 1V1 ONLINE' :
+      mode === 'online' ? (bo === 3 ? '🌐 SOLO BO3 ONLINE' : '🌐 SOLO 1V1 ONLINE') :
       mode === 'dojo' ? '🎯 PHÒNG TẬP 3D' :
       mode === 'tower' && towerFloor ? `🗼 TẦNG ${towerFloor.floor}/10` :
       `⚔ SOLO AI · ${diffLabel(selectedAiDiff)}`;
+    const boEl = $('hud-bo3-score');
+    if (boEl) {
+      boEl.classList.toggle('hidden', bo !== 3);
+      if (bo === 3 && roundWins) boEl.textContent = `HIỆP ${currentRound || 1} · ${roundWins.p1} - ${roundWins.p2}`;
+    }
     $('dojo-tools').classList.toggle('hidden', mode !== 'dojo');
     $('dojo-dps-panel').classList.toggle('hidden', mode !== 'dojo');
 
@@ -75,6 +82,24 @@ const engine = new CombatEngine3D($('game-canvas'), {
       $('countdown-ready').textContent = 'Đang đồng bộ 2 tướng 3D sắc nét...';
     } else if ($('countdown-overlay')) {
       $('countdown-overlay').classList.add('hidden');
+    }
+  },
+
+  onRoundEnded: ({ won, currentRound, roundWins }) => {
+    const boEl = $('hud-bo3-score');
+    if (boEl) boEl.textContent = `HIỆP ${currentRound} · ${roundWins.p1} - ${roundWins.p2}`;
+    showToast(won ? `🏆 THẮNG HIỆP ${currentRound}! (${roundWins.p1} - ${roundWins.p2}) Chuẩn bị hiệp tiếp!` : `💥 THUA HIỆP ${currentRound}! (${roundWins.p1} - ${roundWins.p2}) Chuẩn bị hiệp tiếp!`, won ? 'cyan' : 'red');
+  },
+
+  onRoundStart: ({ currentRound, roundWins }) => {
+    const boEl = $('hud-bo3-score');
+    if (boEl) boEl.textContent = `HIỆP ${currentRound} · ${roundWins.p1} - ${roundWins.p2}`;
+    if ($('countdown-overlay')) {
+      $('countdown-overlay').classList.remove('hidden');
+      $('countdown-sub').textContent = `🏆 BO3 · HIỆP ${currentRound} (${roundWins.p1} - ${roundWins.p2})`;
+      $('countdown-num').className = 'countdown-num';
+      $('countdown-num').textContent = '3';
+      $('countdown-ready').textContent = 'Hồi đầy HP & Chiêu — Sẵn sàng chiến!';
     }
   },
 
@@ -157,11 +182,29 @@ const engine = new CombatEngine3D($('game-canvas'), {
       comboBox.classList.add('hidden');
     }
 
-    // Transform Attack button into BỔ KHÔNG / TRỌNG KÍCH / PHẢN KÍCH!
+    // Transform Attack button into BỔ KHÔNG / TRỌNG KÍCH / PHẢN KÍCH / ENHANCED BASIC!
     const isAirPlunge = !p1.grounded && p1.y > 1.1;
+    const eb = p1.enhancedBasic && p1.enhancedBasic.charges > 0 && p1.enhancedBasic.timer > 0 ? p1.enhancedBasic : null;
     $('btn-attack').classList.toggle('plunge-mode', isAirPlunge);
     $('btn-attack').classList.toggle('charging-mode', Boolean(p1.charging));
-    $('attack-label').textContent = p1.charging ? 'GỒNG...' : (isAirPlunge ? 'BỔ KHÔNG' : (p1.counterReady ? 'PHẢN KÍCH' : 'ĐÁNH'));
+    $('btn-attack').classList.toggle('enhanced-mode', Boolean(eb));
+    $('attack-label').textContent = p1.charging
+      ? 'GỒNG...'
+      : (isAirPlunge ? 'BỔ KHÔNG' : (eb ? (eb.kind === 'gojo_blitz' ? `THỨC ${eb.stage + 1}` : 'CƯỜNG HÓA') : (p1.counterReady ? 'PHẢN KÍCH' : 'ĐÁNH')));
+
+    const ebHud = $('enhanced-basic-hud');
+    if (ebHud) {
+      ebHud.classList.toggle('hidden', !eb);
+      if (eb) {
+        $('eb-label').textContent = `${eb.label} · BẤM ĐÁNH`;
+        $('eb-timer').textContent = `${eb.timer.toFixed(1)}s`;
+        let pips = '';
+        for (let pi = 0; pi < eb.maxCharges; pi++) {
+          pips += `<span class="eb-pip ${pi < eb.charges ? 'on' : ''}"></span>`;
+        }
+        $('eb-pips').innerHTML = pips;
+      }
+    }
 
     // Dynamic Susanoo Skill Button Evolution for Renji during 10s Perfect Susanoo!
     if (p1.heroId === 'renji') {
@@ -400,6 +443,7 @@ function connectWebSocket() {
 
   ws.onopen = () => {
     wsConnected = true;
+    wsRetryDelay = 1500;
     setNetStatus(true, 'Online');
     sendWs({ type: 'profile', name: playerName, heroId: selectedHeroId });
     lastPingTs = performance.now();
@@ -420,9 +464,15 @@ function connectWebSocket() {
       case 'server_stats':
         $('net-online-count').textContent = `${msg.online || 1} Online`;
         break;
-      case 'pong':
+      case 'pong': {
         pingMs = Math.max(1, Math.round(performance.now() - lastPingTs));
+        const pingEl = $('net-ping');
+        if (pingEl) {
+          pingEl.textContent = `${pingMs}ms`;
+          pingEl.className = 'net-ping ' + (pingMs < 75 ? 'good' : (pingMs < 150 ? 'mid' : 'bad'));
+        }
         break;
+      }
       case 'queue_status':
         inQueue = Boolean(msg.queued);
         $('online-status-msg').textContent = inQueue
@@ -432,7 +482,7 @@ function connectWebSocket() {
         break;
       case 'room_created':
         currentRoomCode = msg.roomCode;
-        $('online-status-msg').textContent = `Đã tạo phòng ${msg.roomCode}! Bấm nút bên dưới để chép Link Mời gửi qua Zalo — bạn bè bấm là vào trận ngay!`;
+        $('online-status-msg').textContent = `Đã tạo phòng ${msg.roomCode} (${msg.bo === 3 ? 'BO3 · Đấu 3 Thắng 2' : 'BO1'})! Chép Link Mời gửi Zalo — bạn bè bấm là vào trận ngay!`;
         $('room-code-display').textContent = msg.roomCode;
         $('room-code-display').classList.remove('hidden');
         if ($('btn-copy-invite')) $('btn-copy-invite').classList.remove('hidden');
@@ -445,14 +495,19 @@ function connectWebSocket() {
         inQueue = false;
         currentRoomCode = msg.roomCode;
         onlineOpponent = msg.opponent;
-        showToast(`⚔ Đã ghép trận 1v1 với ${msg.opponent.name}!`, 'cyan');
+        if (msg.mapId) {
+          document.querySelectorAll('.map-pill').forEach(b => b.classList.toggle('active', b.dataset.map === msg.mapId));
+        }
+        showToast(`⚔ Đã ghép trận ${msg.bo === 3 ? 'BO3 ' : '1v1 '}với ${msg.opponent.name}!`, 'cyan');
         engine.startMatch({
           mode: 'online',
           selfHeroId: msg.self.heroId,
           oppHeroId: msg.opponent.heroId,
           selfName: msg.self.name,
           oppName: msg.opponent.name,
-          localSide: msg.side
+          localSide: msg.side,
+          bo: msg.bo || 1,
+          mapId: msg.mapId
         });
         break;
       case 'rematch_request':
@@ -483,8 +538,10 @@ function connectWebSocket() {
   ws.onclose = () => {
     wsConnected = false;
     inQueue = false;
-    setNetStatus(false, 'Offline');
-    setTimeout(connectWebSocket, 3500);
+    setNetStatus(false, 'Đang nối lại...');
+    const wait = wsRetryDelay;
+    wsRetryDelay = Math.min(8000, Math.round(wsRetryDelay * 1.5));
+    setTimeout(connectWebSocket, wait);
   };
   ws.onerror = () => {
     wsConnected = false;
@@ -504,12 +561,19 @@ function setNetStatus(ok, label) {
   $('net-label').textContent = label;
 }
 
+// Crisp 2.5s WebSocket Ping + 45s Render Anti-Sleep Keepalive while tab is open!
 setInterval(() => {
   if (wsConnected) {
     lastPingTs = performance.now();
     sendWs({ type: 'ping', t: Date.now() });
   }
-}, 4000);
+}, 2500);
+
+setInterval(() => {
+  if (document.visibilityState === 'visible') {
+    fetch(`${getServerBaseUrl()}/api/health`, { cache: 'no-store' }).catch(() => {});
+  }
+}, 45000);
 
 // ---------- Navigation & Match Triggers ----------
 function pickRandomOpponent(excludeId) {
@@ -993,9 +1057,16 @@ $('btn-quick-match').addEventListener('click', () => {
   else sendWs({ type: 'queue_join', name: playerName, heroId: selectedHeroId });
 });
 
+document.querySelectorAll('.bo-pill').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    selectedOnlineBo = Number(btn.dataset.bo) === 3 ? 3 : 1;
+    document.querySelectorAll('.bo-pill').forEach(b => b.classList.toggle('active', b === btn));
+  });
+});
+
 $('btn-create-room').addEventListener('click', () => {
   if (!wsConnected) { showToast('Chưa kết nối tới máy chủ!', 'red'); return; }
-  sendWs({ type: 'room_create', name: playerName, heroId: selectedHeroId });
+  sendWs({ type: 'room_create', name: playerName, heroId: selectedHeroId, bo: selectedOnlineBo, mapId: engine.mapId });
 });
 
 $('btn-join-room').addEventListener('click', () => {

@@ -28,10 +28,10 @@ export function getGroundHeight(x, z, mapId = 'mondstadt') {
   const edgeT = Math.min(1, (r - (ARENA_RADIUS + 0.5)) / 6.5);
   const smoothEdge = edgeT * edgeT * (3 - 2 * edgeT);
 
-  if (mapId === 'huanglong' || mapId === 'moonlit' || mapId === 'snowpeak') {
-    const drop = -3.4 * smoothEdge;
+  if (mapId === 'huanglong' || mapId === 'moonlit' || mapId === 'snowpeak' || mapId === 'shibuya') {
+    const drop = mapId === 'shibuya' ? -1.4 * smoothEdge : -3.4 * smoothEdge;
     const outerRise = r > 44 ? Math.min(14, (r - 44) * 0.30) : 0;
-    const crags = Math.sin(x * 0.065) * Math.cos(z * 0.06) * 3.8 * smoothEdge;
+    const crags = mapId === 'shibuya' ? 0 : Math.sin(x * 0.065) * Math.cos(z * 0.06) * 3.8 * smoothEdge;
     return drop + outerRise + crags;
   }
 
@@ -222,7 +222,8 @@ export function buildWorld(scene, toonGradient, isMobile, mapId = 'mondstadt') {
   const isHuanglong = mapId === 'huanglong';
   const isMoonlit = mapId === 'moonlit';
   const isSnowpeak = mapId === 'snowpeak';
-  const isPeakArena = isHuanglong || isMoonlit || isSnowpeak;
+  const isShibuya = mapId === 'shibuya';
+  const isPeakArena = isHuanglong || isMoonlit || isSnowpeak || isShibuya;
   const worldGroup = new THREE.Group();
   worldGroup.name = `World_${mapId}`;
   scene.add(worldGroup);
@@ -239,7 +240,7 @@ export function buildWorld(scene, toonGradient, isMobile, mapId = 'mondstadt') {
     return t;
   }
 
-  const skyUrl = isMoonlit ? 'assets/sky_moonlit.jpg' : (isSnowpeak ? 'assets/sky_snowpeak.jpg' : (isHuanglong ? 'assets/sky_huanglong.jpg' : 'assets/sky_mondstadt.jpg'));
+  const skyUrl = (isMoonlit || isShibuya) ? 'assets/sky_moonlit.jpg' : (isSnowpeak ? 'assets/sky_snowpeak.jpg' : (isHuanglong ? 'assets/sky_huanglong.jpg' : 'assets/sky_mondstadt.jpg'));
   const skyTex = texLoader.load(skyUrl);
   skyTex.colorSpace = THREE.SRGBColorSpace;
   skyTex.wrapS = THREE.RepeatWrapping;
@@ -254,28 +255,28 @@ export function buildWorld(scene, toonGradient, isMobile, mapId = 'mondstadt') {
   const rockTex = loadRepeatTex('assets/cliff_rock.jpg', 12, 12);
 
   // ---------- 1. CINEMATIC 3-POINT ANIME STUDIO LIGHTING ----------
-  const baseFogHex = isMoonlit ? 0x261847 : (isSnowpeak ? 0x62a4de : (isHuanglong ? 0x454e73 : 0x63b2eb));
+  const baseFogHex = isShibuya ? 0x0b0a22 : (isMoonlit ? 0x261847 : (isSnowpeak ? 0x62a4de : (isHuanglong ? 0x454e73 : 0x63b2eb)));
   const baseFogColor = new THREE.Color(baseFogHex);
-  scene.fog = new THREE.FogExp2(baseFogHex, isPeakArena ? 0.0016 : 0.0014);
+  scene.fog = new THREE.FogExp2(baseFogHex, isShibuya ? 0.0022 : (isPeakArena ? 0.0016 : 0.0014));
 
   const hemiLight = new THREE.HemisphereLight(
-    isMoonlit ? 0xd8b2ff : (isSnowpeak ? 0xe0f5ff : (isHuanglong ? 0xffd6ad : 0xc4ebff)),
-    isMoonlit ? 0x24143d : (isSnowpeak ? 0x4674a3 : (isHuanglong ? 0x363b52 : 0x46853c)),
-    isMoonlit ? 0.96 : (isSnowpeak ? 1.02 : (isHuanglong ? 0.92 : 0.90))
+    isShibuya ? 0x8edbff : (isMoonlit ? 0xd8b2ff : (isSnowpeak ? 0xe0f5ff : (isHuanglong ? 0xffd6ad : 0xc4ebff))),
+    isShibuya ? 0x1b1038 : (isMoonlit ? 0x24143d : (isSnowpeak ? 0x4674a3 : (isHuanglong ? 0x363b52 : 0x46853c))),
+    isShibuya ? 1.05 : (isMoonlit ? 0.96 : (isSnowpeak ? 1.02 : (isHuanglong ? 0.92 : 0.90)))
   );
   worldGroup.add(hemiLight);
 
   const sunLight = new THREE.DirectionalLight(
-    isMoonlit ? 0xdecaff : (isSnowpeak ? 0xf2fbff : (isHuanglong ? 0xffca85 : 0xfff3d4)),
-    isMoonlit ? 1.24 : (isSnowpeak ? 1.28 : (isHuanglong ? 1.38 : 1.26))
+    isShibuya ? 0xc2e9ff : (isMoonlit ? 0xdecaff : (isSnowpeak ? 0xf2fbff : (isHuanglong ? 0xffca85 : 0xfff3d4))),
+    isShibuya ? 1.28 : (isMoonlit ? 1.24 : (isSnowpeak ? 1.28 : (isHuanglong ? 1.38 : 1.26)))
   );
   sunLight.position.set(isHuanglong ? -52 : 48, isHuanglong ? 46 : 68, isHuanglong ? -44 : 34);
   sunLight.castShadow = false;
   worldGroup.add(sunLight);
 
   const rimLight = new THREE.DirectionalLight(
-    isMoonlit ? 0xff7ae0 : (isSnowpeak ? 0x6ef4ff : (isHuanglong ? 0x5eeeff : 0x7de8ff)),
-    0.55
+    isShibuya ? 0xa855ff : (isMoonlit ? 0xff7ae0 : (isSnowpeak ? 0x6ef4ff : (isHuanglong ? 0x5eeeff : 0x7de8ff))),
+    isShibuya ? 0.78 : 0.55
   );
   rimLight.position.set(-38, 24, -36);
   worldGroup.add(rimLight);
@@ -294,7 +295,7 @@ export function buildWorld(scene, toonGradient, isMobile, mapId = 'mondstadt') {
       uSkyTex: { value: skyTex },
       uTint: skyTintUniform,
       uTintMix: skyMixUniform,
-      uHorizonCol: { value: new THREE.Color(isMoonlit ? 0x382066 : (isSnowpeak ? 0x70b4eb : (isHuanglong ? 0x6e556e : 0x64b5ee))) },
+      uHorizonCol: { value: new THREE.Color(isShibuya ? 0x16123a : (isMoonlit ? 0x382066 : (isSnowpeak ? 0x70b4eb : (isHuanglong ? 0x6e556e : 0x64b5ee)))) },
       uTime: { value: 0 }
     },
     vertexShader: `
@@ -352,7 +353,9 @@ export function buildWorld(scene, toonGradient, isMobile, mapId = 'mondstadt') {
   });
 
   // ---------- 4. SEAMLESS ORGANIC 360° MOUNTAIN CORDILLERA (ZERO CONE PYRAMIDS!) ----------
-  if (isMoonlit) {
+  if (isShibuya) {
+    worldGroup.add(buildOrganicMountainRange(168, -10, 18, 42, 0x0a091f, 0x17143b, 0x3e2d7d, 1.5, 96, false));
+  } else if (isMoonlit) {
     worldGroup.add(buildOrganicMountainRange(162, -10, 32, 86, 0x261547, 0x3b2266, 0x9b72cf, 1.2, 128, false));
     worldGroup.add(buildOrganicMountainRange(104, -10, 14, 38, 0x1b0f36, 0x2c1952, 0x563585, 3.8, 96, false));
   } else if (isSnowpeak) {
@@ -430,14 +433,14 @@ export function buildWorld(scene, toonGradient, isMobile, mapId = 'mondstadt') {
   };
   worldGroup.add(new THREE.Mesh(terrainGeo, terrainMat));
 
-  // ---------- 6. HAND-PAINTED AAA SANCTUARY STONE PLAZA FLOOR + ROTATING RUNE RIM (ALL 4 MAPS!) ----------
-  const plazaTint = isMoonlit ? 0x9b7ee6 : (isSnowpeak ? 0xcceeff : (isHuanglong ? 0x8e99b5 : 0xfff7e6));
-  const rimColHex = isMoonlit ? 0x3b2369 : (isSnowpeak ? 0x7cb8e0 : (isHuanglong ? 0x262c3b : 0xb8a98a));
+  // ---------- 6. HAND-PAINTED AAA SANCTUARY STONE PLAZA FLOOR + ROTATING RUNE RIM (ALL 5 MAPS!) ----------
+  const plazaTint = isShibuya ? 0x525c82 : (isMoonlit ? 0x9b7ee6 : (isSnowpeak ? 0xcceeff : (isHuanglong ? 0x8e99b5 : 0xfff7e6)));
+  const rimColHex = isShibuya ? 0x1a1d36 : (isMoonlit ? 0x3b2369 : (isSnowpeak ? 0x7cb8e0 : (isHuanglong ? 0x262c3b : 0xb8a98a)));
   const platMesh = new THREE.Mesh(
     new THREE.CylinderGeometry(ARENA_RADIUS + 0.6, ARENA_RADIUS + 2.2, 1.0, 56),
     [
       new THREE.MeshStandardMaterial({ color: rimColHex, roughness: 0.72, metalness: 0.15 }),
-      new THREE.MeshStandardMaterial({ map: plazaTex, color: plazaTint, roughness: 0.56, metalness: 0.18 }),
+      new THREE.MeshStandardMaterial({ map: plazaTex, color: plazaTint, roughness: isShibuya ? 0.34 : 0.56, metalness: isShibuya ? 0.38 : 0.18 }),
       new THREE.MeshStandardMaterial({ color: rimColHex })
     ]
   );
@@ -445,7 +448,7 @@ export function buildWorld(scene, toonGradient, isMobile, mapId = 'mondstadt') {
   worldGroup.add(platMesh);
 
   // Subtle Rotating Glowing Astronomical Sanctuary Rim Ring
-  const rimGlowHex = isMoonlit ? '#e08cff' : (isSnowpeak ? '#6ef4ff' : (isHuanglong ? '#ffd266' : '#5ef2d6'));
+  const rimGlowHex = isShibuya ? '#5ce8ff' : (isMoonlit ? '#e08cff' : (isSnowpeak ? '#6ef4ff' : (isHuanglong ? '#ffd266' : '#5ef2d6')));
   const rimSeal = new THREE.Mesh(
     new THREE.PlaneGeometry(ARENA_RADIUS * 2.02, ARENA_RADIUS * 2.02),
     new THREE.MeshBasicMaterial({ map: createSanctuaryRimTexture(rimGlowHex), transparent: true, opacity: 0.58, blending: THREE.AdditiveBlending, depthWrite: false })
@@ -458,7 +461,73 @@ export function buildWorld(scene, toonGradient, isMobile, mapId = 'mondstadt') {
   // ---------- 7. MAP-SPECIFIC LANDMARKS, LANTERN PILLARS & SOFT PAINTERLY NATURE ----------
   const floatingCrystals = [];
 
-  if (isMoonlit) {
+  if (isShibuya) {
+    // ================= MAP 5: SHIBUYA NIGHT × INFINITE VOID (JJK DOMAIN ARENA!) =================
+    const voidGrp = new THREE.Group();
+    voidGrp.position.set(0, 62, -110);
+    const bhCore = new THREE.Mesh(new THREE.SphereGeometry(18, 24, 18), new THREE.MeshBasicMaterial({ color: 0x02010a, fog: false }));
+    const bhRim1 = new THREE.Mesh(new THREE.RingGeometry(18.6, 22.8, 48), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }));
+    const bhRim2 = new THREE.Mesh(new THREE.RingGeometry(21.5, 32.0, 48), new THREE.MeshBasicMaterial({ color: 0x58c8ff, transparent: true, opacity: 0.48, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }));
+    const bhHalo = new THREE.Mesh(new THREE.TorusGeometry(28.0, 0.55, 8, 48), new THREE.MeshBasicMaterial({ color: 0xa855ff, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending, fog: false }));
+    bhHalo.rotation.x = Math.PI * 0.42;
+    voidGrp.add(bhCore, bhRim1, bhRim2, bhHalo);
+    worldGroup.add(voidGrp);
+    updaters.push((t) => {
+      bhHalo.rotation.z = t * 0.35;
+      bhRim2.scale.setScalar(1.0 + Math.sin(t * 2.2) * 0.04);
+    });
+
+    const stripeMat = new THREE.MeshBasicMaterial({ color: 0xdceeff, transparent: true, opacity: 0.24, depthWrite: false });
+    for (let dir = 0; dir < 4; dir++) {
+      const cw = new THREE.Group();
+      cw.rotation.y = dir * (Math.PI * 0.5) + Math.PI * 0.25;
+      for (let s = -3; s <= 3; s++) {
+        const bar = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 5.2), stripeMat);
+        bar.rotation.x = -Math.PI / 2;
+        bar.position.set(s * 1.9, 0.025, 16.5);
+        cw.add(bar);
+      }
+      worldGroup.add(cw);
+    }
+
+    const bldgDark = new THREE.MeshStandardMaterial({ color: 0x101326, roughness: 0.65, metalness: 0.35 });
+    const neonColors = [0x4de8ff, 0xff3b8d, 0x9b5cff, 0x56ffa8, 0xffb84d];
+    const neonMats = neonColors.map(hex => new THREE.MeshBasicMaterial({ color: hex }));
+    for (let i = 0; i < 28; i++) {
+      const a = (i / 28) * Math.PI * 2 + 0.08;
+      const dist = 42 + (i % 3) * 14;
+      const w = 6.5 + (i % 4) * 2.4;
+      const d = 6.5 + ((i + 1) % 3) * 2.2;
+      const h = 24 + (i % 5) * 11;
+      const bGrp = new THREE.Group();
+      bGrp.position.set(Math.cos(a) * dist, -1.5, Math.sin(a) * dist);
+      bGrp.rotation.y = -a + Math.PI / 2;
+      const tower = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), bldgDark);
+      tower.position.y = h * 0.5;
+      bGrp.add(tower);
+      const nMat = neonMats[i % neonMats.length];
+      const sign = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.72, 2.2 + (i % 3) * 1.1), nMat);
+      sign.position.set(0, 10 + (i % 4) * 5.2, d * 0.5 + 0.08);
+      const roofStrip = new THREE.Mesh(new THREE.BoxGeometry(w + 0.16, 0.38, d + 0.16), nMat);
+      roofStrip.position.y = h - 0.6;
+      bGrp.add(sign, roofStrip);
+      worldGroup.add(bGrp);
+    }
+
+    const poleMat = new THREE.MeshStandardMaterial({ color: 0x1d2238, metalness: 0.7, roughness: 0.35 });
+    const cyanLamp = new THREE.MeshBasicMaterial({ color: 0x62ecff });
+    const redLamp = new THREE.MeshBasicMaterial({ color: 0xff3b6b });
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+      const pGrp = new THREE.Group();
+      pGrp.position.set(Math.cos(a) * (ARENA_RADIUS + 1.8), 0, Math.sin(a) * (ARENA_RADIUS + 1.8));
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.28, 6.2, 8), poleMat); pole.position.y = 3.1;
+      const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.46, 0), i % 2 === 0 ? cyanLamp : redLamp); orb.position.y = 6.7;
+      pGrp.add(pole, orb);
+      worldGroup.add(pGrp);
+      floatingCrystals.push({ m: orb, baseY: 6.7, phase: i * 0.9 });
+    }
+  } else if (isMoonlit) {
     // Giant Luminous Full Moon with Soft Atmospheric Halo
     const moon = new THREE.Mesh(new THREE.SphereGeometry(22, 22, 16), new THREE.MeshBasicMaterial({ color: 0xf7eeff, fog: false }));
     moon.position.set(0, 54, -138);
@@ -793,7 +862,7 @@ export function buildWorld(scene, toonGradient, isMobile, mapId = 'mondstadt') {
   }
   const moteGeo = new THREE.BufferGeometry();
   moteGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
-  const moteCol = isMoonlit ? 0xff9ef0 : (isSnowpeak ? 0xeafaff : (isHuanglong ? 0xffc266 : 0xfffce0));
+  const moteCol = isShibuya ? 0x70e8ff : (isMoonlit ? 0xff9ef0 : (isSnowpeak ? 0xeafaff : (isHuanglong ? 0xffc266 : 0xfffce0)));
   const motes = new THREE.Points(
     moteGeo,
     new THREE.PointsMaterial({ color: moteCol, size: isPeakArena ? 0.32 : 0.26, transparent: true, opacity: 0.90, blending: THREE.AdditiveBlending, depthWrite: false })

@@ -693,6 +693,77 @@ html, body {
   letter-spacing: 1px;
 }
 
+.bo3-score {
+  font-size: 11px;
+  font-weight: 900;
+  color: #ffe478;
+  letter-spacing: 0.8px;
+  margin-top: 1px;
+}
+
+.net-ping { font-weight: 900; font-size: 11px; color: #b8e6ff; }
+.net-ping.good { color: #5effa8; }
+.net-ping.mid { color: #ffe066; }
+.net-ping.bad { color: #ff6b7a; }
+
+.bo-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+.bo-pill {
+  flex: 1;
+  padding: 7px 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(255,255,255,0.22);
+  background: rgba(255,255,255,0.06);
+  color: #d6e6ff;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.bo-pill.active {
+  border-color: var(--cyan);
+  background: rgba(88, 224, 255, 0.22);
+  color: #ffffff;
+  box-shadow: 0 0 12px rgba(88, 224, 255, 0.35);
+}
+
+.enhanced-basic-hud {
+  position: fixed;
+  bottom: 118px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(14, 18, 38, 0.90);
+  border: 1.5px solid #62ecff;
+  border-radius: 999px;
+  padding: 6px 14px;
+  box-shadow: 0 0 18px rgba(98, 236, 255, 0.45);
+  pointer-events: none;
+  z-index: 26;
+}
+.eb-label { font-size: 12px; font-weight: 900; color: #9cf6ff; letter-spacing: 0.6px; }
+.eb-pips { display: flex; gap: 5px; }
+.eb-pip {
+  width: 11px; height: 11px; border-radius: 50%;
+  border: 1.5px solid #62ecff;
+  background: rgba(255,255,255,0.12);
+}
+.eb-pip.on {
+  background: linear-gradient(135deg, #5ceeff, #ff3b6b);
+  box-shadow: 0 0 8px #5ceeff;
+}
+.eb-timer { font-size: 11px; font-weight: 900; color: #ffe478; min-width: 30px; text-align: right; }
+
+.act-btn.attack.enhanced-mode {
+  border-color: #ff4572 !important;
+  box-shadow: 0 0 24px rgba(255, 69, 114, 0.85), inset 0 0 14px rgba(98, 236, 255, 0.55) !important;
+}
+
 /* ---------- Dynamic Floating Mobile Virtual Joystick (Full Left-Half Touch Zone!) ---------- */
 #joystick-zone {
   position: fixed;

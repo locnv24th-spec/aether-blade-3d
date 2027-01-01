@@ -308,9 +308,12 @@ function bakeShinjukuGojoMultiPrimTexture(primList, srcTex, role, skinRGB) {
         shade -= clav * 0.12;
       }
       if (ax > 0.304 && y > 1.24) {
-        const sleeveCast = ax < 0.324 ? (1 - (ax - 0.304) / 0.020) * 0.14 : 0;
-        const bicepHi = Math.exp(-Math.pow((ax - 0.385) / 0.052, 2)) * (y > 1.39 ? 0.04 : -0.05);
-        shade += bicepHi - sleeveCast;
+        const sleeveCast = ax < 0.326 ? (1 - (ax - 0.304) / 0.022) * 0.15 : 0;
+        const bicepPeak = Math.exp(-Math.pow((ax - 0.375) / 0.048, 2));
+        const forearmPeak = Math.exp(-Math.pow((ax - 0.495) / 0.046, 2));
+        const muscleHi = (bicepPeak * 0.065 + forearmPeak * 0.045) * (y > 1.392 ? 1 : -0.75);
+        const brachGroove = bicepPeak * Math.exp(-Math.pow((y - 1.388) / 0.012, 2)) * (z < 0.01 ? 0.095 : 0);
+        shade += muscleHi - sleeveCast - brachGroove;
       }
       shade = Math.max(0.78, Math.min(1.05, shade));
       const skR = Math.min(255, Math.round(sr * shade));
@@ -545,7 +548,7 @@ function sculptShinjukuGojoMesh(loadedVrm) {
         vertSet.add(idx ? idx.getX(k) : k);
       }
 
-      // 1. BODY_SKIN: Subtle broad athletic V-taper shoulders, sculpted chest, snug tucked waist & crisp short-sleeve cuff lip!
+      // 1. BODY_SKIN: Broad athletic V-taper shoulders, sculpted chest, AND REAL 3D MUSCULAR DELTOIDS, BICEPS & FOREARMS!
       if (/Body_00_SKIN/i.test(mn)) {
         for (const vi of vertSet) {
           let x = pos.getX(vi), y = pos.getY(vi), z = pos.getZ(vi);
@@ -554,20 +557,37 @@ function sculptShinjukuGojoMesh(loadedVrm) {
             const shBell = Math.exp(-Math.pow((y - 1.42) / 0.085, 2));
             const pecBell = z < 0.01 ? Math.exp(-Math.pow((y - 1.355) / 0.060, 2)) * Math.exp(-Math.pow((ax - 0.065) / 0.065, 2)) : 0;
             const waistBell = Math.exp(-Math.pow((y - 1.07) / 0.085, 2));
-            x *= (1.0 + shBell * 0.075 - waistBell * 0.045);
-            z *= (1.0 + shBell * 0.055 - waistBell * 0.055);
-            z -= pecBell * 0.012;
-            // Tuck lower shirt neatly inside waistband so zero clipping!
+            x *= (1.0 + shBell * 0.095 - waistBell * 0.045);
+            z *= (1.0 + shBell * 0.070 - waistBell * 0.055);
+            z -= pecBell * 0.016;
             if (y < 1.00) {
               const tuck = Math.min(1, (1.00 - y) / 0.06);
               x *= (1 - tuck * 0.06); z *= (1 - tuck * 0.06);
             }
-          } else if (ax > 0.215 && ax <= 0.308 && y >= 1.26 && y <= 1.50) {
-            // Subtle compression fabric thickness (+4mm) & deltoid fullness on short sleeves
-            const dy = y - 1.395, dz = z - 0.0;
-            const lip = ax > 0.290 ? 1.08 : 1.05;
-            y = 1.395 + dy * lip;
-            z = dz * lip;
+          } else if (ax > 0.215 && ax <= 0.585 && y >= 1.24 && y <= 1.52) {
+            // Sculpt REAL 3D athletic muscular arms (deltoids -> thick biceps/triceps -> strong tapered forearms!)
+            const armCy = 1.392;
+            const armCz = -0.008;
+            const dy = y - armCy;
+            const dz = z - armCz;
+            let radScale = 1.0;
+            if (ax <= 0.308) {
+              // Broad rounded athletic deltoids inside tight short sleeves
+              const delBell = Math.sin(((ax - 0.215) / 0.093) * Math.PI);
+              radScale = 1.18 + delBell * 0.12;
+            } else if (ax <= 0.445) {
+              // Defined thick muscular biceps & triceps!
+              const biT = (ax - 0.308) / (0.445 - 0.308);
+              const biBell = Math.sin(biT * Math.PI);
+              radScale = 1.16 + biBell * (dy > 0 ? 0.24 : 0.16);
+            } else {
+              // Strong athletic forearms tapering smoothly to wrists (zero seam at hands!)
+              const foT = (ax - 0.445) / (0.585 - 0.445);
+              const foBell = Math.sin(foT * Math.PI) * 0.18;
+              radScale = 1.16 * (1 - foT) + 1.00 * foT + foBell * (1 - foT * 0.5);
+            }
+            y = armCy + dy * radScale;
+            z = armCz + dz * radScale;
           }
           pos.setXYZ(vi, x, y, z);
         }
@@ -592,7 +612,7 @@ function sculptShinjukuGojoMesh(loadedVrm) {
         dirtyGeo = true;
       }
 
-      // 3. BOTTOMS: Physically-Correct Vertical Gravity-Draped Ash-Grey Hakama Pants (ZERO stiff sideways sail!)
+      // 3. BOTTOMS: Sleek Straight-Wide Tapered Martial-Arts Trousers (ZERO rear calf balloon lump, smooth ankle gather!)
       else if (/Bottoms/i.test(mn)) {
         const baked = bakeShinjukuGojoMultiPrimTexture([{ geo, start: grp.start, count: grp.count }], mat.map, 'bottoms', skinRGB);
         if (baked) {
@@ -605,35 +625,30 @@ function sculptShinjukuGojoMesh(loadedVrm) {
         for (const vi of vertSet) {
           let x = pos.getX(vi), y = pos.getY(vi), z = pos.getZ(vi);
           const legSign = x >= 0 ? 1 : -1;
-          if (y >= 0.955) {
-            // Tailored high waistband cleanly outside tucked black shirt
-            x *= 1.05; z *= 1.07;
+          if (y >= 0.96) {
+            x *= 1.05; z *= 1.06;
           } else if (y >= 0.205) {
-            const t = (y - 0.205) / (0.955 - 0.205); // 0 = ankle cuff, 1 = waist
-            const legCx = legSign * (0.078 + 0.012 * (1 - t));
-            const legCz = 0.0;
+            const t = (y - 0.205) / (0.96 - 0.205); // 0 = ankle cuff, 1 = waist
+            const legCx = legSign * (0.078 + 0.008 * (1 - t));
+            const legCz = 0.006;
             const dx = x - legCx;
             const dz = z - legCz;
-            const ang = Math.atan2(dz, dx);
-            // Smooth vertical gravity-weighted baggy martial-arts drape (1.16x upper thigh -> 1.44x soft shin puff, NEVER a wide skirt!)
-            const gravityPuff = Math.exp(-Math.pow((t - 0.25) / 0.28, 2)) * 0.28;
-            const straightBaggy = Math.sin(t * Math.PI) * 0.16;
-            const softPleat = 1.0 + 0.025 * Math.sin(ang * 4.0 + y * 5.0);
-            const rScale = (1.12 + straightBaggy + gravityPuff) * softPleat;
-            let nx = legCx + dx * rScale;
-            let nz = legCz + dz * rScale;
+            // Smooth straight-wide athletic martial-arts cut: gently wide thigh/knee (1.26x), smoothly tapering into ankle cuff (1.00x) — ZERO rear calf lump!
+            const gatherT = Math.min(1, t / 0.28); // Smooth gather zone along bottom 28% of shin
+            const smoothGather = gatherT * gatherT * (3 - 2 * gatherT);
+            const widthX = 1.00 + (0.24 + 0.06 * Math.sin(t * Math.PI)) * smoothGather;
+            // Keep Z depth sleeker than X width so pant legs NEVER bulge awkwardly backward behind knees!
+            const widthZ = 1.00 + (0.16 + 0.04 * Math.sin(t * Math.PI)) * smoothGather;
+            let nx = legCx + dx * widthX;
+            let nz = legCz + dz * widthZ;
             if (y < 0.78 && nx * legSign < 0.008) nx = legSign * 0.008;
-            if (Math.abs(nx) > 0.188) nx = legSign * 0.188;
-            // Subtle natural gravity drape pooling gently right above the ankle cuff
-            if (t > 0.02 && t < 0.22) {
-              y -= 0.014 * Math.sin(((t - 0.02) / 0.20) * Math.PI);
-            }
+            if (Math.abs(nx) > 0.168) nx = legSign * 0.168;
             x = nx; z = nz;
           } else {
-            // Smooth proportional ankle cuff taper (y: 0.180..0.205) — ZERO twisted seam vertices or spiky corners!
+            // Smooth proportional ankle cuff (y: 0.180..0.205) — ZERO spikes, clean bare ankle reveal!
             const cuffT = Math.max(0, Math.min(1, (y - 0.060) / (0.205 - 0.060)));
             const legCx = legSign * 0.084;
-            const legCz = 0.004;
+            const legCz = 0.006;
             x = legCx + (x - legCx) * 0.96;
             z = legCz + (z - legCz) * 0.96;
             y = 0.180 + cuffT * 0.025;
@@ -1474,11 +1489,15 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
         tWRX = -Math.PI * 0.44; tWRY = -0.14; tWRZ = -Math.PI * 0.46;
         tLShZ = -0.08; tLArmX = -0.08; tLArmY = -0.44; tLArmZ = 0.94; tLElbowY = -0.92; tLHandZ = -0.22;
       } else if (wType === 'infinity_orbs') {
-        // ADULT JJK GOJO SATORU: Tall Confident Reference Stance — Right Hand Raised UP & OUT beside Right Shoulder (Compact RED Orb), Left Hand Relaxed by Left Hip (Compact BLUE Orb), Face, Chest & Obi Bow 100% Unobstructed!
-        tHipsY = -0.015 + b * 0.012; tSpineX = 0.02; tSpineY = 0.14; tChestY = 0.06; tHeadY = -0.16; tHeadX = 0.03; tHeadZ = -0.04;
-        tLLegZ = -0.06; tRLegZ = 0.06; tLLegX = 0.06; tLKneeX = -0.07; tRLegX = -0.05; tRKneeX = -0.06;
-        tRArmX = -0.22; tRArmZ = -0.32; tRArmY = -0.44; tRElbowY = 1.22;
-        tLArmX = 0.05; tLArmZ = 1.08; tLArmY = 0.14; tLElbowY = -0.38;
+        // ADULT JJK GOJO SATORU: Iconic Confident Shinjuku Reference Stance!
+        // Right elbow naturally down-front with forearm folded UP beside right shoulder/cheek (Compact RED Orb),
+        // Left hand resting effortlessly by left hip (Compact BLUE Orb), subtle shoulder swagger & confident head tilt!
+        tHipsY = -0.018 + b * 0.011; tHipsRotZ = 0.03;
+        tSpineX = 0.02; tSpineY = 0.18; tChestY = 0.08;
+        tHeadY = -0.24; tHeadX = 0.04; tHeadZ = -0.06;
+        tLLegZ = -0.06; tRLegZ = 0.07; tLLegX = 0.07; tLKneeX = -0.08; tRLegX = -0.06; tRKneeX = -0.07;
+        tRShZ = 0.04; tRArmX = -0.46; tRArmZ = -0.96; tRArmY = 0.18; tRElbowY = 1.92; tRHandZ = 0.14;
+        tLShZ = -0.05; tLArmX = 0.14; tLArmZ = 1.22; tLArmY = -0.22; tLElbowY = -0.78; tLHandZ = -0.10;
       } else if (wType === 'ki_orbs') {
         // SOLARIS: Commanding Anime Martial-Arts Ki Master Stance (Face 100% Clear, Poised Palms at Chest/Hip!)
         tHipsY = -0.065 + b * 0.014; tSpineX = -0.08; tSpineY = 0.28; tChestY = 0.12; tHeadY = -0.36; tHeadX = 0.05;
