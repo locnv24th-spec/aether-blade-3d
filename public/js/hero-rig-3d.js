@@ -216,11 +216,11 @@ function recolorVrmTexture(srcTex, mode) {
     if (d[i + 3] < 8) continue;
     const lum = (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) / 255;
     if (mode === 'silver_hair') {
-      // Crisp bright Shinjuku Gojo silver-white hair keeping every natural VRoid hair strand & shadow!
-      const t = Math.pow(lum, 0.52);
-      d[i]     = Math.min(255, Math.round(162 + t * 93));
-      d[i + 1] = Math.min(255, Math.round(180 + t * 75));
-      d[i + 2] = Math.min(255, Math.round(206 + t * 49));
+      // Soft silky layered Gojo silver-white hair with natural cool steel-blue depth between strands!
+      const t = Math.pow(lum, 0.72);
+      d[i]     = Math.min(255, Math.round(138 + t * 114));
+      d[i + 1] = Math.min(255, Math.round(156 + t * 98));
+      d[i + 2] = Math.min(255, Math.round(184 + t * 71));
     } else if (mode === 'six_eyes') {
       // Piercing glowing Gojo Six-Eyes sky-blue iris preserving real pupil & anime sparkle highlights!
       if (lum < 0.18) {
@@ -234,17 +234,23 @@ function recolorVrmTexture(srcTex, mode) {
         d[i + 2] = Math.round(240 + t * 15);
       }
     } else if (mode === 'black_tee') {
-      // Deep jet-black tight compression tee preserving real muscle & cloth fold shading!
-      const t = Math.pow(lum, 0.85);
-      d[i]     = Math.round(14 + t * 34);
-      d[i + 1] = Math.round(16 + t * 38);
-      d[i + 2] = Math.round(24 + t * 46);
+      // Soft charcoal-navy compression fabric with visible natural cloth fold & torso contours (NOT flat black!)
+      const py = Math.floor((i / 4) / w) / h;
+      const px = ((i / 4) % w) / w;
+      const softFold = Math.sin(px * 26 + py * 14) * 5 + Math.cos(py * 20) * 4;
+      const t = Math.pow(lum, 0.78);
+      d[i]     = Math.max(16, Math.min(95, Math.round(22 + t * 52 + softFold)));
+      d[i + 1] = Math.max(18, Math.min(104, Math.round(25 + t * 58 + softFold)));
+      d[i + 2] = Math.max(26, Math.min(124, Math.round(36 + t * 70 + softFold)));
     } else if (mode === 'grey_pants') {
-      // Clean ash-white / light-grey Shinjuku pants preserving natural cloth folds!
-      const t = Math.pow(lum, 0.68);
-      d[i]     = Math.min(242, Math.round(132 + t * 102));
-      d[i + 1] = Math.min(246, Math.round(138 + t * 104));
-      d[i + 2] = Math.min(252, Math.round(150 + t * 100));
+      // Soft naturally draped ash-grey Shinjuku trousers with organic diagonal cloth folds & soft shadow!
+      const py = Math.floor((i / 4) / w) / h;
+      const px = ((i / 4) % w) / w;
+      const drapeFold = Math.sin(px * 22 + py * 16) * 14 + Math.cos(px * 38 - py * 10) * 8;
+      const t = Math.pow(lum, 0.76);
+      d[i]     = Math.max(96, Math.min(238, Math.round(126 + t * 94 + drapeFold)));
+      d[i + 1] = Math.max(102, Math.min(242, Math.round(134 + t * 96 + drapeFold)));
+      d[i + 2] = Math.max(114, Math.min(248, Math.round(148 + t * 94 + drapeFold)));
     } else if (mode === 'black_shoes') {
       const t = Math.pow(lum, 0.9);
       d[i]     = Math.round(12 + t * 28);
@@ -579,9 +585,9 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
   shieldDome.visible = false;
   root.add(shieldDome);
 
-  // Ultra-Clean Gentle Translucent Elemental Aura (1 soft thin Fresnel veil + 6 tiny slow rising motes — ZERO cluttered stacked cones/rings!)
+  // Ultra-Clean Gentle Translucent Elemental Aura (1 ultra-soft Fresnel veil + 6 tiny slow rising motes — ZERO washout on skin/clothes!)
   const auraGroup = new THREE.Group();
-  const auraVeilMat = createFresnelGlassMaterial(el.glow, 2.3, 0.34, 0.012);
+  const auraVeilMat = createFresnelGlassMaterial(el.glow, 2.8, 0.24, 0.006);
   const auraVeil = new THREE.Mesh(new THREE.SphereGeometry(0.92, 24, 18), auraVeilMat);
   auraVeil.scale.set(0.74, 1.24, 0.74);
   auraVeil.position.y = 1.02;
@@ -872,10 +878,10 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
                 }
 
                 if (m.isMToonMaterial && m.parametricRimColorFactor) {
-                  const isDarkGarment = hero.id === 'gojo' && /Tops|Shoes|Tie|Accessory/i.test(mn);
-                  m.parametricRimColorFactor.setHex(isDarkGarment ? 0x1a2840 : (hero.id === 'gojo' ? 0x5ceeff : el.glow));
-                  m.parametricRimFresnelPowerFactor = isDarkGarment ? 4.4 : 2.4;
-                  m.parametricRimLiftFactor = isDarkGarment ? 0.03 : 0.24;
+                  const isDarkOrSkin = hero.id === 'gojo' && /Tops|Shoes|Tie|Accessory|SKIN|FACE/i.test(mn);
+                  m.parametricRimColorFactor.setHex(isDarkOrSkin ? 0x22324c : (hero.id === 'gojo' ? 0x70d8ff : el.glow));
+                  m.parametricRimFresnelPowerFactor = isDarkOrSkin ? 4.8 : 2.8;
+                  m.parametricRimLiftFactor = isDarkOrSkin ? 0.03 : 0.16;
                 }
               }
             }
@@ -1209,9 +1215,10 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
 
     if (vrm.humanoid) vrm.humanoid.update();
     if (vrm.expressionManager) vrm.expressionManager.update();
+    // Silky full-rate hair & cloth spring physics on Gojo (half-rate on other heroes for FPS!)
     springFrameToggle = (springFrameToggle + 1) & 1;
-    if (springFrameToggle === 0 && vrm.springBoneManager) {
-      vrm.springBoneManager.update(Math.min(0.05, dt * 2));
+    if ((hero.id === 'gojo' || springFrameToggle === 0) && vrm.springBoneManager) {
+      vrm.springBoneManager.update(Math.min(0.05, hero.id === 'gojo' ? dt : dt * 2));
     }
 
     if (rightWeapon.userData.spinPart) rightWeapon.userData.spinPart.rotation.z = time * 3.4;

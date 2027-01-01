@@ -325,10 +325,10 @@ export const HEROES = {
     },
     avatarTitle: 'Vô Lượng Không Xứ · Hư Thức Tử',
     skills: [
-      { key: 'U', slot: 0, id: 'gojo_blue', name: 'Thuật Thức: THƯƠNG (Blue)', short: 'THƯƠNG', desc: 'Tạo Quả Cầu Xanh Lam Hút Trọng Lực kéo mạnh đối thủ về tâm rồi bóp nổ gây choáng!', cd: 7.5, energyGain: 21, dmgMult: 1.72, range: 14.5, radius: 5.8, castTime: 0.28, type: 'gojo_blue', stun: 0.56, knockback: -3.6 },
+      { key: 'U', slot: 0, id: 'gojo_blue', name: 'Thuấn Di · Liên Hoàn Hắc Thiểm', short: 'HẮC THIỂM', desc: 'Dịch chuyển Thương Xanh áp sát liên hoàn 3 góc quanh đối thủ rồi tung cú Đấm Hắc Thiểm (Black Flash) bùng tia sét đen-đỏ hất tung!', cd: 8.0, energyGain: 22, dmgMult: 1.88, range: 16.0, castTime: 0.62, type: 'gojo_blue_blitz', stun: 0.62, knockback: 4.4 },
       { key: 'I', slot: 1, id: 'gojo_red', name: 'Thuật Thức: HÁCH (Red)', short: 'HÁCH', desc: 'Búng ngón tay tụ điểm Đỏ Rực bắn Sóng Đẩy Đỏ 16m thổi bay đối thủ văng xa và phá vỡ Khiên!', cd: 9.5, energyGain: 23, dmgMult: 1.98, range: 16.5, castTime: 0.32, type: 'gojo_red', stun: 0.62, knockback: 7.2 },
       { key: 'O', slot: 2, id: 'gojo_infinity', name: 'Vô Hạ Hạn (3s Bất Tử)', short: 'VÔ HẠN', desc: 'Bật Kết Giới Vô Hạ Hạn suốt 3 GIÂY KHÔNG THỂ DÍNH BẤT KỲ ĐÒN ĐÁNH / CHIÊU / NỘ NÀO + Khiên 18% & làm chậm 50% kẻ lại gần!', cd: 16.0, energyGain: 19, dmgMult: 1.25, range: 6.2, radius: 6.2, castTime: 0.26, type: 'gojo_infinity', shieldPct: 0.18, stun: 0.38, knockback: 4.5 },
-      { key: 'R', slot: 3, id: 'gojo_purple', name: 'Vô Lượng Không Xứ · Hư Thức Tử', short: 'HƯ THỨC TỬ', desc: 'Mở Lãnh Địa Vô Lượng Không Xứ đóng băng ý thức địch 1.5s rồi hợp nhất Thương + Hách bắn Quả Cầu Tím HƯ THỨC: TỬ 9m xuyên nát đấu trường!', cd: 23.0, energyCost: 100, dmgMult: 3.58, range: 22.0, radius: 11.5, castTime: 1.15, type: 'burst_gojo_purple', buffDuration: 9.0, stun: 1.10, knockback: 6.8 }
+      { key: 'R', slot: 3, id: 'gojo_purple', name: 'Vô Lượng Không Xứ · Hư Thức Tử', short: 'HƯ THỨC TỬ', desc: 'Mở Lãnh Địa khóa địch rồi hợp nhất Thương + Hách bắn Quả Cầu Tím HƯ THỨC: TỬ 10m bay xuyên TOÀN BỘ BẢN ĐỒ (65m) hủy diệt bất kể khoảng cách!', cd: 23.0, energyCost: 100, dmgMult: 4.15, range: 75.0, radius: 12.0, castTime: 1.15, type: 'burst_gojo_purple', buffDuration: 9.0, stun: 1.20, knockback: 8.5 }
     ]
   }
 };

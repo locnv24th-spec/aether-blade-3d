@@ -997,26 +997,33 @@ export class CombatEngine3D {
           }
         });
       } else if (sk.type === 'burst_gojo_purple') {
-        // GOJO (JJK) R: INFINITE VOID DOMAIN FREEZE (1.5s) + FUSE BLUE & RED -> 9M COLOSSAL HOLLOW PURPLE!
-        this.vfx.spawnGojoHollowPurple(heroPos, f.yaw, 0.78, 1.15);
+        // GOJO (JJK) R UPGRADED: FULL-MAP 65-METER HOLLOW PURPLE ERASURE (HITS ANYWHERE ON THE ENTIRE ARENA!)
+        this.faceTarget(f, opp);
+        const aimDirX = Math.sin(f.yaw); const aimDirZ = Math.cos(f.yaw);
+        this.vfx.spawnGojoHollowPurple(heroPos, f.yaw, 0.72, 1.65);
         f.shield = Math.min(f.maxHp * 0.42, f.shield + Math.round(f.maxHp * 0.16));
-        if (opp && canHit && Math.hypot(opp.x - f.x, opp.z - f.z) <= 16.0) {
-          opp.frozenTimer = Math.max(opp.frozenTimer, 1.5);
+        if (opp && canHit) {
+          // Infinite Void brief domain lock anywhere on the map!
+          opp.frozenTimer = Math.max(opp.frozenTimer, 1.35);
           this.spawnPopup(opp.x, opp.y + 2.5, opp.z, '♾ VÔ LƯỢNG KHÔNG XỨ!', '#a8e6ff', true);
         }
+        const targetDist = opp ? Math.hypot(opp.x - f.x, opp.z - f.z) : 14.0;
+        const impactTime = 0.74 + Math.min(1.50, (targetDist / 65.0) * 1.65);
         f.pendingEvents.push({
-          time: 0.96,
+          time: impactTime,
           fired: false,
           fn: () => {
             this.sfx.playMeteor();
-            this.camShake = 0.78;
+            this.camShake = 0.84;
             if (this.cb.onSlashFlash) this.cb.onSlashFlash('#b85cff');
             if (opp && canHit) {
               const rx = opp.x - f.x; const rz = opp.z - f.z;
-              const fwd = rx * dirX + rz * dirZ;
-              const perp = Math.abs(rx * (-dirZ) + rz * dirX);
-              if ((fwd >= -2.0 && fwd <= 24.0 && perp <= 5.6) || Math.hypot(rx, rz) <= 10.5) {
-                this.applyDamage(f, opp, dmg, sk.stun, sk.knockback, true, '🟣 HƯ THỨC: TỬ!');
+              const fwd = rx * aimDirX + rz * aimDirZ;
+              const perp = Math.abs(rx * (-aimDirZ) + rz * aimDirX);
+              // Unlimited full-map 68m beam corridor!
+              if ((fwd >= -3.0 && fwd <= 68.0 && perp <= 6.8) || Math.hypot(rx, rz) <= 11.5) {
+                if (opp.shield > 0) opp.shield = 0;
+                this.applyDamage(f, opp, dmg, sk.stun, sk.knockback, true, '🟣 HƯ THỨC: TỬ TOÀN BẢN ĐỒ!');
               }
             }
           }
@@ -1441,16 +1448,61 @@ export class CombatEngine3D {
       if (opp && canHit && Math.hypot(opp.x - fxPos.x, opp.z - fxPos.z) <= 5.6) {
         this.applyDamage(f, opp, dmg, sk.stun, sk.knockback, true, '⏳ CẮT KHÔNG GIAN!');
       }
-    } else if (sk.type === 'gojo_blue') {
-      // GOJO U: LAPSE BLUE — Gravity Orb pulls enemy inward & crushes!
-      const tx = opp ? opp.x : f.x + dirX * 8.5; const tz = opp ? opp.z : f.z + dirZ * 8.5;
-      const d = Math.hypot(tx - f.x, tz - f.z); const ratio = d > sk.range ? sk.range / d : 1;
-      const fxPos = new THREE.Vector3(f.x + (tx - f.x) * ratio, 0, f.z + (tz - f.z) * ratio);
-      this.vfx.spawnGojoBlue(fxPos, sk.radius || 5.8, 2.3);
-      this.activeDomains.push({ kind: 'black_hole', owner: f, target: opp, pos: fxPos.clone(), radius: sk.radius || 5.8, timer: 2.2, dmgBurst: Math.round(dmg * 0.60) });
-      if (opp && canHit && Math.hypot(opp.x - fxPos.x, opp.z - fxPos.z) <= (sk.radius || 5.8) + 0.6) {
-        this.applyDamage(f, opp, Math.round(dmg * 0.56), sk.stun, 0, true, '🔵 THUẬT THỨC: THƯƠNG!');
+    } else if (sk.type === 'gojo_blue_blitz' || sk.type === 'gojo_blue') {
+      // GOJO NEW U SKILL: SPATIAL TELEPORT 3-ANGLE BLITZ -> EXPLOSIVE BLACK FLASH FINISHER (HẮC THIỂM!)
+      f.dodgeIframes = Math.max(f.dodgeIframes, 0.65);
+      f.actionLock = 0.64;
+      const anchor = opp ? new THREE.Vector3(opp.x, 0, opp.z) : new THREE.Vector3(f.x + dirX * 7.0, 0, f.z + dirZ * 7.0);
+      const angles = [0, Math.PI * 0.62, -Math.PI * 0.68];
+      const hitDmg = Math.round(dmg * 0.22);
+
+      // 3 High-Speed Spatial Teleport Strikes from 3 different angles around enemy!
+      for (let k = 0; k < 3; k++) {
+        f.pendingEvents.push({
+          time: k * 0.16,
+          fired: false,
+          fn: () => {
+            if (f.hp <= 0) return;
+            const curOpp = opp ? new THREE.Vector3(opp.x, 0, opp.z) : anchor;
+            const prevP = new THREE.Vector3(f.x, f.y, f.z);
+            const ang = f.yaw + angles[k];
+            let nx = curOpp.x + Math.sin(ang) * 2.25;
+            let nz = curOpp.z + Math.cos(ang) * 2.25;
+            const dc = Math.hypot(nx, nz);
+            if (dc > PLAY_LIMIT) { nx *= PLAY_LIMIT / dc; nz *= PLAY_LIMIT / dc; }
+            f.x = nx; f.z = nz;
+            this.faceTarget(f, opp);
+            f.anim = k === 1 ? 'strike2' : 'teleport_cast'; f.animTime = 0; f.animDuration = 0.22;
+            this.vfx.spawnAfterimageFlash(prevP, new THREE.Vector3(f.x, f.y, f.z), 'plasma');
+            this.vfx.spawnKiPalmBurst(new THREE.Vector3(f.x, f.y, f.z), f.yaw, k);
+            this.sfx.playSlash(k, 'gauntlets');
+            if (opp && canHit && Math.hypot(opp.x - f.x, opp.z - f.z) <= 4.6) {
+              this.applyDamage(f, opp, hitDmg, 0.24, 0.4, false, `🔵 THUẤN DI ${k + 1}/3`, true);
+            }
+          }
+        });
       }
+
+      // Finisher (0.50s): Explosive JJK BLACK FLASH (HẮC THIỂM!) Punch!
+      f.pendingEvents.push({
+        time: 0.50,
+        fired: false,
+        fn: () => {
+          if (f.hp <= 0) return;
+          this.faceTarget(f, opp);
+          f.anim = 'strike4'; f.animTime = 0.22; f.animDuration = 0.36;
+          const hitPos = opp ? new THREE.Vector3(opp.x, opp.y, opp.z) : new THREE.Vector3(f.x + Math.sin(f.yaw) * 2.4, 0, f.z + Math.cos(f.yaw) * 2.4);
+          this.vfx.spawnBlackFlashImpact(hitPos);
+          this.sfx.playParry();
+          this.camShake = 0.62;
+          this.hitstopTimer = 0.08;
+          if (this.cb.onSlashFlash) this.cb.onSlashFlash('#ff1a3c');
+          if (opp && canHit && Math.hypot(opp.x - f.x, opp.z - f.z) <= 5.8) {
+            opp.vy = 8.5; opp.grounded = false;
+            this.applyDamage(f, opp, Math.round(dmg * 0.52), sk.stun, sk.knockback, true, '⚡ HẮC THIỂM!');
+          }
+        }
+      });
     } else if (sk.type === 'gojo_red') {
       // GOJO I: REVERSAL RED — Blazing Crimson Repulsion Wave blows enemy far back & shatters shields!
       this.vfx.spawnGojoRed(new THREE.Vector3(f.x, f.y, f.z), f.yaw, 16.5);
@@ -1657,7 +1709,7 @@ export class CombatEngine3D {
         else if (msg.kind === 'burst_spirit_bomb') this.vfx.spawnSpiritBomb(new THREE.Vector3(msg.x, msg.y || 0, msg.z), tgt, 0.72, 1.48);
         else if (msg.kind === 'burst_perfect_susanoo') this.vfx.spawnSusanooAwakenBurst(new THREE.Vector3(msg.x, msg.y || 0, msg.z), msg.yaw || 0);
         else if (msg.kind === 'burst_supernova') this.vfx.spawnSupernova(tgt);
-        else if (msg.kind === 'burst_gojo_purple') this.vfx.spawnGojoHollowPurple(new THREE.Vector3(msg.x, msg.y || 0, msg.z), msg.yaw || 0, 0.78, 1.15);
+        else if (msg.kind === 'burst_gojo_purple') this.vfx.spawnGojoHollowPurple(new THREE.Vector3(msg.x, msg.y || 0, msg.z), msg.yaw || 0, 0.72, 1.65);
         else this.vfx.spawnSkyHighCircleSlam(tgt, 0.72);
         this.sfx.playBurst(); this.camShake = 0.50;
         break;

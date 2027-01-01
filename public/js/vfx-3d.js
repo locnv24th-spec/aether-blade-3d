@@ -2167,46 +2167,95 @@ export class VfxManager3D {
     });
   }
 
-  // GOJO ULTIMATE (R): INFINITE VOID COSMIC SKY + BLUE & RED FUSION -> 9-METER HOLLOW PURPLE ERASURE SPHERE!
-  spawnGojoHollowPurple(originPos, yaw, fuseDelay = 0.78, travelDur = 1.15) {
+  // GOJO NEW U SKILL: JJK BLACK FLASH (HẮC THIỂM!) — Jagged Pitch-Black & Blazing Crimson Lightning Impact Explosion!
+  spawnBlackFlashImpact(pos) {
+    const grp = new THREE.Group();
+    grp.position.set(pos.x, pos.y + 1.35, pos.z);
+    const blackMat = new THREE.MeshBasicMaterial({ color: 0x050208, transparent: true, opacity: 0.98, side: THREE.DoubleSide, depthWrite: false });
+    const redMat = new THREE.MeshBasicMaterial({ color: 0xff1638, transparent: true, opacity: 0.96, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+    const whiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.98, blending: THREE.AdditiveBlending, depthWrite: false });
+
+    const coreBlack = new THREE.Mesh(new THREE.OctahedronGeometry(0.92, 1), blackMat);
+    const coreRed = new THREE.Mesh(new THREE.OctahedronGeometry(1.18, 1), redMat);
+    const ringRed = new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.14, 6, 24), redMat);
+    const ringWhite = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.06, 6, 24), whiteMat);
+    grp.add(coreRed, coreBlack, ringRed, ringWhite);
+
+    // 10 Jagged Black-Red Lightning Spikes exploding radially like JJK Black Flash!
+    const bolts = [];
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
+      const bBlack = new THREE.Mesh(new THREE.ConeGeometry(0.20, 4.6, 4), blackMat);
+      const bRed = new THREE.Mesh(new THREE.ConeGeometry(0.32, 5.1, 4), redMat);
+      const sub = new THREE.Group();
+      sub.rotation.z = a;
+      sub.rotation.x = (Math.random() - 0.5) * 0.9;
+      bBlack.position.y = 2.4; bRed.position.y = 2.55;
+      sub.add(bRed, bBlack);
+      grp.add(sub);
+      bolts.push(sub);
+    }
+
+    this.flashLight(grp.position, 0xff1a3c, 22.0, 0.42);
+    this.spawnPlungeShockwave(new THREE.Vector3(pos.x, 0.08, pos.z), 'blood', 7.2);
+    this.addEffect(grp, 0.58, (p, dt) => {
+      const sc = 0.55 + easeOutQuad(p) * 2.1;
+      ringRed.scale.setScalar(sc); ringWhite.scale.setScalar(sc * 0.9);
+      ringRed.rotation.x += dt * 9; ringWhite.rotation.y -= dt * 11;
+      for (const b of bolts) b.scale.set(1 - p * 0.4, 0.6 + p * 1.1, 1 - p * 0.4);
+      const fade = p < 0.4 ? 1.0 : (1 - (p - 0.4) / 0.6);
+      blackMat.opacity = fade * 0.98; redMat.opacity = fade * 0.96; whiteMat.opacity = fade * 0.98;
+    });
+  }
+
+  // GOJO ULTIMATE (R) UPGRADED: FULL-MAP 65-METER HOLLOW PURPLE ERASURE SPHERE (HITS ANYWHERE ON THE MAP!)
+  spawnGojoHollowPurple(originPos, yaw, fuseDelay = 0.72, travelDur = 1.65) {
     const grp = new THREE.Group();
     const dx = Math.sin(yaw); const dz = Math.cos(yaw);
-    const startP = new THREE.Vector3(originPos.x + dx * 2.6, originPos.y + 3.4, originPos.z + dz * 2.6);
-    const endP = new THREE.Vector3(originPos.x + dx * 24.0, originPos.y + 3.4, originPos.z + dz * 24.0);
+    const startP = new THREE.Vector3(originPos.x + dx * 2.8, originPos.y + 3.6, originPos.z + dz * 2.8);
+    // Flies a colossal 65 METERS — crosses the ENTIRE arena edge-to-edge from any position!
+    const endP = new THREE.Vector3(originPos.x + dx * 65.0, originPos.y + 3.6, originPos.z + dz * 65.0);
 
-    // Blue & Red Orbs spiraling toward each other to fuse into Hollow Purple!
-    const blueOrb = new THREE.Mesh(new THREE.SphereGeometry(1.65, 16, 12), new THREE.MeshBasicMaterial({ color: 0x1e9eff, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false }));
-    const redOrb = new THREE.Mesh(new THREE.SphereGeometry(1.65, 16, 12), new THREE.MeshBasicMaterial({ color: 0xff2248, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false }));
+    const blueOrb = new THREE.Mesh(new THREE.SphereGeometry(1.75, 16, 12), new THREE.MeshBasicMaterial({ color: 0x1e9eff, transparent: true, opacity: 0.94, blending: THREE.AdditiveBlending, depthWrite: false }));
+    const redOrb = new THREE.Mesh(new THREE.SphereGeometry(1.75, 16, 12), new THREE.MeshBasicMaterial({ color: 0xff2248, transparent: true, opacity: 0.94, blending: THREE.AdditiveBlending, depthWrite: false }));
     grp.add(blueOrb, redOrb);
 
-    // Colossal 9-Meter Hollow Purple Erasure Sphere!
+    // Colossal 10-Meter Hollow Purple Erasure Sphere + Blazing Full-Map Beam Corridor!
     const purpGrp = new THREE.Group();
     purpGrp.position.copy(startP);
     const pCoreMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false });
     const pMidMat = new THREE.MeshBasicMaterial({ color: 0x9b2bff, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false });
     const pWireMat = new THREE.MeshBasicMaterial({ color: 0xdf9cff, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, wireframe: true, depthWrite: false });
-    const pCore = new THREE.Mesh(new THREE.SphereGeometry(2.6, 20, 16), pCoreMat);
-    const pMid = new THREE.Mesh(new THREE.SphereGeometry(4.2, 20, 16), pMidMat);
-    const pWire = new THREE.Mesh(new THREE.IcosahedronGeometry(4.8, 2), pWireMat);
-    const pRing = new THREE.Mesh(new THREE.TorusGeometry(5.3, 0.22, 8, 32), pMidMat);
+    const pCore = new THREE.Mesh(new THREE.SphereGeometry(3.0, 20, 16), pCoreMat);
+    const pMid = new THREE.Mesh(new THREE.SphereGeometry(4.8, 20, 16), pMidMat);
+    const pWire = new THREE.Mesh(new THREE.IcosahedronGeometry(5.4, 2), pWireMat);
+    const pRing = new THREE.Mesh(new THREE.TorusGeometry(6.0, 0.25, 8, 32), pMidMat);
     purpGrp.add(pMid, pCore, pWire, pRing);
     purpGrp.scale.setScalar(0.1);
     grp.add(purpGrp);
 
-    // Infinite Void White-Cyan Horizon Ring overhead!
-    this.spawnMagicCircle(originPos, 'infinity', 15.0, 2.3);
-    this.flashLight(startP, 0xb85cff, 20.0, 0.9);
+    // Full-Map Purple Ground Scorch Trail Stretching 65m Ahead!
+    const trailMat = new THREE.MeshBasicMaterial({ color: 0xa64dff, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+    const trailBeam = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 65.0), trailMat);
+    trailBeam.rotation.x = -Math.PI / 2;
+    trailBeam.rotation.z = -yaw;
+    trailBeam.position.set(originPos.x + dx * 33.5, 0.14, originPos.z + dz * 33.5);
+    grp.add(trailBeam);
+
+    this.spawnMagicCircle(originPos, 'infinity', 16.0, 2.5);
+    this.flashLight(startP, 0xb85cff, 24.0, 1.0);
 
     let fired = false;
-    const totalDur = fuseDelay + travelDur + 0.45;
+    let wakeAccum = 0;
+    const totalDur = fuseDelay + travelDur + 0.50;
     this.addEffect(grp, totalDur, (p, dt) => {
       const age = p * totalDur;
-      pWire.rotation.y += dt * 6.0; pWire.rotation.x += dt * 4.0; pRing.rotation.z += dt * 8.0;
+      pWire.rotation.y += dt * 7.5; pWire.rotation.x += dt * 4.5; pRing.rotation.z += dt * 9.5;
 
       if (age < fuseDelay) {
         const t = age / fuseDelay;
-        const sep = (1 - t) * 4.2;
-        const ang = t * Math.PI * 3.5;
+        const sep = (1 - t) * 4.4;
+        const ang = t * Math.PI * 3.8;
         const px = -dz, pz = dx;
         blueOrb.position.set(startP.x + px * Math.cos(ang) * sep, startP.y + Math.sin(ang) * sep * 0.45, startP.z + pz * Math.cos(ang) * sep);
         redOrb.position.set(startP.x - px * Math.cos(ang) * sep, startP.y - Math.sin(ang) * sep * 0.45, startP.z - pz * Math.cos(ang) * sep);
@@ -2215,14 +2264,21 @@ export class VfxManager3D {
         blueOrb.visible = false; redOrb.visible = false;
         if (!fired) {
           fired = true;
-          this.spawnPlungeShockwave(new THREE.Vector3(startP.x, 0.1, startP.z), 'infinity', 12.0);
-          this.flashLight(startP, 0xbf6bff, 24.0, 0.65);
+          this.spawnPlungeShockwave(new THREE.Vector3(startP.x, 0.1, startP.z), 'infinity', 14.0);
+          this.flashLight(startP, 0xbf6bff, 28.0, 0.85);
         }
         const flyT = Math.min(1, (age - fuseDelay) / travelDur);
         purpGrp.position.lerpVectors(startP, endP, flyT);
-        const fade = age < fuseDelay + travelDur ? 1.0 : Math.max(0, 1 - (age - fuseDelay - travelDur) / 0.45);
-        purpGrp.scale.setScalar((0.75 + Math.min(1, flyT * 4) * 0.35) * (0.4 + fade * 0.6));
-        pCoreMat.opacity = fade * 0.98; pMidMat.opacity = fade * 0.86; pWireMat.opacity = fade * 0.72;
+        // Periodic ground shockwaves tearing across the whole arena beneath Hollow Purple!
+        wakeAccum += dt;
+        if (flyT < 0.92 && wakeAccum >= 0.22) {
+          wakeAccum = 0;
+          this.spawnPlungeShockwave(new THREE.Vector3(purpGrp.position.x, 0.1, purpGrp.position.z), 'infinity', 7.2);
+        }
+        const fade = age < fuseDelay + travelDur ? 1.0 : Math.max(0, 1 - (age - fuseDelay - travelDur) / 0.50);
+        purpGrp.scale.setScalar((0.82 + Math.min(1, flyT * 4) * 0.34) * (0.4 + fade * 0.6));
+        pCoreMat.opacity = fade * 0.98; pMidMat.opacity = fade * 0.88; pWireMat.opacity = fade * 0.74;
+        trailMat.opacity = fade * 0.48;
       }
     });
   }
