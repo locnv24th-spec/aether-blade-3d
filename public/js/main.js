@@ -77,9 +77,11 @@ const engine = new CombatEngine3D($('game-canvas'), {
     if (mode !== 'dojo' && $('countdown-overlay')) {
       $('countdown-overlay').classList.remove('hidden');
       $('countdown-num').className = 'countdown-num';
-      $('countdown-num').textContent = '5';
-      $('countdown-sub').textContent = mode === 'online' ? '🌐 SOLO 1V1 ONLINE — CHUẨN BỊ!' : '⚔ CHUẨN BỊ SOLO!';
-      $('countdown-ready').textContent = 'Đang đồng bộ 2 tướng 3D sắc nét...';
+      $('countdown-num').textContent = mode === 'online' ? '⏳' : '3';
+      $('countdown-sub').textContent = mode === 'online' ? '🌐 ĐỒNG BỘ 2 MÁY SOLO ONLINE' : '⚔ CHUẨN BỊ SOLO!';
+      $('countdown-ready').textContent = mode === 'online'
+        ? 'Đang chờ cả 2 máy tải xong tướng để đếm ngược cùng lúc...'
+        : 'Đang đồng bộ 2 tướng 3D sắc nét...';
     } else if ($('countdown-overlay')) {
       $('countdown-overlay').classList.add('hidden');
     }
@@ -192,7 +194,7 @@ const engine = new CombatEngine3D($('game-canvas'), {
     $('btn-attack').classList.toggle('enhanced-mode', Boolean(eb));
     $('attack-label').textContent = p1.charging
       ? 'GỒNG...'
-      : (isAirPlunge ? 'BỔ KHÔNG' : (eb ? (eb.kind === 'gojo_blitz' ? `THỨC ${eb.stage + 1}` : 'CƯỜNG HÓA') : (p1.counterReady ? 'PHẢN KÍCH' : 'ĐÁNH')));
+      : (isAirPlunge ? 'BỔ KHÔNG' : (eb ? ((eb.kind === 'gojo_blitz' || eb.kind === 'toji_spear') ? `THỨC ${eb.stage + 1}` : 'CƯỜNG HÓA') : (p1.counterReady ? 'PHẢN KÍCH' : 'ĐÁNH')));
 
     const ebHud = $('enhanced-basic-hud');
     if (ebHud) {
@@ -239,7 +241,8 @@ const engine = new CombatEngine3D($('game-canvas'), {
         kuro: '⚔ HƯ KHÔNG KIẾM Ý', aurelia: '✨ VẠN KIẾM QUY TÔNG',
         atlas: '☄ NHAM ĐẾ CƯỜNG HÓA', nyx: '🌙 HUYẾT NGUYỆT CƯỜNG HÓA',
         solaris: '⚡ NGUYÊN KHÍ CƯỜNG HÓA', renji: '🟣 SUSANOO TOÀN CHÂN THỂ',
-        chronos: '🌌 THỜI KHÔNG CƯỜNG HÓA', gojo: '♾ VÔ HẠ HẠN · LỤC NHÃN'
+        chronos: '🌌 THỜI KHÔNG CƯỜNG HÓA', gojo: '♾ VÔ HẠ HẠN · LỤC NHÃN',
+        toji: '🗡 THIÊN DỮ CHÚ PHƯỢC'
       };
       awakeEl.textContent = `✦ ${empMap[p1.heroId] || 'CƯỜNG HÓA'} ${p1.awakeTimer.toFixed(1)}s`;
     } else {
@@ -519,6 +522,16 @@ function connectWebSocket() {
           mapId: msg.mapId
         });
         break;
+      case 'countdown_go':
+        if ($('countdown-sub')) $('countdown-sub').textContent = msg.round > 1 ? `🏆 BO3 · HIỆP ${msg.round}` : '⚔ CẢ 2 MÁY ĐÃ ĐỒNG BỘ!';
+        engine.startSyncedCountdown(msg.durationMs || 3500);
+        break;
+      case 'round_next': {
+        const isP1 = engine.localSide === 'p1';
+        const wins = { p1: isP1 ? msg.p1Wins : msg.p2Wins, p2: isP1 ? msg.p2Wins : msg.p1Wins };
+        engine.startNextRound(msg.round, wins);
+        break;
+      }
       case 'rematch_request':
         showToast(`⚔ ${msg.fromName} muốn tái đấu! Bấm "Tái Đấu Online" để bắt đầu.`, 'cyan');
         break;
@@ -530,7 +543,9 @@ function connectWebSocket() {
             oppHeroId: onlineOpponent.heroId,
             selfName: playerName,
             oppName: onlineOpponent.name,
-            localSide: engine.localSide
+            localSide: engine.localSide,
+            bo: msg.bo || engine.bo || 1,
+            mapId: msg.mapId || engine.mapId
           });
         }
         break;

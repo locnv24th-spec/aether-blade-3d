@@ -21,7 +21,8 @@ const MODEL_PATHS = {
   solaris: 'models/solaris.vrm?v=12',
   renji: 'models/renji.vrm?v=10',
   chronos: 'models/chronos.vrm?v=10',
-  gojo: 'models/raijin.vrm?v=16'
+  gojo: 'models/raijin.vrm?v=16',
+  toji: 'models/raijin.vrm?v=17'
 };
 
 // ---------- High-Speed Persistent Cache API + In-Memory VRM Buffer Loader (Eliminates Online Model Load Failures!) ----------
@@ -227,6 +228,24 @@ function recolorVrmTexture(srcTex, mode) {
       d[i]     = Math.min(255, Math.round(198 + t * 52));
       d[i + 1] = Math.min(255, Math.round(154 + t * 57));
       d[i + 2] = Math.min(255, Math.round(132 + t * 54));
+    } else if (mode === 'jet_black_hair') {
+      const t = Math.pow(lum, 0.72);
+      d[i]     = Math.round(14 + t * 34);
+      d[i + 1] = Math.round(16 + t * 38);
+      d[i + 2] = Math.round(24 + t * 48);
+    } else if (mode === 'toji_eyes') {
+      if (lum > 0.84) { d[i] = 232; d[i + 1] = 248; d[i + 2] = 245; }
+      else {
+        const t = Math.pow(lum, 0.8);
+        d[i]     = Math.round(14 + t * 32);
+        d[i + 1] = Math.round(32 + t * 56);
+        d[i + 2] = Math.round(30 + t * 48);
+      }
+    } else if (mode === 'toji_face_skin') {
+      const t = Math.pow(lum, 0.85);
+      d[i]     = Math.min(255, Math.round(196 + t * 52));
+      d[i + 1] = Math.min(255, Math.round(150 + t * 55));
+      d[i + 2] = Math.min(255, Math.round(128 + t * 52));
     } else if (mode === 'six_eyes') {
       // Piercing glowing Gojo Six-Eyes sky-blue iris preserving real pupil & anime sparkle highlights!
       if (lum < 0.18) {
@@ -475,8 +494,9 @@ function bakeShinjukuGojoMultiPrimTexture(primList, srcTex, role, skinRGB) {
   return out;
 }
 
-// Cache baked Gojo textures in memory so switching heroes / entering matches takes 0ms!
+// Cache baked Gojo & Toji textures in memory so switching heroes / entering matches takes 0ms!
 const GOJO_BAKED_CACHE = { body_skin: null, bottoms: null, shoes: null };
+const TOJI_BAKED_CACHE = { body_skin: null, bottoms: null, shoes: null };
 
 // ---------- NUCLEAR 20x FPS OPTIMIZER: COLLAPSE MULTI-GROUP + SPLIT SAME-MATERIAL SKINNED MESHES (114 HAIR LOCKS -> 1 DRAW CALL!) ----------
 function mergeSameMaterialSkinnedMeshes(vrmScene) {
@@ -612,12 +632,12 @@ function mergeSameMaterialSkinnedMeshes(vrmScene) {
   }
 }
 
-function sculptShinjukuGojoMesh(loadedVrm) {
-  const skinRGB = sampleVrmSkinRGB();
+function sculptShinjukuGojoMesh(loadedVrm, isToji = false) {
+  const skinRGB = isToji ? [242, 200, 176] : sampleVrmSkinRGB();
+  const cacheObj = isToji ? TOJI_BAKED_CACHE : GOJO_BAKED_CACHE;
   const bodySkinPrims = [];
   const bodySkinMats = new Set();
 
-  // Pass 1: Collect all Body_00_SKIN primitives so we bake ONE seamless texture across torso, arms, hands, feet & ankles!
   loadedVrm.scene.traverse((obj) => {
     if (!obj.isMesh || !obj.geometry || !obj.geometry.attributes.position) return;
     const geo = obj.geometry;
@@ -640,13 +660,13 @@ function sculptShinjukuGojoMesh(loadedVrm) {
 
   if (bodySkinPrims.length > 0) {
     const firstMat = [...bodySkinMats][0];
-    const bodyTex = GOJO_BAKED_CACHE.body_skin || (GOJO_BAKED_CACHE.body_skin = bakeShinjukuGojoMultiPrimTexture(bodySkinPrims, firstMat.map, 'body_skin', skinRGB));
+    const bodyTex = cacheObj.body_skin || (cacheObj.body_skin = bakeShinjukuGojoMultiPrimTexture(bodySkinPrims, firstMat.map, 'body_skin', skinRGB));
     if (bodyTex) {
       for (const m of bodySkinMats) {
         m.map = bodyTex;
         if ('shadeMultiplyTexture' in m) m.shadeMultiplyTexture = bodyTex;
         if (m.color) m.color.setHex(0xffffff);
-        if (m.shadeColorFactor) m.shadeColorFactor.setHex(0xd4b6a4);
+        if (m.shadeColorFactor) m.shadeColorFactor.setHex(isToji ? 0xcba894 : 0xd4b6a4);
         m.needsUpdate = true;
       }
     }
@@ -694,34 +714,33 @@ function sculptShinjukuGojoMesh(loadedVrm) {
             const shBell = Math.exp(-Math.pow((y - 1.42) / 0.085, 2));
             const pecBell = z < 0.01 ? Math.exp(-Math.pow((y - 1.355) / 0.060, 2)) * Math.exp(-Math.pow((ax - 0.065) / 0.065, 2)) : 0;
             const waistBell = Math.exp(-Math.pow((y - 1.07) / 0.085, 2));
-            x *= (1.0 + shBell * 0.095 - waistBell * 0.045);
-            z *= (1.0 + shBell * 0.070 - waistBell * 0.055);
-            z -= pecBell * 0.016;
+            const bulk = isToji ? 1.42 : 1.0;
+            x *= (1.0 + shBell * 0.095 * bulk - waistBell * 0.048);
+            z *= (1.0 + shBell * 0.072 * bulk - waistBell * 0.055);
+            z -= pecBell * (isToji ? 0.022 : 0.016);
             if (y < 1.00) {
               const tuck = Math.min(1, (1.00 - y) / 0.06);
               x *= (1 - tuck * 0.06); z *= (1 - tuck * 0.06);
             }
           } else if (ax > 0.215 && ax <= 0.585 && y >= 1.24 && y <= 1.52) {
-            // Sculpt REAL 3D athletic muscular arms (deltoids -> thick biceps/triceps -> strong tapered forearms!)
             const armCy = 1.392;
             const armCz = -0.008;
             const dy = y - armCy;
             const dz = z - armCz;
+            const mBoost = isToji ? 1.04 : 1.0;
             let radScale = 1.0;
             if (ax <= 0.308) {
-              // Broad rounded athletic deltoids inside tight short sleeves
               const delBell = Math.sin(((ax - 0.215) / 0.093) * Math.PI);
-              radScale = 1.18 + delBell * 0.12;
+              radScale = (1.16 + delBell * 0.11) * mBoost;
             } else if (ax <= 0.445) {
-              // Defined thick muscular biceps & triceps!
               const biT = (ax - 0.308) / (0.445 - 0.308);
               const biBell = Math.sin(biT * Math.PI);
-              radScale = 1.16 + biBell * (dy > 0 ? 0.24 : 0.16);
+              radScale = (1.14 + biBell * (dy > 0 ? (isToji ? 0.18 : 0.22) : (isToji ? 0.12 : 0.15))) * mBoost;
             } else {
-              // Strong athletic forearms tapering smoothly to wrists (zero seam at hands!)
               const foT = (ax - 0.445) / (0.585 - 0.445);
-              const foBell = Math.sin(foT * Math.PI) * 0.18;
-              radScale = 1.16 * (1 - foT) + 1.00 * foT + foBell * (1 - foT * 0.5);
+              const foBell = Math.sin(foT * Math.PI) * (isToji ? 0.14 : 0.18);
+              const wristEnd = isToji ? 1.04 : 1.00;
+              radScale = (1.14 * (1 - foT) + wristEnd * foT + foBell * (1 - foT * 0.45)) * (1 + (mBoost - 1) * (1 - foT * 0.6));
             }
             y = armCy + dy * radScale;
             z = armCz + dz * radScale;
@@ -751,7 +770,7 @@ function sculptShinjukuGojoMesh(loadedVrm) {
 
       // 3. BOTTOMS: Sleek Straight-Wide Tapered Martial-Arts Trousers (ZERO rear calf balloon lump, smooth ankle gather!)
       else if (/Bottoms/i.test(mn)) {
-        const baked = GOJO_BAKED_CACHE.bottoms || (GOJO_BAKED_CACHE.bottoms = bakeShinjukuGojoMultiPrimTexture([{ geo, start: grp.start, count: grp.count }], mat.map, 'bottoms', skinRGB));
+        const baked = cacheObj.bottoms || (cacheObj.bottoms = bakeShinjukuGojoMultiPrimTexture([{ geo, start: grp.start, count: grp.count }], mat.map, 'bottoms', skinRGB));
         if (baked) {
           mat.map = baked;
           if ('shadeMultiplyTexture' in mat) mat.shadeMultiplyTexture = baked;
@@ -797,7 +816,7 @@ function sculptShinjukuGojoMesh(loadedVrm) {
 
       // 4. SHOES: Sleek Low-Cut Black Martial-Arts Flat Shoes + Thin White Sole!
       else if (/Shoes/i.test(mn)) {
-        const baked = GOJO_BAKED_CACHE.shoes || (GOJO_BAKED_CACHE.shoes = bakeShinjukuGojoMultiPrimTexture([{ geo, start: grp.start, count: grp.count }], mat.map, 'shoes', skinRGB));
+        const baked = cacheObj.shoes || (cacheObj.shoes = bakeShinjukuGojoMultiPrimTexture([{ geo, start: grp.start, count: grp.count }], mat.map, 'shoes', skinRGB));
         if (baked) {
           mat.map = baked;
           if ('shadeMultiplyTexture' in mat) mat.shadeMultiplyTexture = baked;
@@ -1074,6 +1093,23 @@ function buildWeapons(hero) {
     rightWeapon.userData.cursedOrb = redFireOrb;
     leftWeapon.add(blueFireOrb);
     leftWeapon.userData.cursedOrb = blueFireOrb;
+  } else if (hero.weaponType === 'toji_spear') {
+    // TOJI FUSHIGURO: Iconic 3D INVERTED SPEAR OF HEAVEN (Thiên Nghịch Mâu — Forked Twin-Prong Cursed Dagger + Pommel Ring!)
+    const steelMat = new THREE.MeshStandardMaterial({ color: 0xe2eaf5, metalness: 0.92, roughness: 0.16 });
+    const darkWrapMat = new THREE.MeshStandardMaterial({ color: 0x26121a, roughness: 0.72 });
+    const crimsonEdgeMat = new THREE.MeshBasicMaterial({ color: 0xff264a, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending });
+    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.022, 0.34, 8), darkWrapMat); handle.position.y = -0.02;
+    const pommelRing = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.011, 6, 16), steelMat); pommelRing.position.y = -0.23;
+    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.036, 0.034), steelMat); guard.position.y = 0.16;
+    const mainBlade = new THREE.Mesh(new THREE.ConeGeometry(0.064, 0.82, 4), steelMat);
+    mainBlade.scale.set(1.0, 1.0, 0.24); mainBlade.position.set(0.014, 0.56, 0);
+    const forkProng = new THREE.Mesh(new THREE.ConeGeometry(0.038, 0.36, 4), steelMat);
+    forkProng.scale.set(1.0, 1.0, 0.24); forkProng.position.set(-0.072, 0.44, 0); forkProng.rotation.z = 0.48;
+    const cursedEdge = new THREE.Mesh(new THREE.ConeGeometry(0.072, 0.86, 4), crimsonEdgeMat);
+    cursedEdge.scale.set(1.0, 1.0, 0.14); cursedEdge.position.set(0.014, 0.57, 0);
+    baseAnchor.position.set(0, 0.18, 0); tipAnchor.position.set(0, 1.02, 0);
+    rightWeapon.add(handle, pommelRing, guard, mainBlade, forkProng, cursedEdge, baseAnchor, tipAnchor);
+    rightWeapon.visible = false;
   } else if (hero.weaponType === 'kusanagi') {
     // RENJI (SASUKE): Sleek Straight Black-Lacquer Sword of Kusanagi with Chidori Lightning Edge!
     const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.020, 0.36, 8), metalMat); handle.position.y = -0.04;
@@ -1348,7 +1384,7 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
   let blinkTimer = 1.8 + Math.random() * 2.5;
   let springFrameToggle = 0;
 
-  const canAutoSheathe = hero.weaponType !== 'gauntlets' && hero.weaponType !== 'spiritswords' && hero.weaponType !== 'ki_orbs' && hero.weaponType !== 'astral_ring' && hero.weaponType !== 'infinity_orbs';
+  const canAutoSheathe = hero.weaponType !== 'gauntlets' && hero.weaponType !== 'spiritswords' && hero.weaponType !== 'ki_orbs' && hero.weaponType !== 'astral_ring' && hero.weaponType !== 'infinity_orbs' && hero.weaponType !== 'toji_spear';
 
   function attachWeapons(drawn) {
     if (!vrm) return;
@@ -1403,25 +1439,20 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
 
           VRMUtils.removeUnnecessaryVertices(gltf.scene);
           VRMUtils.combineSkeletons(gltf.scene);
-          // Sculpt Gojo's REAL bone-weighted SkinnedMesh bind vertices BEFORE rotateVRM0 (-Z = front)!
-          if (hero.id === 'gojo') {
-            sculptShinjukuGojoMesh(loadedVrm);
+          if (hero.id === 'gojo' || hero.id === 'toji') {
+            sculptShinjukuGojoMesh(loadedVrm, hero.id === 'toji');
           }
-          // Collapse 114+ split same-material SkinnedMesh hair/body primitives into 1 draw call per material!
           mergeSameMaterialSkinnedMeshes(loadedVrm.scene);
           VRMUtils.rotateVRM0(loadedVrm);
 
           const box = new THREE.Box3().setFromObject(loadedVrm.scene);
           const rawH = Math.max(0.5, box.max.y - box.min.y);
-          // Canon Tall 1.96m Adult JJK Gojo Satoru stature (1:8 adult male proportions!)
-          const targetH = hero.id === 'gojo' ? 1.96 : (isMale ? 1.84 : (hero.id === 'selene' ? 1.67 : 1.72));
+          const targetH = hero.id === 'gojo' ? 1.96 : (hero.id === 'toji' ? 1.93 : (isMale ? 1.84 : (hero.id === 'selene' ? 1.67 : 1.72)));
           const sc = targetH / rawH;
           loadedVrm.scene.scale.setScalar(sc);
           loadedVrm.scene.position.y = -box.min.y * sc;
 
-          // Performance: share 1 recolored texture per mode across all 114 Gojo hair locks (eliminates 113 redundant CanvasTextures!)
           const gojoTexShare = {};
-          // Crisp High-Clarity Anime Rendering + Authentic Adult JJK Gojo Satoru Styling
           loadedVrm.scene.traverse((obj) => {
             if (obj.isMesh) {
               obj.frustumCulled = false;
@@ -1432,7 +1463,8 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
                 if (!m) continue;
                 const mn = String(m.name || '');
 
-                if (hero.id === 'gojo') {
+                if (hero.id === 'gojo' || hero.id === 'toji') {
+                  const isToji = hero.id === 'toji';
                   const applyRecolor = (mode, shadeHex) => {
                     const key = `${mode}_${m.map ? m.map.uuid : 'none'}`;
                     const recolored = gojoTexShare[key] || (gojoTexShare[key] = recolorVrmTexture(m.map, mode));
@@ -1445,63 +1477,103 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
                     m.needsUpdate = true;
                   };
                   if (/Hair|FaceBrow|FaceEyelash/i.test(mn)) {
-                    applyRecolor('silver_hair', 0xc2cde0);
+                    applyRecolor(isToji ? 'jet_black_hair' : 'silver_hair', isToji ? 0x0c0e14 : 0xc2cde0);
                   } else if (/FaceEyeline/i.test(mn)) {
-                    if (m.color) m.color.setHex(0x1f2b42);
-                    if (m.shadeColorFactor) m.shadeColorFactor.setHex(0x121928);
+                    if (m.color) m.color.setHex(isToji ? 0x101318 : 0x1f2b42);
+                    if (m.shadeColorFactor) m.shadeColorFactor.setHex(0x0b0e14);
                     m.needsUpdate = true;
                   } else if (/Face_00_SKIN/i.test(mn)) {
-                    applyRecolor('warm_skin', 0xd6a68d);
+                    applyRecolor(isToji ? 'toji_face_skin' : 'warm_skin', isToji ? 0xcba08a : 0xd6a68d);
                   } else if (/EyeIris/i.test(mn)) {
-                    applyRecolor('six_eyes', 0x2692e8);
-                    if (m.emissive) { m.emissive.setHex(0x38d8ff); m.emissiveIntensity = 0.65; }
+                    applyRecolor(isToji ? 'toji_eyes' : 'six_eyes', isToji ? 0x122622 : 0x2692e8);
+                    if (!isToji && m.emissive) { m.emissive.setHex(0x38d8ff); m.emissiveIntensity = 0.65; }
                   } else if (/Tie|Accessory/i.test(mn)) {
                     m.transparent = true; m.opacity = 0; m.visible = false; m.needsUpdate = true;
                   }
                 }
 
-                // Cut MToon outline double-pass overhead on dense multi-lock hair meshes for huge FPS gain!
                 if (m.isMToonMaterial && /Hair/i.test(mn)) {
                   m.outlineWidthMode = 'none';
                   m.outlineWidthFactor = 0;
                 }
 
                 if (m.isMToonMaterial && m.parametricRimColorFactor) {
-                  const isDarkOrSkin = hero.id === 'gojo' && /Tops|Shoes|Tie|Accessory|SKIN|FACE/i.test(mn);
-                  m.parametricRimColorFactor.setHex(isDarkOrSkin ? 0x22324c : (hero.id === 'gojo' ? 0x70d8ff : el.glow));
-                  m.parametricRimFresnelPowerFactor = isDarkOrSkin ? 4.8 : 2.8;
-                  m.parametricRimLiftFactor = isDarkOrSkin ? 0.03 : 0.16;
+                  if (hero.id === 'toji') {
+                    // Clean glossy jet-black hair & neutral ash-grey pants with ZERO crimson tint!
+                    m.parametricRimColorFactor.setHex(0x1e2638);
+                    m.parametricRimFresnelPowerFactor = 5.2;
+                    m.parametricRimLiftFactor = 0.02;
+                  } else {
+                    const isDarkOrSkin = hero.id === 'gojo' && /Tops|Shoes|Tie|Accessory|SKIN|FACE/i.test(mn);
+                    m.parametricRimColorFactor.setHex(isDarkOrSkin ? 0x22324c : (hero.id === 'gojo' ? 0x70d8ff : el.glow));
+                    m.parametricRimFresnelPowerFactor = isDarkOrSkin ? 4.8 : 2.8;
+                    m.parametricRimLiftFactor = isDarkOrSkin ? 0.03 : 0.16;
+                  }
                 }
               }
             }
           });
 
-          // Attach Live-Physics-Animated Dark-Navy Obi Waist Bow + 2 Cloth Ribbon Tails on Gojo's Front-Right Waist!
-          if (hero.id === 'gojo') {
+          if (hero.id === 'gojo' || hero.id === 'toji') {
             const rawHips = loadedVrm.humanoid ? loadedVrm.humanoid.getRawBoneNode('hips') : null;
             if (rawHips) {
-              const obiMat = new THREE.MeshToonMaterial({ color: 0x1e2742 });
+              const obiMat = new THREE.MeshToonMaterial({ color: hero.id === 'toji' ? 0x272d3d : 0x1e2742 });
               const bowGrp = new THREE.Group();
-              // Mounted cleanly on the exact front surface of Gojo's raised Dark-Navy Obi Sash (ZERO z-clipping!)
-              bowGrp.position.set(0.032, 0.082, -0.128);
-              const knot = new THREE.Mesh(new THREE.BoxGeometry(0.040, 0.038, 0.028), obiMat);
+              bowGrp.position.set(hero.id === 'toji' ? 0.0 : 0.032, 0.082, -0.128);
+              const knot = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.040, 0.028), obiMat);
               const loopL = new THREE.Mesh(new THREE.TorusGeometry(0.024, 0.010, 6, 12), obiMat);
               loopL.position.set(-0.028, 0.004, -0.004); loopL.scale.set(1.2, 0.72, 0.55); loopL.rotation.z = 0.28;
               const loopR = loopL.clone(); loopR.position.x = 0.028; loopR.rotation.z = -0.28;
-              // Pivot each ribbon tail at the knot top so live gravity/cloth-physics sway bends naturally from the knot!
               const tailPivot1 = new THREE.Group();
               tailPivot1.position.set(-0.012, -0.014, -0.008);
-              const tail1 = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.138, 0.007), obiMat);
-              tail1.position.set(-0.006, -0.068, 0); tail1.rotation.z = -0.14;
+              const tail1 = new THREE.Mesh(new THREE.BoxGeometry(0.030, 0.145, 0.007), obiMat);
+              tail1.position.set(-0.008, -0.070, 0); tail1.rotation.z = -0.16;
               tailPivot1.add(tail1);
               const tailPivot2 = new THREE.Group();
-              tailPivot2.position.set(0.016, -0.012, -0.008);
-              const tail2 = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.128, 0.007), obiMat);
-              tail2.position.set(0.024, -0.060, 0); tail2.rotation.z = 0.36;
+              tailPivot2.position.set(0.014, -0.012, -0.008);
+              const tail2 = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.140, 0.007), obiMat);
+              tail2.position.set(0.016, -0.068, 0); tail2.rotation.z = hero.id === 'toji' ? 0.18 : 0.36;
               tailPivot2.add(tail2);
               bowGrp.add(knot, loopL, loopR, tailPivot1, tailPivot2);
               rawHips.add(bowGrp);
               root.userData.gojoObiTails = [tailPivot1, tailPivot2];
+            }
+
+            // TOJI'S ICONIC INVENTORY CURSE SPIRIT (Chú Linh Kho Vũ Khí coiled cleanly over left shoulder & upper chest!)
+            if (hero.id === 'toji') {
+              const rawChest = loadedVrm.humanoid ? (loadedVrm.humanoid.getRawBoneNode('upperChest') || loadedVrm.humanoid.getRawBoneNode('chest')) : null;
+              if (rawChest) {
+                const curseGrp = new THREE.Group();
+                const curseMat = new THREE.MeshToonMaterial({ color: 0x726180 });
+                const curseBelly = new THREE.MeshToonMaterial({ color: 0x9785a4 });
+                const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffeef2 });
+                const segPts = [
+                  [-0.145, 0.135, -0.095, 0.056],
+                  [-0.165, 0.155, -0.040, 0.054],
+                  [-0.172, 0.168,  0.015, 0.052],
+                  [-0.158, 0.166,  0.072, 0.050],
+                  [-0.118, 0.148,  0.115, 0.048],
+                  [-0.060, 0.120,  0.136, 0.046],
+                  [ 0.005, 0.092,  0.140, 0.045],
+                  [ 0.068, 0.064,  0.132, 0.043],
+                  [ 0.122, 0.040,  0.105, 0.040],
+                  [ 0.152, 0.025,  0.052, 0.036],
+                  [ 0.145, 0.018, -0.005, 0.031]
+                ];
+                const sphGeo = new THREE.SphereGeometry(1, 10, 8);
+                segPts.forEach(([sx, sy, sz, sr], idx) => {
+                  const seg = new THREE.Mesh(sphGeo, idx % 2 === 0 ? curseMat : curseBelly);
+                  seg.position.set(sx, sy, sz);
+                  seg.scale.set(sr * 1.18, sr * 0.94, sr * 1.14);
+                  curseGrp.add(seg);
+                });
+                const cEyeL = new THREE.Mesh(new THREE.SphereGeometry(0.012, 6, 6), eyeMat);
+                cEyeL.position.set(-0.166, 0.148, -0.142);
+                const cEyeR = cEyeL.clone(); cEyeR.position.set(-0.126, 0.148, -0.142);
+                curseGrp.add(cEyeL, cEyeR);
+                rawChest.add(curseGrp);
+                root.userData.inventoryCurse = curseGrp;
+              }
             }
           }
 
@@ -1522,8 +1594,7 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
             if (node) bones[n] = node;
           }
           if (bones.hips) hipsBaseY = bones.hips.position.y;
-          // True 1:8 Adult JJK Gojo Proportions (refined slightly smaller head relative to tall 1.96m lean athletic frame!)
-          if (hero.id === 'gojo') {
+          if (hero.id === 'gojo' || hero.id === 'toji') {
             const rawHead = h.getRawBoneNode('head');
             if (rawHead) rawHead.scale.set(0.89, 0.92, 0.90);
           }
@@ -1635,6 +1706,12 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
         tRShZ = 0.10; tRArmX = 0.06; tRArmY = -0.44; tRArmZ = -0.90; tRElbowY = 0.38; tRHandZ = -0.12;
         tWRX = -Math.PI * 0.44; tWRY = -0.14; tWRZ = -Math.PI * 0.46;
         tLShZ = -0.08; tLArmX = -0.08; tLArmY = -0.44; tLArmZ = 0.94; tLElbowY = -0.92; tLHandZ = -0.22;
+      } else if (wType === 'toji_spear') {
+        // TOJI FUSHIGURO: Broad Apex-Predator Power Stance — Grounded Muscular Frame, Natural Coiled Elbows & Fists Ready!
+        tHipsY = -0.032 + b * 0.012; tSpineX = -0.03; tSpineY = 0.14; tChestY = 0.06; tHeadY = -0.16; tHeadX = 0.05;
+        tLLegZ = -0.10; tRLegZ = 0.10; tLLegX = 0.09; tLKneeX = -0.13; tRLegX = -0.07; tRKneeX = -0.11;
+        tRShZ = 0.04; tRArmX = -0.08; tRArmZ = -1.28; tRArmY = -0.16; tRElbowY = 0.72; tRHandZ = -0.08;
+        tLShZ = -0.04; tLArmX = -0.08; tLArmZ = 1.28; tLArmY = 0.16; tLElbowY = -0.72; tLHandZ = 0.08;
       } else if (wType === 'infinity_orbs') {
         // ADULT JJK GOJO SATORU: Iconic Confident Shinjuku Reference Stance!
         // Right elbow naturally down-front with forearm folded UP beside right shoulder/cheek (Compact RED Orb),
@@ -1832,11 +1909,20 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
       if (blinkTimer <= 0) { if (blinkTimer > -0.14) blinkVal = 1.0; else blinkTimer = 2.4 + Math.random() * 2.8; }
       const isFierce = anim === 'burst' || anim.startsWith('skill') || anim === 'strike4';
       vrm.expressionManager.setValue('blink', isFierce ? 0 : blinkVal);
-      if (hero.id === 'gojo') {
-        vrm.expressionManager.setValue('happy', isFierce ? 0.52 : 0.34);
-        vrm.expressionManager.setValue('angry', isFierce ? 0.25 : 0.0);
+      if (hero.id === 'gojo' || hero.id === 'toji') {
+        vrm.expressionManager.setValue('happy', isFierce ? 0.48 : 0.30);
+        vrm.expressionManager.setValue('angry', hero.id === 'toji' ? (isFierce ? 0.65 : 0.22) : (isFierce ? 0.25 : 0.0));
       } else {
         vrm.expressionManager.setValue('angry', isFierce ? 0.85 : 0.0);
+      }
+    }
+
+    // TOJI DYNAMIC CURSED TOOL DRAW: Bare muscular fists on Idle/Run/Hits 1-3, snaps out 3D Inverted Spear of Heaven on Hit 4 & Skills/Burst!
+    if (wType === 'toji_spear') {
+      const showSpear = anim === 'strike4' || anim.startsWith('skill') || anim === 'burst' || anim === 'charged_release' || anim === 'teleport_cast';
+      rightWeapon.visible = showSpear;
+      if (root.userData.inventoryCurse) {
+        root.userData.inventoryCurse.scale.setScalar(1.0 + Math.sin(time * 3.8) * 0.03);
       }
     }
 

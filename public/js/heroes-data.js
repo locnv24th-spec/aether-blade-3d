@@ -49,6 +49,10 @@ export const ELEMENTS = {
   infinity: {
     id: 'infinity', label: 'VÔ HẠN', hex: '#9f4dff', lightHex: '#a8e6ff', darkHex: '#150830',
     color: 0x8b3dff, glow: 0x70d8ff, skyTop: 0x050214, skyMid: 0x2a1466, skyHorizon: 0x6ecbff
+  },
+  cursed: {
+    id: 'cursed', label: 'THIÊN DỮ', hex: '#ff2442', lightHex: '#ff96a8', darkHex: '#21060c',
+    color: 0xe61c38, glow: 0xff4d6d, skyTop: 0x0c0308, skyMid: 0x450919, skyHorizon: 0xc92a48
   }
 };
 
@@ -330,10 +334,34 @@ export const HEROES = {
       { key: 'O', slot: 2, id: 'gojo_infinity', name: 'Vô Hạ Hạn (3s Bất Tử)', short: 'VÔ HẠN', desc: 'Bật Kết Giới Vô Hạ Hạn suốt 3 GIÂY KHÔNG THỂ DÍNH BẤT KỲ ĐÒN ĐÁNH / CHIÊU / NỘ NÀO + Khiên 18% & làm chậm 50% kẻ lại gần!', cd: 16.0, energyGain: 19, dmgMult: 1.25, range: 6.2, radius: 6.2, castTime: 0.26, type: 'gojo_infinity', shieldPct: 0.18, stun: 0.38, knockback: 4.5 },
       { key: 'R', slot: 3, id: 'gojo_purple', name: 'Vô Lượng Không Xứ · Hư Thức Tử', short: 'HƯ THỨC TỬ', desc: 'Mở Lãnh Địa khóa địch rồi hợp nhất Thương + Hách bắn Quả Cầu Tím HƯ THỨC: TỬ 10m bay xuyên TOÀN BỘ BẢN ĐỒ (65m) hủy diệt bất kể khoảng cách!', cd: 23.0, energyCost: 100, dmgMult: 4.15, range: 75.0, radius: 12.0, castTime: 1.15, type: 'burst_gojo_purple', buffDuration: 9.0, stun: 1.20, knockback: 8.5 }
     ]
+  },
+
+  // ==================== HERO #13: TOJI FUSHIGURO (JUJUTSU KAISEN — HEAVENLY RESTRICTION!) ====================
+  toji: {
+    id: 'toji', name: 'Toji', title: 'Sát Thủ Chú Thuật Sư · Thiên Dữ', element: 'cursed', gender: 'male',
+    weaponType: 'toji_spear', weaponName: 'Thiên Nghịch Mâu & Vạn Lý Xích',
+    archetype: 'Sát Thủ Thể Thuật Siêu Tốc (JJK) · Cơ Động #1 · Xuyên Vô Hạ Hạn & Phá Khiên!',
+    description: 'Toji Fushiguro sở hữu Thiên Dữ Chú Phược tốc độ cao nhất đấu trường — đánh tay không siêu tốc 3 đòn đầu, rút Thiên Nghịch Mâu ở đòn 4 & kỹ năng để PHÁ KHIÊN và XUYÊN THẲNG VÔ HẠ HẠN của Gojo! Kèm Vạn Lý Xích kéo 16m, Quỷ Bộ tàng hình ám sát và Nộ 7 nhịp siêu thanh!',
+    stats: {
+      maxHp: 3740, atk: 212, moveSpeed: 9.0, jumpPower: 13.4, attackRange: 4.05, rangedBasic: false, lifesteal: 0.12,
+      comboCadence: [0.21, 0.22, 0.24, 0.32], comboMult: [0.78, 0.90, 1.04, 1.48]
+    },
+    palette: {
+      hair: 0x10131a, hairAccent: 0x262c3b, eyes: '#1e3d36', skin: 0xf6cfb8,
+      outfitPrimary: 0x14171f, outfitSecondary: 0x1e2433, shirt: 0x14171f, trim: 0xff3b5c, cape: 0x241d33,
+      weaponPrimary: 0xe6edf5, weaponGlow: 0xff2b4f
+    },
+    avatarTitle: 'Thiên Dữ Chú Phược · Hủy Diệt',
+    skills: [
+      { key: 'U', slot: 0, id: 'toji_spear_blitz', name: 'Thiên Nghịch Mâu · Quỷ Ảnh Trảm', short: 'QUỶ TRẢM', desc: 'Lướt siêu thanh rút Thiên Nghịch Mâu chém PHÁ KHIÊN & XUYÊN VÔ HẠ HẠN! Mở khóa 2 Đòn Đánh Thường Cường Hóa (Xé Khiên → Đoạt Mệnh) trong 4s!', cd: 7.0, energyGain: 21, dmgMult: 1.56, range: 11.5, dashDist: 9.8, castTime: 0.24, type: 'toji_spear_blitz', stun: 0.38, knockback: 2.0 },
+      { key: 'I', slot: 1, id: 'toji_chain_pull', name: 'Vạn Lý Xích · Xích Tỏa', short: 'VẠN LÝ XÍCH', desc: 'Phóng Thiên Nghịch Mâu gắn Vạn Lý Xích 16m xuyên địch (XUYÊN VÔ HẠ HẠN), làm choáng và kéo Toji lao thẳng áp sát chém cực mạnh!', cd: 9.0, energyGain: 22, dmgMult: 1.88, range: 16.5, castTime: 0.28, type: 'toji_chain_pull', stun: 0.62, knockback: -2.4 },
+      { key: 'O', slot: 2, id: 'toji_stealth_step', name: 'Thiên Dữ · Quỷ Bộ Ám Sát', short: 'QUỶ BỘ', desc: 'Biến mất hoàn toàn không dấu vết chú lực (Miễn sát thương 1.0s + Miễn choáng 2.0s + Tăng tốc), đòn đánh kế tiếp gây 155% Chí Mạng Ám Sát!', cd: 10.5, energyGain: 18, dmgMult: 1.20, range: 8.5, castTime: 0.20, type: 'toji_stealth_step', stun: 0.25, knockback: 1.5 },
+      { key: 'R', slot: 3, id: 'toji_rampage', name: 'Thiên Dữ Hủy Diệt · 7 Nhịp Siêu Thanh', short: 'HỦY DIỆT', desc: 'Tăng tốc vượt âm thanh biến mất trong 7 đường chém đỏ–đen xé nát đấu trường, XUYÊN VÔ HẠ HẠN & đập vỡ địa hình bằng Du Vân + Thiên Nghịch Mâu!', cd: 21.0, energyCost: 100, dmgMult: 3.78, range: 18.0, radius: 11.0, castTime: 1.05, type: 'burst_toji_rampage', buffDuration: 9.0, stun: 0.95, knockback: 6.2 }
+    ]
   }
 };
 
-export const HERO_LIST = ['kael', 'raijin', 'selene', 'sylph', 'kuro', 'aurelia', 'atlas', 'nyx', 'solaris', 'renji', 'chronos', 'gojo'];
+export const HERO_LIST = ['kael', 'raijin', 'selene', 'sylph', 'kuro', 'aurelia', 'atlas', 'nyx', 'solaris', 'renji', 'chronos', 'gojo', 'toji'];
 
 // 10-Floor AI Ascension Tower Challenge (Leo Tháp 3D!)
 export const TOWER_FLOORS = [

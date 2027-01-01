@@ -201,6 +201,11 @@ export function evaluateBurstPose(heroId, p, outPose) {
     outPose.spineX = -0.18 + snap * 0.42; outPose.headX = 0.18 - snap * 0.36;
     outPose.rArmZ = -0.58 + snap * 0.92; outPose.rArmY = 0.88 - snap * 1.52; outPose.rElbowY = 1.25 - snap * 1.05;
     outPose.lArmZ = 0.58 - snap * 0.92; outPose.lArmY = -0.88 + snap * 1.52; outPose.lElbowY = -1.25 + snap * 1.05;
+  } else if (heroId === 'toji') {
+    outPose.hipsY = -0.22 + snap * 0.14; outPose.spineX = -0.42; outPose.spineY = -0.96 + snap * 2.05;
+    outPose.lLegX = 0.86; outPose.lKneeX = -1.16; outPose.rLegX = -0.68; outPose.rKneeX = -0.48;
+    outPose.rArmZ = -0.52 + snap * 0.96; outPose.rArmY = -1.25 + snap * 2.65; outPose.rElbowY = 0.55 - snap * 0.45;
+    outPose.lArmZ = 0.68; outPose.lArmY = 0.58 - snap * 1.15; outPose.lElbowY = -0.92;
   } else if (heroId === 'raijin' || heroId === 'kuro') {
     outPose.hipsY = -0.26 + snap * 0.16; outPose.spineX = -0.38; outPose.spineY = -0.88 + snap * 1.85;
     outPose.lLegX = 0.82; outPose.lKneeX = -1.10; outPose.rLegX = -0.64; outPose.rKneeX = -0.48;
@@ -276,7 +281,7 @@ export function evaluateCombatClip(anim, wType, p, outPose) {
   }
   if (anim.startsWith('strike')) {
     const bank =
-      wType === 'infinity_orbs' ? GOJO_STRIKE_CLIPS :
+      (wType === 'infinity_orbs' || wType === 'toji_spear') ? GOJO_STRIKE_CLIPS :
       wType === 'ki_orbs' ? KI_MASTER_STRIKE_CLIPS :
       wType === 'gauntlets' ? BRAWLER_STRIKE_CLIPS :
       ((wType === 'bow' || wType === 'spiritswords' || wType === 'astral_ring') ? RANGED_STRIKE_CLIPS : MELEE_STRIKE_CLIPS);
@@ -338,7 +343,7 @@ export function evaluateRunCycle(time, speedRatio, turnLean, isMale, wType, weap
   outPose.rFootX = rDrive * -0.18 + rPush * 0.38;
 
   // Pure Sagittal X-Axis Arm Swing (Zero Sideways Flapping!)
-  if (!weaponDrawn || wType === 'gauntlets' || wType === 'spiritswords') {
+  if (!weaponDrawn || wType === 'gauntlets' || wType === 'spiritswords' || wType === 'toji_spear') {
     outPose.lArmZ = 1.28; outPose.lArmY = -0.08; outPose.lArmX = -s * 0.58; outPose.lElbowY = -0.96 - Math.max(0, -s) * 0.26; outPose.lHandZ = -0.08;
     outPose.rArmZ = -1.28; outPose.rArmY = 0.08; outPose.rArmX = s * 0.58; outPose.rElbowY = 0.96 + Math.max(0, s) * 0.26; outPose.rHandZ = 0.08;
   } else if (wType === 'dualblades') {

@@ -9,7 +9,7 @@ const { WebSocketServer } = require('ws');
 
 const PORT = parseInt(process.env.PORT || process.argv[2] || '5066', 10);
 const PUBLIC_DIR = path.join(__dirname, 'public');
-const VALID_HEROES = new Set(['kael', 'raijin', 'selene', 'sylph', 'kuro', 'aurelia', 'atlas', 'nyx', 'solaris', 'renji', 'chronos', 'gojo']);
+const VALID_HEROES = new Set(['kael', 'raijin', 'selene', 'sylph', 'kuro', 'aurelia', 'atlas', 'nyx', 'solaris', 'renji', 'chronos', 'gojo', 'toji']);
 
 function getPublicTunnelUrl() {
   try {
@@ -106,7 +106,7 @@ function genRoomCode() {
 function sendJson(ws, obj) {
   if (!ws || ws.readyState !== 1) return;
   try {
-    ws.send(JSON.stringify(obj));
+    ws.send(JSON.stringify(obj), { compress: false, binary: false });
   } catch (_) {}
 }
 
@@ -155,6 +155,25 @@ function leaveRoom(client, notifyReason) {
 
 const VALID_MAPS = new Set(['mondstadt', 'huanglong', 'moonlit', 'snowpeak', 'shibuya']);
 
+function triggerSyncedCountdown(room, durationMs = 3500) {
+  if (!room || room.countdownSent) return;
+  room.countdownSent = true;
+  if (room.readyTimer) { clearTimeout(room.readyTimer); room.readyTimer = null; }
+  const host = clients.get(room.hostId);
+  const guest = clients.get(room.guestId);
+  const payload = { type: 'countdown_go', durationMs, round: room.round || 1, p1Wins: room.p1Wins || 0, p2Wins: room.p2Wins || 0 };
+  if (host) sendJson(host.ws, payload);
+  if (guest) sendJson(guest.ws, payload);
+}
+
+function armRoomReadyHandshake(room, durationMs = 3500) {
+  room.readyClients = new Set();
+  room.countdownSent = false;
+  if (room.readyTimer) clearTimeout(room.readyTimer);
+  // Safety cap: if one phone takes >4.5s to load VRM, start synced countdown anyway so room never hangs
+  room.readyTimer = setTimeout(() => triggerSyncedCountdown(room, durationMs), 4500);
+}
+
 function startDuelRoom(host, guest, code, opts = {}) {
   removeFromQueue(host.id);
   removeFromQueue(guest.id);
@@ -174,13 +193,18 @@ function startDuelRoom(host, guest, code, opts = {}) {
     createdAt: Date.now(),
     startedAt: Date.now(),
     active: true,
-    rematchVotes: new Set()
+    rematchVotes: new Set(),
+    readyClients: new Set(),
+    countdownSent: false,
+    readyTimer: null
   };
   rooms.set(roomCode, room);
   host.roomCode = roomCode;
   host.side = 'p1';
   guest.roomCode = roomCode;
   guest.side = 'p2';
+
+  armRoomReadyHandshake(room, 3500);
 
   sendJson(host.ws, {
     type: 'match_start',
@@ -337,17 +361,37 @@ wss.on('connection', (ws, req) => {
 
   ws.on('message', (raw) => {
     client.lastPing = Date.now();
+    const str = raw.toString();
+    // Ultra-fast zero-overhead relay for compact 25Hz state packets ({ t: 's', ... })!
+    if (str.charCodeAt(0) === 123 && str.indexOf('"t":"s"') !== -1) {
+      const opp = getOpponent(client);
+      if (opp && opp.ws && opp.ws.readyState === 1) {
+        try { opp.ws.send(str, { compress: false, binary: false }); } catch (_) {}
+      }
+      return;
+    }
     let msg;
     try {
-      msg = JSON.parse(raw.toString());
+      msg = JSON.parse(str);
     } catch (_) {
       return;
     }
     if (!msg || typeof msg.type !== 'string') return;
+    if (msg.type === 'ping') {
+      sendJson(ws, { type: 'pong', t: msg.t || Date.now(), online: clients.size });
+      return;
+    }
 
     switch (msg.type) {
-      case 'ping': {
-        sendJson(ws, { type: 'pong', t: msg.t || Date.now(), online: clients.size });
+      case 'match_ready': {
+        if (!client.roomCode) break;
+        const room = rooms.get(client.roomCode);
+        if (!room || room.countdownSent) break;
+        if (!room.readyClients) room.readyClients = new Set();
+        room.readyClients.add(client.id);
+        if (room.readyClients.has(room.hostId) && room.readyClients.has(room.guestId)) {
+          triggerSyncedCountdown(room, room.round > 1 ? 3000 : 3500);
+        }
         break;
       }
 
@@ -452,15 +496,46 @@ wss.on('connection', (ws, req) => {
 
       case 'state':
       case 'fx':
+      case 'proj':
       case 'hit':
       case 'dodge':
       case 'burst':
-      case 'ko':
       case 'chat': {
         const opp = getOpponent(client);
         if (opp) {
           msg.from = client.id;
           sendJson(opp.ws, msg);
+        }
+        break;
+      }
+
+      case 'ko': {
+        const opp = getOpponent(client);
+        if (opp) {
+          msg.from = client.id;
+          sendJson(opp.ws, msg);
+        }
+        // Coordinate synced BO3 next-round countdown from server so both players unlock at the EXACT same ms!
+        if (client.roomCode) {
+          const room = rooms.get(client.roomCode);
+          if (room && room.bo === 3) {
+            if (client.side === 'p1') room.p2Wins = (room.p2Wins || 0) + 1;
+            else room.p1Wins = (room.p1Wins || 0) + 1;
+            if (room.p1Wins < 2 && room.p2Wins < 2) {
+              room.round = (room.round || 1) + 1;
+              setTimeout(() => {
+                if (!rooms.has(room.code)) return;
+                const h = clients.get(room.hostId);
+                const g = clients.get(room.guestId);
+                if (h && g) {
+                  armRoomReadyHandshake(room, 3000);
+                  const rPayload = { type: 'round_next', round: room.round, p1Wins: room.p1Wins, p2Wins: room.p2Wins };
+                  sendJson(h.ws, rPayload);
+                  sendJson(g.ws, rPayload);
+                }
+              }, 2200);
+            }
+          }
         }
         break;
       }
@@ -476,12 +551,14 @@ wss.on('connection', (ws, req) => {
         }
         if (room.rematchVotes.size >= 2 && opp) {
           room.rematchVotes.clear();
+          room.p1Wins = 0; room.p2Wins = 0; room.round = 1;
           const host = clients.get(room.hostId);
           const guest = clients.get(room.guestId);
           if (host && guest) {
+            armRoomReadyHandshake(room, 3500);
             const seed = Date.now();
-            sendJson(host.ws, { type: 'rematch_start', seed });
-            sendJson(guest.ws, { type: 'rematch_start', seed });
+            sendJson(host.ws, { type: 'rematch_start', seed, bo: room.bo, mapId: room.mapId });
+            sendJson(guest.ws, { type: 'rematch_start', seed, bo: room.bo, mapId: room.mapId });
           }
         }
         break;

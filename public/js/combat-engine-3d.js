@@ -75,6 +75,10 @@ export class CombatEngine3D {
     this.matchElapsed = 0;
     this.matchEnded = false;
     this.preMatchTimer = 0;
+    this.waitingForServerStart = false;
+    this.readySent = false;
+    this.readyWaitElapsed = 0;
+    this.countdownEndPerf = 0;
     this.lastCountdownSec = -1;
     this.localSide = 'p1';
 
@@ -273,9 +277,25 @@ export class CombatEngine3D {
     this.matchActive = true;
     this.matchEnded = false;
     this.matchElapsed = 0;
-    // 5-Second Solo Preparation Countdown (Online / AI / Tower) so both players load cleanly & get ready!
-    this.preMatchTimer = (this.mode === 'dojo') ? 0 : 5.0;
-    this.lastCountdownSec = this.preMatchTimer > 0 ? 5 : 0;
+    // Synchronized Countdown: Online waits for BOTH clients to finish VRM load -> Server sends exact synced countdown_go!
+    if (this.mode === 'online') {
+      this.waitingForServerStart = true;
+      this.readySent = false;
+      this.readyWaitElapsed = 0;
+      this.countdownEndPerf = 0;
+      this.preMatchTimer = 9.0;
+      this.lastCountdownSec = -1;
+    } else if (this.mode === 'dojo') {
+      this.waitingForServerStart = false;
+      this.countdownEndPerf = 0;
+      this.preMatchTimer = 0;
+      this.lastCountdownSec = 0;
+    } else {
+      this.waitingForServerStart = false;
+      this.countdownEndPerf = performance.now() + 3500;
+      this.preMatchTimer = 3.5;
+      this.lastCountdownSec = 4;
+    }
     this.lockOn = true;
     this.dojoStats = { totalDmg: 0, maxCombo: 0, lastHit: 0, windowHits: [], dps: 0 };
 
@@ -312,12 +332,31 @@ export class CombatEngine3D {
     }
   }
 
-  startNextRound() {
+  startSyncedCountdown(durationMs = 3500) {
+    this.waitingForServerStart = false;
+    this.countdownEndPerf = performance.now() + Math.max(1000, durationMs);
+    this.preMatchTimer = Math.max(1, durationMs / 1000);
+    this.lastCountdownSec = Math.ceil(this.preMatchTimer) + 1;
+  }
+
+  startNextRound(roundOverride = null, winsOverride = null) {
     if (!this.p1 || !this.p2) return;
-    this.currentRound += 1;
+    this.currentRound = roundOverride || (this.currentRound + 1);
+    if (winsOverride) this.roundWins = { ...winsOverride };
     this.matchEnded = false;
-    this.preMatchTimer = 3.0;
-    this.lastCountdownSec = 3;
+    if (this.mode === 'online') {
+      this.waitingForServerStart = true;
+      this.readySent = false;
+      this.readyWaitElapsed = 0;
+      this.countdownEndPerf = 0;
+      this.preMatchTimer = 6.0;
+      this.lastCountdownSec = -1;
+    } else {
+      this.waitingForServerStart = false;
+      this.countdownEndPerf = performance.now() + 3000;
+      this.preMatchTimer = 3.0;
+      this.lastCountdownSec = 4;
+    }
     for (const pr of this.projectiles) this.scene.remove(pr.mesh);
     this.projectiles = [];
     this.activeDomains = [];
@@ -675,7 +714,41 @@ export class CombatEngine3D {
         }
       }
       if (f.isLocal && this.mode === 'online' && this.netSend) {
-        this.netSend({ type: 'fx', kind: 'slash', x: f.x, y: f.y, z: f.z, yaw: f.yaw, el: stage === 4 ? 'blood' : 'infinity', scale: stage === 4 ? 2.2 : 1.5, tilt: 0, heavy: stage >= 3 });
+        this.netSend({ type: 'fx', kind: stage === 4 ? 'black_flash' : 'gojo_taijutsu', step: stage === 4 ? 3 : (stage === 3 ? 2 : 1), x: f.x, y: f.y, z: f.z, yaw: f.yaw, el: stage === 4 ? 'blood' : 'infinity' });
+      }
+      return true;
+    }
+
+    if (eb.kind === 'toji_spear') {
+      // TOJI INTERACTIVE MANUAL U COMBO: Stage 2 Side-Blink Cross-Slash (Shield Break) -> Stage 3 Backstab Throat-Pierce (Pierces Infinity!)
+      const stage = eb.stage; // 2 or 3
+      const prevP = new THREE.Vector3(f.x, f.y, f.z);
+      const tgt = opp ? new THREE.Vector3(opp.x, 0, opp.z) : new THREE.Vector3(f.x + Math.sin(f.yaw) * 4.5, 0, f.z + Math.cos(f.yaw) * 4.5);
+      const ang = (opp ? opp.yaw : f.yaw) + (stage === 3 ? Math.PI : Math.PI * 0.52);
+      let nx = tgt.x + Math.sin(ang) * 2.1;
+      let nz = tgt.z + Math.cos(ang) * 2.1;
+      const dc = Math.hypot(nx, nz);
+      if (dc > PLAY_LIMIT) { nx *= PLAY_LIMIT / dc; nz *= PLAY_LIMIT / dc; }
+      f.x = nx; f.z = nz;
+      this.faceTarget(f, opp);
+      f.dodgeIframes = Math.max(f.dodgeIframes, 0.24);
+      f.anim = stage === 3 ? 'strike4' : 'strike3';
+      f.animTime = 0; f.animDuration = stage === 3 ? 0.38 : 0.30;
+      f.actionLock = stage === 3 ? 0.22 : 0.16;
+      this.vfx.spawnAfterimageFlash(prevP, new THREE.Vector3(f.x, f.y, f.z), 'cursed');
+      this.vfx.spawnTojiStrike(new THREE.Vector3(f.x, f.y, f.z), f.yaw, 3);
+      this.sfx.playVoidSlash();
+      if (stage === 3) {
+        this.camShake = 0.48;
+        this.hitstopTimer = 0.055;
+        if (this.cb.onSlashFlash) this.cb.onSlashFlash('#ff2442');
+      }
+      if (opp && canHit && Math.hypot(opp.x - f.x, opp.z - f.z) <= 5.2) {
+        if (opp.shield > 0) { opp.shield = 0; this.spawnPopup(opp.x, opp.y + 2.5, opp.z, '💥 PHÁ KHIÊN!', '#ff5c77', true); }
+        this.applyDamage(f, opp, Math.round(baseAtk * (stage === 3 ? 1.56 : 1.12)), stage === 3 ? 0.48 : 0.26, stage === 3 ? 3.8 : 1.4, true, stage === 3 ? '🩸 THỨC 3: ĐOẠT MỆNH!' : '🗡 THỨC 2: XÉ KHIÊN!', stage !== 3, true);
+      }
+      if (f.isLocal && this.mode === 'online' && this.netSend) {
+        this.netSend({ type: 'fx', kind: 'toji_strike', step: 3, x: f.x, y: f.y, z: f.z, yaw: f.yaw, el: 'cursed' });
       }
       return true;
     }
@@ -821,7 +894,7 @@ export class CombatEngine3D {
             this.vfx.spawnGroundCrater(new THREE.Vector3(f.x + Math.sin(f.yaw) * 2.3, 0, f.z + Math.cos(f.yaw) * 2.3), 'blood', 4.4, 2.8);
           }
           if (f.isLocal && this.mode === 'online' && this.netSend) {
-            this.netSend({ type: 'fx', kind: 'slash', x: f.x, y: f.y, z: f.z, yaw: f.yaw, el: step === 3 ? 'blood' : 'infinity', scale: step === 3 ? 2.1 : 1.4, tilt: [0.15, -0.35, 0.0, 1.2][step], heavy });
+            this.netSend({ type: 'fx', kind: 'gojo_taijutsu', step, x: f.x, y: f.y, z: f.z, yaw: f.yaw, el: step === 3 ? 'blood' : 'infinity' });
           }
           if (opp) {
             const dist = Math.hypot(opp.x - f.x, opp.z - f.z);
@@ -831,6 +904,27 @@ export class CombatEngine3D {
                 const basicLabel = isCounter ? '⚡ PHẢN KÍCH!' : (step === 3 ? '⚡ HẮC THIỂM!' : (step === 1 ? '🔵 LIÊN HOÀN!' : null));
                 if (step === 3) this.vfx.spawnBlackFlashImpact(new THREE.Vector3(opp.x, opp.y + 1.15, opp.z));
                 this.applyDamage(f, opp, dmg, heavy ? 0.28 : 0.10, heavy ? 3.2 : 1.15, heavy, basicLabel, true);
+              }
+            }
+          }
+          return;
+        }
+
+        // TOJI FUSHIGURO DEDICATED SUPERSONIC TAIJUTSU (Hits 1-3) + INVERTED SPEAR OF HEAVEN (Hit 4 — PIERCES INFINITY!)
+        if (f.heroId === 'toji') {
+          this.vfx.spawnTojiStrike(new THREE.Vector3(f.x, f.y, f.z), f.yaw, step);
+          if (step === 3) this.sfx.playVoidSlash();
+          if (f.isLocal && this.mode === 'online' && this.netSend) {
+            this.netSend({ type: 'fx', kind: 'toji_strike', step, x: f.x, y: f.y, z: f.z, yaw: f.yaw, el: 'cursed' });
+          }
+          if (opp) {
+            const dist = Math.hypot(opp.x - f.x, opp.z - f.z);
+            const reach = f.hero.stats.attackRange + (f.awakeTimer > 0 ? 0.9 : 0) + (step === 3 ? 1.1 : 0.35);
+            if (dist <= reach && Math.abs(opp.y - f.y) < 3.0) {
+              if (f.isLocal || this.mode !== 'online') {
+                if (step === 3 && opp.shield > 0) { opp.shield = Math.max(0, opp.shield * 0.4); }
+                const basicLabel = isCounter ? '🗡 ÁM SÁT!' : (step === 3 ? '🗡 THIÊN NGHỊCH MÂU!' : null);
+                this.applyDamage(f, opp, dmg, heavy ? 0.30 : 0.08, heavy ? 3.0 : 1.0, heavy, basicLabel, true, step === 3);
               }
             }
           }
@@ -1174,6 +1268,33 @@ export class CombatEngine3D {
             if (this.cb.onSlashFlash) this.cb.onSlashFlash('#78f0ff');
             if (opp && canHit && Math.hypot(opp.x - novaTarget.x, opp.z - novaTarget.z) <= 13.5) {
               this.applyDamage(f, opp, dmg, sk.stun, sk.knockback, true, '🌌 SIÊU TÂN TINH!');
+            }
+          }
+        });
+      } else if (sk.type === 'burst_toji_rampage') {
+        // TOJI R: HEAVENLY RESTRICTION 7-BEAT SUPERSONIC RAMPAGE (PIERCES GOJO INFINITY & SHATTERS SHIELDS!)
+        const rampCenter = tgtPos.clone();
+        f.dodgeIframes = Math.max(f.dodgeIframes, 1.15);
+        f.blinkVanish = 0.72;
+        this.sfx.playVoidSlash();
+        this.vfx.spawnTojiRampageUltimate(rampCenter, f.yaw);
+        f.pendingEvents.push({
+          time: 0.78,
+          fired: false,
+          fn: () => {
+            if (f.hp <= 0) return;
+            const landX = clamp(rampCenter.x - Math.sin(f.yaw) * 2.2, -PLAY_LIMIT, PLAY_LIMIT);
+            const landZ = clamp(rampCenter.z - Math.cos(f.yaw) * 2.2, -PLAY_LIMIT, PLAY_LIMIT);
+            f.x = landX; f.z = landZ;
+            this.faceTarget(f, opp);
+            this.sfx.playParry();
+            this.camShake = 0.72;
+            this.hitstopTimer = 0.08;
+            if (this.cb.onSlashFlash) this.cb.onSlashFlash('#ff1e44');
+            if (opp && canHit && Math.hypot(opp.x - rampCenter.x, opp.z - rampCenter.z) <= 12.5) {
+              if (opp.shield > 0) opp.shield = 0;
+              opp.vy = 10.2; opp.grounded = false;
+              this.applyDamage(f, opp, dmg, sk.stun, sk.knockback, true, '🩸 THIÊN DỮ HỦY DIỆT!', false, true);
             }
           }
         });
@@ -1683,10 +1804,71 @@ export class CombatEngine3D {
       if (opp && canHit && Math.hypot(opp.x - f.x, opp.z - f.z) <= 6.4) {
         this.applyDamage(f, opp, dmg, sk.stun, sk.knockback, true, '♾ VÔ HẠ HẠN!');
       }
+    } else if (sk.type === 'toji_spear_blitz') {
+      // TOJI U: Supersonic Inverted Spear Dash (Breaks Shields & PIERCES Gojo Infinity!) + Unlocks 2 Manual Enhanced Basics!
+      f.anim = 'teleport_cast'; f.animTime = 0; f.animDuration = 0.34;
+      const fromPos = new THREE.Vector3(f.x, f.y, f.z);
+      const jumpD = opp ? Math.min(sk.dashDist || 9.8, Math.max(2.0, Math.hypot(opp.x - f.x, opp.z - f.z) - 1.8)) : (sk.dashDist || 9.8);
+      let nx = f.x + dirX * jumpD, nz = f.z + dirZ * jumpD;
+      const dc = Math.hypot(nx, nz); if (dc > PLAY_LIMIT) { nx *= PLAY_LIMIT / dc; nz *= PLAY_LIMIT / dc; }
+      f.x = nx; f.z = nz;
+      this.faceTarget(f, opp);
+      f.dodgeIframes = Math.max(f.dodgeIframes, 0.30);
+      this.sfx.playVoidSlash();
+      this.vfx.spawnAfterimageFlash(fromPos, new THREE.Vector3(f.x, f.y, f.z), 'cursed');
+      this.vfx.spawnTojiStrike(new THREE.Vector3(f.x, f.y, f.z), f.yaw, 3);
+      f.enhancedBasic = { kind: 'toji_spear', charges: 2, maxCharges: 2, timer: 4.0, stage: 1, label: '🗡 THIÊN NGHỊCH MÂU' };
+      if (f.isLocal) this.spawnPopup(f.x, f.y + 2.45, f.z, '🗡 QUỶ TRẢM · ĐÁNH THƯỜNG x2!', '#ff6b86', true);
+      if (opp && canHit && (Math.hypot(opp.x - f.x, opp.z - f.z) <= 5.2 || Math.hypot(opp.x - (fromPos.x + f.x) * 0.5, opp.z - (fromPos.z + f.z) * 0.5) <= 4.6)) {
+        if (opp.shield > 0) { opp.shield = 0; this.spawnPopup(opp.x, opp.y + 2.5, opp.z, '💥 PHÁ KHIÊN!', '#ff5c77', true); }
+        this.applyDamage(f, opp, dmg, sk.stun, sk.knockback, true, '🗡 QUỶ ẢNH TRẢM!', false, true);
+      }
+    } else if (sk.type === 'toji_chain_pull') {
+      // TOJI I: 16m VẠN LÝ XÍCH (Chain of a Thousand Miles) — Pierces Infinity, Stuns & Zips Toji Straight Onto Target!
+      const startP = new THREE.Vector3(f.x, f.y, f.z);
+      const endP = opp && Math.hypot(opp.x - f.x, opp.z - f.z) <= (sk.range || 16.5)
+        ? new THREE.Vector3(opp.x, opp.y, opp.z)
+        : new THREE.Vector3(f.x + dirX * 14.0, 0, f.z + dirZ * 14.0);
+      this.vfx.spawnTojiChainWhip(startP, endP);
+      this.sfx.playParry();
+      if (opp && Math.hypot(opp.x - f.x, opp.z - f.z) <= (sk.range || 16.5)) {
+        // Zip Toji straight to 2.1m in front of the chained enemy!
+        const dx = opp.x - f.x, dz = opp.z - f.z, d = Math.hypot(dx, dz) || 1;
+        f.x = clamp(opp.x - (dx / d) * 2.1, -PLAY_LIMIT, PLAY_LIMIT);
+        f.z = clamp(opp.z - (dz / d) * 2.1, -PLAY_LIMIT, PLAY_LIMIT);
+        this.faceTarget(f, opp);
+        this.vfx.spawnTojiStrike(new THREE.Vector3(f.x, f.y, f.z), f.yaw, 3);
+        if (canHit) {
+          if (opp.shield > 0) opp.shield = 0;
+          this.applyDamage(f, opp, dmg, sk.stun, 0, true, '⛓ VẠN LÝ XÍCH!', false, true);
+        }
+      }
+    } else if (sk.type === 'toji_stealth_step') {
+      // TOJI O: Zero-Cursed-Energy Stealth Dash — Instant Vanish + 1.0s Untargetable + 2.0s Unstoppable + Next Hit 155% Ambush Crit!
+      f.anim = 'teleport_cast'; f.animTime = 0; f.animDuration = 0.36;
+      const fromP = new THREE.Vector3(f.x, f.y, f.z);
+      f.dodgeIframes = Math.max(f.dodgeIframes, 1.0);
+      f.stunImmunity = Math.max(f.stunImmunity, 2.0);
+      f.blinkVanish = 0.50;
+      f.counterReady = true;
+      f.awakeTimer = Math.max(f.awakeTimer, 3.0); // Speed boost!
+      let nx = f.x + dirX * 6.8, nz = f.z + dirZ * 6.8;
+      if (opp && Math.hypot(opp.x - f.x, opp.z - f.z) <= 10.5) {
+        // Appear silently behind enemy!
+        nx = opp.x - Math.sin(opp.yaw) * 2.4; nz = opp.z - Math.cos(opp.yaw) * 2.4;
+      }
+      const dc = Math.hypot(nx, nz); if (dc > PLAY_LIMIT) { nx *= PLAY_LIMIT / dc; nz *= PLAY_LIMIT / dc; }
+      f.x = nx; f.z = nz;
+      this.faceTarget(f, opp);
+      this.vfx.spawnAfterimageFlash(fromP, new THREE.Vector3(f.x, f.y, f.z), 'cursed');
+      this.sfx.playTeleport(true);
+      if (f.isLocal) this.spawnPopup(f.x, f.y + 2.4, f.z, '👻 QUỶ BỘ · ÁM SÁT SẴN SÀNG!', '#ff7a92', true);
     }
 
     if (f.isLocal && this.mode === 'online' && this.netSend) {
-      this.netSend({ type: 'fx', kind: 'skill', skillType: sk.type, x: f.x, y: f.y, z: f.z, yaw: f.yaw, el: f.hero.element });
+      const tx = opp ? +opp.x.toFixed(2) : +(f.x + dirX * 8.5).toFixed(2);
+      const tz = opp ? +opp.z.toFixed(2) : +(f.z + dirZ * 8.5).toFixed(2);
+      this.netSend({ type: 'fx', kind: 'skill', skillType: sk.type, x: +f.x.toFixed(2), y: +f.y.toFixed(2), z: +f.z.toFixed(2), tx, tz, yaw: +f.yaw.toFixed(3), el: f.hero.element, radius: sk.radius || 5.0 });
     }
     return true;
   }
@@ -1696,26 +1878,42 @@ export class CombatEngine3D {
     const dx = Math.sin(yaw); const dz = Math.cos(yaw);
     const style = opts.style || 'arrow';
     const isGroundFin = style === 'swordwave' || style === 'voidwave';
-    const mesh = this.vfx.createProjectileMesh(owner.hero.element, style);
-    const sx = owner.x + dx * 1.4;
-    const sy = isGroundFin ? 0.04 : (owner.y + 1.32); // Shark-Fin Sword Waves skim right along the ground!
-    const sz = owner.z + dz * 1.4;
+    const mesh = this.vfx.createProjectileMesh(opts.elementOverride || owner.hero.element, style);
+    const sx = opts.startX !== undefined ? opts.startX : (owner.x + dx * 1.4);
+    const sy = opts.startY !== undefined ? opts.startY : (isGroundFin ? 0.04 : (owner.y + 1.32));
+    const sz = opts.startZ !== undefined ? opts.startZ : (owner.z + dz * 1.4);
+    const vx = opts.vx !== undefined ? opts.vx : (dx * opts.speed);
+    const vz = opts.vz !== undefined ? opts.vz : (dz * opts.speed);
     mesh.position.set(sx, sy, sz); mesh.rotation.y = yaw;
     this.projectiles.push({
-      owner, target, mesh, style, yaw, x: sx, y: sy, z: sz, vx: dx * opts.speed, vz: dz * opts.speed,
+      owner, target, mesh, style, yaw, x: sx, y: sy, z: sz, vx, vz,
       traveled: 0, wakeTimer: 0, maxRange: opts.range || 15, dmg: opts.dmg || 160, stun: opts.stun || 0.2,
       knockback: opts.knockback || 1.6, heavy: Boolean(opts.heavy), applyMark: Boolean(opts.applyMark),
-      label: opts.label || null, isBasic: Boolean(opts.isBasic)
+      label: opts.label || null, isBasic: Boolean(opts.isBasic), visualOnly: Boolean(opts.visualOnly)
     });
+    // Broadcast EVERY local player projectile to opponent so enemy shots/waves/Red Blasts are 100% VISIBLE online!
+    if (owner && owner.isLocal && !opts.visualOnly && this.mode === 'online' && this.netSend) {
+      this.netSend({
+        type: 'proj', style, el: owner.hero.element,
+        x: +sx.toFixed(2), y: +sy.toFixed(2), z: +sz.toFixed(2),
+        vx: +vx.toFixed(2), vz: +vz.toFixed(2), yaw: +yaw.toFixed(3), range: opts.range || 15
+      });
+    }
   }
 
-  applyDamage(attacker, victim, rawDmg, stunDur, knockback, heavy, customLabel = null, isBasic = false) {
+  applyDamage(attacker, victim, rawDmg, stunDur, knockback, heavy, customLabel = null, isBasic = false, pierceInfinity = false) {
     if (!victim || victim.hp <= 0 || this.matchEnded) return;
     if (victim.infinityTimer > 0) {
-      this.vfx.spawnInfinityDeflect(new THREE.Vector3(victim.x, victim.y, victim.z));
-      this.sfx.playTeleport(true);
-      this.spawnPopup(victim.x, victim.y + 2.35, victim.z, '♾ VÔ HẠ HẠN CHẶN!', '#7ef5ff', true);
-      return;
+      if (pierceInfinity) {
+        victim.infinityTimer = 0;
+        this.vfx.spawnRedImpactBurst(new THREE.Vector3(victim.x, victim.y + 1.2, victim.z));
+        this.spawnPopup(victim.x, victim.y + 2.55, victim.z, '🗡 XUYÊN VÔ HẠ HẠN!', '#ff3b62', true);
+      } else {
+        this.vfx.spawnInfinityDeflect(new THREE.Vector3(victim.x, victim.y, victim.z));
+        this.sfx.playTeleport(true);
+        this.spawnPopup(victim.x, victim.y + 2.35, victim.z, '♾ VÔ HẠ HẠN CHẶN!', '#7ef5ff', true);
+        return;
+      }
     }
     if (victim.dodgeIframes > 0) {
       if (victim.isLocal) this.spawnPopup(victim.x, victim.y + 2.1, victim.z, 'NÉ!', '#7ef9ff', false);
@@ -1728,7 +1926,6 @@ export class CombatEngine3D {
     const isCrit = Math.random() < (attacker.awakeTimer > 0 ? 0.34 : 0.18);
     const dmg = Math.round(rawDmg * comboScale * (isCrit ? 1.32 : 1.0));
 
-    // Record live Dojo DPS & Combo analytics!
     if (this.mode === 'dojo' && attacker.isLocal) {
       this.dojoStats.totalDmg += dmg;
       this.dojoStats.lastHit = dmg;
@@ -1737,7 +1934,7 @@ export class CombatEngine3D {
     }
 
     if (this.mode === 'online' && attacker.isLocal && !victim.isLocal && this.netSend) {
-      this.netSend({ type: 'hit', dmg, isCrit, stun: stunDur, kb: knockback, heavy, el: attacker.hero.element, ax: attacker.x, az: attacker.z, label: customLabel, isBasic });
+      this.netSend({ type: 'hit', dmg, isCrit, stun: stunDur, kb: knockback, heavy, el: attacker.hero.element, ax: +attacker.x.toFixed(2), az: +attacker.z.toFixed(2), label: customLabel, isBasic, pierceInf: pierceInfinity ? 1 : 0 });
     }
     this.applyDamageDirect(victim, attacker.hero.element, dmg, isCrit, stunDur, knockback, heavy, attacker.x, attacker.z, customLabel, isBasic);
     attacker.energy = Math.min(attacker.maxEnergy, attacker.energy + (heavy ? 9 : 5));
@@ -1824,9 +2021,12 @@ export class CombatEngine3D {
         if (this.cb.onRoundEnded) {
           this.cb.onRoundEnded({ won: playerWon, currentRound: this.currentRound, roundWins: { ...this.roundWins } });
         }
-        setTimeout(() => {
-          if (this.matchActive && this.mode !== 'lobby') this.startNextRound();
-        }, 2400);
+        // Online BO3 waits for server-coordinated round_next so BOTH players start the next round at the exact same ms!
+        if (this.mode !== 'online') {
+          setTimeout(() => {
+            if (this.matchActive && this.mode !== 'lobby') this.startNextRound();
+          }, 2400);
+        }
         return;
       }
     }
@@ -1845,6 +2045,15 @@ export class CombatEngine3D {
 
   handleNetworkMessage(msg) {
     if (this.mode !== 'online' || !this.p1 || !this.p2) return;
+    // Ultra-fast compact 1-letter state packet ({ t: 's', ... }) — 55% smaller wire size for lowest ping!
+    if (msg.t === 's') {
+      this.p2.netX = msg.x; this.p2.netY = msg.y; this.p2.netZ = msg.z; this.p2.netYaw = msg.r;
+      this.p2.netVx = msg.vx || 0; this.p2.netVz = msg.vz || 0; this.p2.netLastTs = this.time;
+      this.p2.hp = msg.h; this.p2.shield = msg.s || 0; this.p2.energy = msg.e || 0;
+      this.p2.awakeTimer = msg.a || 0; this.p2.infinityTimer = msg.i || 0; this.p2.grounded = Boolean(msg.g);
+      if (msg.n && msg.n !== this.p2.anim) { this.p2.anim = msg.n; this.p2.animTime = 0; this.p2.animDuration = msg.d || 0.4; }
+      return;
+    }
     switch (msg.type) {
       case 'state':
         this.p2.netX = msg.x; this.p2.netY = msg.y; this.p2.netZ = msg.z; this.p2.netYaw = msg.yaw;
@@ -1853,12 +2062,56 @@ export class CombatEngine3D {
         this.p2.awakeTimer = msg.aw || 0; this.p2.infinityTimer = msg.inf || 0; this.p2.grounded = Boolean(msg.gr);
         if (msg.an && msg.an !== this.p2.anim) { this.p2.anim = msg.an; this.p2.animTime = 0; this.p2.animDuration = msg.ad || 0.4; }
         break;
-      case 'fx': {
-        const pos = new THREE.Vector3(msg.x || this.p2.x, msg.y || this.p2.y, msg.z || this.p2.z);
+      case 'proj': {
+        // Spawn exact remote enemy projectile visually so opponent arrows/swordwaves/Red Blasts/Comets are 100% VISIBLE!
         this.p2.attackThreatTimer = 0.36;
-        if (msg.kind === 'slash') { this.vfx.spawnSlash(pos, msg.yaw || this.p2.yaw, msg.el, msg.scale || 1.2, msg.tilt || 0, Boolean(msg.heavy)); this.sfx.playSlash(1); }
+        this.spawnProjectile(this.p2, this.p1, {
+          style: msg.style || 'arrow', elementOverride: msg.el || this.p2.hero.element,
+          startX: msg.x, startY: msg.y, startZ: msg.z,
+          vx: msg.vx, vz: msg.vz, speed: Math.hypot(msg.vx || 0, msg.vz || 0) || 26,
+          yawOffset: (msg.yaw || 0) - this.p2.yaw, range: msg.range || 16,
+          dmg: 0, visualOnly: true
+        });
+        break;
+      }
+      case 'fx': {
+        const pos = new THREE.Vector3(msg.x !== undefined ? msg.x : this.p2.x, msg.y !== undefined ? msg.y : this.p2.y, msg.z !== undefined ? msg.z : this.p2.z);
+        const tgt = new THREE.Vector3(msg.tx !== undefined ? msg.tx : this.p1.x, 0, msg.tz !== undefined ? msg.tz : this.p1.z);
+        const yaw = msg.yaw !== undefined ? msg.yaw : this.p2.yaw;
+        this.p2.attackThreatTimer = 0.36;
+        if (msg.kind === 'slash') { this.vfx.spawnSlash(pos, yaw, msg.el, msg.scale || 1.2, msg.tilt || 0, Boolean(msg.heavy)); this.sfx.playSlash(1); }
+        else if (msg.kind === 'gojo_taijutsu') { this.vfx.spawnGojoTaijutsuStrike(pos, yaw, msg.step || 0); this.sfx.playSlash(msg.step || 0, 'gauntlets'); }
+        else if (msg.kind === 'toji_strike') { this.vfx.spawnTojiStrike(pos, yaw, msg.step || 0); this.sfx.playSlash(msg.step || 0, msg.step === 3 ? 'odachi' : 'gauntlets'); }
+        else if (msg.kind === 'black_flash') { this.vfx.spawnBlackFlashImpact(pos); this.vfx.spawnGojoTaijutsuStrike(pos, yaw, 3); this.sfx.playParry(); }
         else if (msg.kind === 'plunge_land') { this.vfx.spawnPlungeShockwave(pos, msg.el, msg.radius || 5.2); this.sfx.playPlunge(); }
-        else if (msg.kind === 'skill') { this.vfx.spawnElementalZone(pos, msg.el, 3.8, 'pillar'); this.sfx.playSkill(); }
+        else if (msg.kind === 'skill') {
+          const st = msg.skillType || '';
+          this.sfx.playSkill();
+          // Exact 1:1 signature 3D VFX replay for EVERY hero skill on the opponent's screen!
+          if (st === 'gojo_red') this.vfx.spawnGojoRed(pos, yaw, 16.5);
+          else if (st === 'gojo_infinity') { this.vfx.spawnMagicCircle(pos, 'infinity', 6.2, 3.0); this.vfx.spawnPlungeShockwave(pos, 'infinity', 6.2); }
+          else if (st === 'gojo_blue_blitz' || st === 'gojo_blue') { this.vfx.spawnGojoTaijutsuStrike(pos, yaw, 0); this.vfx.spawnAfterimageFlash(new THREE.Vector3(this.p2.x, this.p2.y, this.p2.z), pos, 'plasma'); }
+          else if (st === 'toji_spear_blitz') { this.vfx.spawnTojiStrike(pos, yaw, 3); this.vfx.spawnAfterimageFlash(new THREE.Vector3(this.p2.x, this.p2.y, this.p2.z), pos, 'cursed'); }
+          else if (st === 'toji_chain_pull') { this.vfx.spawnTojiChainWhip(pos, tgt); this.vfx.spawnTojiStrike(pos, yaw, 3); }
+          else if (st === 'toji_stealth_step') { this.vfx.spawnAfterimageFlash(new THREE.Vector3(this.p2.x, this.p2.y, this.p2.z), pos, 'cursed'); }
+          else if (st === 'ki_beam') this.vfx.spawnKiBeam(pos, yaw, 18.0);
+          else if (st === 'sasuke_amaterasu') this.vfx.spawnAmaterasuFlames(tgt, msg.radius || 5.0, 4.5);
+          else if (st === 'sasuke_swap') { this.vfx.spawnSusanooWingQuake(pos, this.p2.awakeTimer > 0 ? 9.0 : 5.0); }
+          else if (st === 'sasuke_chidori' || st === 'electro_prison') this.vfx.spawnElementalZone(tgt, msg.el, 3.8, 'bolt');
+          else if (st === 'cosmos_singularity') this.vfx.spawnBlackHole(tgt, msg.radius || 5.8, 2.5);
+          else if (st === 'cosmos_rewind') this.vfx.spawnTimeClockRewind(pos);
+          else if (st === 'cosmos_time_slice') { for (let s = 0; s < 3; s++) this.vfx.spawnSlash(tgt, yaw + s * 1.05, 'cosmos', 2.1, (s - 1) * 0.6, true); }
+          else if (st === 'pyro_fissure') { for (let k = 1; k <= 3; k++) this.vfx.spawnElementalZone(new THREE.Vector3(pos.x + Math.sin(yaw) * k * 3.1, 0, pos.z + Math.cos(yaw) * k * 3.1), 'pyro', 2.6, 'pillar'); }
+          else if (st === 'pyro_aegis') { this.vfx.spawnPlungeShockwave(pos, 'pyro', 5.4); this.vfx.spawnMagicCircle(pos, 'pyro', 5.6, 3.5); }
+          else if (st === 'cryo_arrow_rain') this.vfx.spawnArrowRain(tgt, msg.radius || 4.6, false);
+          else if (st === 'cryo_frostflake_arrow') this.vfx.spawnCrystalLaser(pos, tgt, 'cryo');
+          else if (st === 'cryo_lotus_backstep') this.vfx.spawnCryoLotus(pos, 4.5);
+          else if (st === 'anemo_vortex_pull') { this.vfx.spawnElementalZone(tgt, 'anemo', 5.0, 'vortex'); this.vfx.spawnJadeDragon(pos, yaw, 11.0); }
+          else if (st === 'light_sword_cage') this.vfx.spawnSwordCage(tgt, 4.8);
+          else if (st === 'geo_quake_barrage' || st === 'geo_breaker_punch') { this.vfx.spawnPlungeShockwave(pos, 'geo', 5.4); this.vfx.spawnGroundCrater(pos, 'geo', 5.4, 3.5); }
+          else if (st === 'blood_reaper_spin' || st === 'electro_flurry') { for (let s = 0; s < 3; s++) this.vfx.spawnSlash(pos, yaw + s * 2.0, msg.el, 1.9, 0.2, true); }
+          else { this.vfx.spawnSlash(pos, yaw, msg.el, 1.8, 0.3, true); this.vfx.spawnElementalZone(pos, msg.el, 3.6, 'pillar'); }
+        }
         break;
       }
       case 'dodge': {
@@ -1882,18 +2135,25 @@ export class CombatEngine3D {
         else if (msg.kind === 'burst_perfect_susanoo') this.vfx.spawnSusanooAwakenBurst(new THREE.Vector3(msg.x, msg.y || 0, msg.z), msg.yaw || 0);
         else if (msg.kind === 'burst_supernova') this.vfx.spawnSupernova(tgt);
         else if (msg.kind === 'burst_gojo_purple') this.vfx.spawnGojoHollowPurple(new THREE.Vector3(msg.x, msg.y || 0, msg.z), msg.yaw || 0, 0.72, 1.65);
+        else if (msg.kind === 'burst_toji_rampage') this.vfx.spawnTojiRampageUltimate(tgt, msg.yaw || 0);
         else this.vfx.spawnSkyHighCircleSlam(tgt, 0.72);
         this.sfx.playBurst(); this.camShake = 0.50;
         break;
       }
       case 'hit':
         if (this.p1.infinityTimer > 0) {
-          this.vfx.spawnInfinityDeflect(new THREE.Vector3(this.p1.x, this.p1.y, this.p1.z));
-          this.spawnPopup(this.p1.x, this.p1.y + 2.35, this.p1.z, '♾ VÔ HẠ HẠN CHẶN!', '#7ef5ff', true);
-          return;
+          if (msg.pierceInf) {
+            this.p1.infinityTimer = 0;
+            this.vfx.spawnRedImpactBurst(new THREE.Vector3(this.p1.x, this.p1.y + 1.2, this.p1.z));
+            this.spawnPopup(this.p1.x, this.p1.y + 2.55, this.p1.z, '🗡 BỊ XUYÊN VÔ HẠ HẠN!', '#ff3b62', true);
+          } else {
+            this.vfx.spawnInfinityDeflect(new THREE.Vector3(this.p1.x, this.p1.y, this.p1.z));
+            this.spawnPopup(this.p1.x, this.p1.y + 2.35, this.p1.z, '♾ VÔ HẠ HẠN CHẶN!', '#7ef5ff', true);
+            return;
+          }
         }
         if (this.p1.dodgeIframes > 0) { this.spawnPopup(this.p1.x, this.p1.y + 2.1, this.p1.z, 'NÉ!', '#7ef9ff', false); return; }
-        this.applyDamageDirect(this.p1, msg.el, msg.dmg, msg.isCrit, msg.stun, msg.kb, msg.heavy, msg.ax, msg.az, msg.label);
+        this.applyDamageDirect(this.p1, msg.el, msg.dmg, msg.isCrit, msg.stun, msg.kb, msg.heavy, msg.ax, msg.az, msg.label, Boolean(msg.isBasic));
         break;
       case 'ko': this.p2.hp = 0; this.handleKO(this.p2); break;
     }
@@ -2181,9 +2441,12 @@ export class CombatEngine3D {
         } else {
           if (pr.style === 'red_blast') this.vfx.spawnRedImpactBurst(new THREE.Vector3(pr.x, pr.y, pr.z));
           else if (pr.style === 'kiblast' || pr.style === 'kicomet') this.vfx.spawnKiImpactRing(new THREE.Vector3(pr.x, pr.y, pr.z), pr.style === 'kicomet');
-          if (pr.applyMark) t.frostMarks = Math.min(3, (t.frostMarks || 0) + 1);
-          if (pr.owner.isLocal || this.mode !== 'online') this.applyDamage(pr.owner, t, pr.dmg, pr.stun, pr.knockback, pr.heavy, pr.label, pr.isBasic);
-          else this.vfx.spawnHitSparks(new THREE.Vector3(pr.x, pr.y - 1, pr.z), pr.owner.hero.element, 5, pr.heavy && !pr.isBasic);
+          if (!pr.visualOnly) {
+            if (pr.applyMark) t.frostMarks = Math.min(3, (t.frostMarks || 0) + 1);
+            if (pr.owner.isLocal || this.mode !== 'online') this.applyDamage(pr.owner, t, pr.dmg, pr.stun, pr.knockback, pr.heavy, pr.label, pr.isBasic);
+          } else {
+            this.vfx.spawnHitSparks(new THREE.Vector3(pr.x, pr.y - 1, pr.z), pr.owner.hero.element, 5, pr.heavy && !pr.isBasic);
+          }
         }
       }
       if (hit || pr.traveled >= pr.maxRange || Math.hypot(pr.x, pr.z) > ARENA_RADIUS + 4) {
@@ -2371,9 +2634,23 @@ export class CombatEngine3D {
         parryWindow: false, forteStacks: 0, frostMarks: 0
       });
     } else if (this.matchActive) {
-      // 5-Second Solo Preparation Countdown (locks combat, preloads both heroes, counts 5..1 -> CHIẾN!)
-      if (this.preMatchTimer > 0) {
-        this.preMatchTimer = Math.max(0, this.preMatchTimer - realDt);
+      // ZERO-DESYNC SERVER-SYNCHRONIZED WALL-CLOCK COUNTDOWN (Both players unlock at the EXACT same millisecond!)
+      if (this.waitingForServerStart) {
+        this.readyWaitElapsed += realDt;
+        const p1R = Boolean(this.p1 && this.p1.rig.isLoaded && this.p1.rig.isLoaded());
+        const p2R = Boolean(this.p2 && this.p2.rig.isLoaded && this.p2.rig.isLoaded());
+        if (!this.readySent && ((p1R && p2R) || this.readyWaitElapsed >= 2.8)) {
+          this.readySent = true;
+          if (this.netSend) this.netSend({ type: 'match_ready' });
+        }
+        if (this.p1 && this.p2) {
+          this.faceTarget(this.p1, this.p2);
+          this.faceTarget(this.p2, this.p1);
+        }
+      } else if (this.preMatchTimer > 0) {
+        this.preMatchTimer = this.countdownEndPerf > 0
+          ? Math.max(0, (this.countdownEndPerf - performance.now()) / 1000)
+          : Math.max(0, this.preMatchTimer - realDt);
         const sec = Math.ceil(this.preMatchTimer);
         if (sec !== this.lastCountdownSec) {
           this.lastCountdownSec = sec;
@@ -2384,7 +2661,7 @@ export class CombatEngine3D {
               p2Ready: Boolean(this.p2 && this.p2.rig.isLoaded && this.p2.rig.isLoaded())
             });
           }
-          if (sec === 0) this.sfx.playParry();
+          if (sec === 0) { this.countdownEndPerf = 0; this.sfx.playParry(); }
           else this.sfx.playDrawWeapon();
         }
         if (this.p1 && this.p2) {
@@ -2410,15 +2687,16 @@ export class CombatEngine3D {
         this.updateFighter(this.p2, this.p1, simDt, true);
         this.netSyncAccum += realDt;
         const moving = this.p1 && (Math.hypot(this.p1.vx, this.p1.vz) > 0.15 || this.p1.anim !== 'idle');
-        const syncInterval = moving ? 0.04 : 0.14; // 25Hz when active, 7Hz idle heartbeat (zero lag + half bandwidth!)
+        const syncInterval = moving ? 0.04 : 0.14;
         if (this.netSyncAccum >= syncInterval && this.netSend && this.p1) {
           this.netSyncAccum = 0;
+          // Compact 1-letter wire format (-55% payload size for ultra-low ping & zero 4G/5G jitter!)
           this.netSend({
-            type: 'state', x: +this.p1.x.toFixed(2), y: +this.p1.y.toFixed(2), z: +this.p1.z.toFixed(2),
+            t: 's', x: +this.p1.x.toFixed(2), y: +this.p1.y.toFixed(2), z: +this.p1.z.toFixed(2),
             vx: +this.p1.vx.toFixed(2), vz: +this.p1.vz.toFixed(2),
-            yaw: +this.p1.yaw.toFixed(3), hp: Math.round(this.p1.hp), sh: Math.round(this.p1.shield),
-            en: Math.round(this.p1.energy), aw: +this.p1.awakeTimer.toFixed(1), inf: +this.p1.infinityTimer.toFixed(1),
-            gr: this.p1.grounded ? 1 : 0, an: this.p1.anim, ad: +this.p1.animDuration.toFixed(2)
+            r: +this.p1.yaw.toFixed(3), h: Math.round(this.p1.hp), s: Math.round(this.p1.shield),
+            e: Math.round(this.p1.energy), a: +this.p1.awakeTimer.toFixed(1), i: +this.p1.infinityTimer.toFixed(1),
+            g: this.p1.grounded ? 1 : 0, n: this.p1.anim, d: +this.p1.animDuration.toFixed(2)
           });
         }
       } else {

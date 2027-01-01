@@ -2331,6 +2331,130 @@ export class VfxManager3D {
     });
   }
 
+  // TOJI FUSHIGURO: SUPERSONIC TAIJUTSU STRIKES (Hits 1-3) + INVERTED SPEAR OF HEAVEN CLEAVE (Hit 4)!
+  spawnTojiStrike(pos, yaw, step = 0) {
+    const dx = Math.sin(yaw), dz = Math.cos(yaw);
+    const grp = new THREE.Group();
+    grp.position.set(pos.x + dx * 1.45, pos.y + 1.24, pos.z + dz * 1.45);
+    grp.rotation.y = yaw;
+
+    const crimMat = new THREE.MeshBasicMaterial({ color: 0xff1e44, transparent: true, opacity: 0.94, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+    const blackMat = new THREE.MeshBasicMaterial({ color: 0x09050a, transparent: true, opacity: 0.92, side: THREE.DoubleSide, depthWrite: false });
+    const steelMat = new THREE.MeshBasicMaterial({ color: 0xf2f7ff, transparent: true, opacity: 0.98, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+
+    if (step < 3) {
+      // Supersonic Air-Pressure Fist / Kick Shockwave Cone + Black-Crimson Speed Lines!
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.76 + step * 0.14, 2.4 + step * 0.4, 14, 1, true), steelMat);
+      cone.rotation.x = Math.PI / 2; cone.position.z = 0.85;
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.78 + step * 0.16, 0.08, 6, 20), crimMat);
+      grp.add(cone, ring);
+      this.flashLight(grp.position, 0xff2b4f, 9.0, 0.16);
+      this.addEffect(grp, 0.24, (p) => {
+        const sc = 0.7 + easeOutQuad(p) * 1.35;
+        cone.scale.set(sc, 0.8 + p * 0.7, sc);
+        ring.scale.setScalar(sc * 1.2);
+        ring.position.z = p * 1.1;
+        crimMat.opacity = (1 - p) * 0.94; steelMat.opacity = (1 - p) * 0.96;
+      });
+    } else {
+      // Hit 4: INVERTED SPEAR OF HEAVEN Twin-Prong Crimson-Black Dimensional Cleave!
+      const arcOuter = new THREE.Mesh(new THREE.TorusGeometry(2.25, 0.18, 6, 32, Math.PI * 1.35), crimMat);
+      arcOuter.rotation.set(Math.PI * 0.42, 0, -0.6);
+      const arcBlack = new THREE.Mesh(new THREE.TorusGeometry(2.05, 0.12, 6, 28, Math.PI * 1.25), blackMat);
+      arcBlack.rotation.set(Math.PI * 0.42, 0, -0.6);
+      const arcEdge = new THREE.Mesh(new THREE.TorusGeometry(2.38, 0.06, 6, 32, Math.PI * 1.25), steelMat);
+      arcEdge.rotation.set(Math.PI * 0.42, 0, -0.6);
+      grp.add(arcOuter, arcBlack, arcEdge);
+      this.flashLight(grp.position, 0xff1e44, 16.0, 0.26);
+      this.addEffect(grp, 0.34, (p, dt) => {
+        grp.rotation.y += dt * 7.5;
+        const sc = 0.75 + easeOutQuad(p) * 0.75;
+        grp.scale.setScalar(sc);
+        crimMat.opacity = (1 - p) * 0.94; blackMat.opacity = (1 - p) * 0.92; steelMat.opacity = (1 - p) * 0.98;
+      });
+    }
+  }
+
+  // TOJI SKILL I: CHAIN OF A THOUSAND MILES (Vạn Lý Xích 16m 3D Metallic Chain + Inverted Spear Impact!)
+  spawnTojiChainWhip(fromPos, toPos) {
+    const grp = new THREE.Group();
+    const a = new THREE.Vector3(fromPos.x, fromPos.y + 1.22, fromPos.z);
+    const b = new THREE.Vector3(toPos.x, toPos.y + 1.15, toPos.z);
+    const dist = Math.max(1.0, a.distanceTo(b));
+    const linkCount = Math.min(22, Math.max(6, Math.round(dist * 1.35)));
+    const chainMat = new THREE.MeshBasicMaterial({ color: 0xe6eef8, transparent: true, opacity: 0.96, depthWrite: false });
+    const glowMat = new THREE.MeshBasicMaterial({ color: 0xff2248, transparent: true, opacity: 0.90, blending: THREE.AdditiveBlending, depthWrite: false });
+    const linkGeo = new THREE.TorusGeometry(0.14, 0.036, 6, 10);
+    const links = [];
+    for (let i = 0; i < linkCount; i++) {
+      const m = new THREE.Mesh(linkGeo, i % 3 === 0 ? glowMat : chainMat);
+      const t = i / (linkCount - 1);
+      m.position.lerpVectors(a, b, t);
+      m.lookAt(b);
+      if (i % 2 === 1) m.rotation.z += Math.PI * 0.5;
+      grp.add(m);
+      links.push({ m, t });
+    }
+    const tipImpact = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.12, 6, 22), glowMat);
+    tipImpact.position.copy(b); tipImpact.lookAt(a);
+    grp.add(tipImpact);
+    this.flashLight(b, 0xff264a, 14.0, 0.28);
+    this.addEffect(grp, 0.44, (p) => {
+      const extend = Math.min(1, p * 4.5);
+      for (const l of links) {
+        l.m.position.lerpVectors(a, b, l.t * extend);
+        l.m.position.y += Math.sin(l.t * Math.PI * 3 + p * 18) * 0.12 * (1 - p);
+      }
+      tipImpact.scale.setScalar(0.5 + easeOutQuad(p) * 1.6);
+      const fade = p < 0.55 ? 1.0 : (1 - (p - 0.55) / 0.45);
+      chainMat.opacity = fade * 0.96; glowMat.opacity = fade * 0.90;
+    });
+  }
+
+  // TOJI ULTIMATE (R): HEAVENLY RESTRICTION 7-BEAT SUPERSONIC RAMPAGE (7 Blinding Speed-Lines Tearing Arena!)
+  spawnTojiRampageUltimate(centerPos, yaw) {
+    this.spawnMagicCircle(centerPos, 'cursed', 12.5, 1.8);
+    this.spawnGroundCrater(centerPos, 'cursed', 9.5, 5.2);
+    const grp = new THREE.Group();
+    grp.position.set(centerPos.x, centerPos.y + 1.4, centerPos.z);
+
+    const crimMat = new THREE.MeshBasicMaterial({ color: 0xff1a40, transparent: true, opacity: 0.96, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+    const blackMat = new THREE.MeshBasicMaterial({ color: 0x06030a, transparent: true, opacity: 0.94, side: THREE.DoubleSide, depthWrite: false });
+    const whiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.98, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+
+    const streaks = [];
+    for (let i = 0; i < 7; i++) {
+      const sub = new THREE.Group();
+      const ang = yaw + (i / 7) * Math.PI * 2 + 0.3;
+      sub.rotation.y = ang;
+      sub.rotation.z = (i % 2 === 0 ? 1 : -1) * (0.28 + (i % 3) * 0.14);
+      sub.position.y = (i % 3) * 0.7 - 0.4;
+      const sOuter = new THREE.Mesh(new THREE.PlaneGeometry(18.5, 0.52), crimMat);
+      const sBlack = new THREE.Mesh(new THREE.PlaneGeometry(18.0, 0.24), blackMat);
+      const sCore = new THREE.Mesh(new THREE.PlaneGeometry(17.5, 0.10), whiteMat);
+      sub.add(sOuter, sBlack, sCore);
+      sub.scale.set(0.01, 1, 1);
+      grp.add(sub);
+      streaks.push({ sub, start: i * 0.085 });
+    }
+
+    let boom = false;
+    this.flashLight(grp.position, 0xff1a40, 24.0, 0.65);
+    this.addEffect(grp, 1.35, (p) => {
+      for (const st of streaks) {
+        const lp = clamp01((p - st.start) * 5.0);
+        st.sub.scale.set(Math.max(0.01, lp * 1.15), 1 + (1 - lp) * 0.4, 1);
+      }
+      if (p >= 0.64 && !boom) {
+        boom = true;
+        this.spawnBlackFlashImpact(centerPos);
+        this.spawnPlungeShockwave(centerPos, 'cursed', 11.0);
+      }
+      const fade = p < 0.72 ? 1.0 : (1 - (p - 0.72) / 0.28);
+      crimMat.opacity = fade * 0.96; blackMat.opacity = fade * 0.94; whiteMat.opacity = fade * 0.98;
+    });
+  }
+
   // GOJO 4-HIT HAND-TO-HAND TAIJUTSU COMBO VFX (ZERO generic sword slashes — pure JJK martial-arts shockwaves & Black Flash!)
   spawnGojoTaijutsuStrike(pos, yaw, step = 0) {
     const dx = Math.sin(yaw), dz = Math.cos(yaw);
