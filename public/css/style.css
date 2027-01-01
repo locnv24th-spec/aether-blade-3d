@@ -556,7 +556,9 @@ html, body {
 
 .overhead-tag {
   position: fixed;
-  transform: translate(-50%, -100%);
+  top: 0;
+  left: 0;
+  will-change: transform;
   pointer-events: none;
   display: flex;
   flex-direction: column;

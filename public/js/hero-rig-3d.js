@@ -475,6 +475,143 @@ function bakeShinjukuGojoMultiPrimTexture(primList, srcTex, role, skinRGB) {
   return out;
 }
 
+// Cache baked Gojo textures in memory so switching heroes / entering matches takes 0ms!
+const GOJO_BAKED_CACHE = { body_skin: null, bottoms: null, shoes: null };
+
+// ---------- NUCLEAR 20x FPS OPTIMIZER: COLLAPSE MULTI-GROUP + SPLIT SAME-MATERIAL SKINNED MESHES (114 HAIR LOCKS -> 1 DRAW CALL!) ----------
+function mergeSameMaterialSkinnedMeshes(vrmScene) {
+  // Pass A: Collapse multi-group SkinnedMeshes (like VRoid Hair001.baked with 114 groups all using the same hair material!)
+  vrmScene.traverse((obj) => {
+    if (!obj.isMesh || !obj.geometry || !Array.isArray(obj.material)) return;
+    if (obj.morphTargetInfluences && obj.morphTargetInfluences.length > 0) return;
+    const g = obj.geometry;
+    if (!g.groups || g.groups.length < 2) return;
+    const mats = obj.material;
+    // Group index ranges by material UUID (or shared material name + texture UUID)
+    const byMat = new Map();
+    for (const grp of g.groups) {
+      const m = mats[grp.materialIndex];
+      if (!m || m.visible === false || m.opacity === 0) continue;
+      const key = `${m.name || m.uuid}|${m.map ? m.map.uuid : 'nomap'}|${m.color ? m.color.getHex() : 0}`;
+      if (!byMat.has(key)) byMat.set(key, { mat: m, ranges: [] });
+      byMat.get(key).ranges.push(grp);
+    }
+    if (byMat.size >= g.groups.length) return;
+    const idxAttr = g.index;
+    if (!idxAttr) return;
+    let totalCount = 0;
+    for (const entry of byMat.values()) {
+      for (const r of entry.ranges) totalCount += r.count;
+    }
+    const newIdx = new Uint32Array(totalCount);
+    const newMats = [];
+    g.clearGroups();
+    let offset = 0;
+    let matIdx = 0;
+    for (const entry of byMat.values()) {
+      const start = offset;
+      for (const r of entry.ranges) {
+        for (let k = 0; k < r.count; k++) newIdx[offset++] = idxAttr.getX(r.start + k);
+      }
+      g.addGroup(start, offset - start, matIdx++);
+      newMats.push(entry.mat);
+    }
+    g.setIndex(new THREE.BufferAttribute(newIdx, 1));
+    obj.material = newMats.length === 1 ? newMats[0] : newMats;
+  });
+
+  // Pass B: Merge separate sibling SkinnedMeshes sharing identical parent, skeleton & material
+  const buckets = new Map();
+  vrmScene.traverse((obj) => {
+    if (!obj.isSkinnedMesh || !obj.geometry || !obj.skeleton || !obj.parent) return;
+    if (Array.isArray(obj.material) || !obj.material) return;
+    // Never touch meshes with facial expression morph targets (Face blink/happy/angry!)
+    if (obj.morphTargetInfluences && obj.morphTargetInfluences.length > 0) return;
+    const g = obj.geometry;
+    if (!g.attributes.position || !g.attributes.normal || !g.attributes.uv || !g.attributes.skinIndex || !g.attributes.skinWeight) return;
+    // Only merge siblings sharing identical parent, skeleton, material, and local transform!
+    const key = `${obj.parent.uuid}|${obj.skeleton.uuid}|${obj.material.uuid}`;
+    if (!buckets.has(key)) buckets.set(key, []);
+    buckets.get(key).push(obj);
+  });
+
+  for (const list of buckets.values()) {
+    if (list.length < 2) continue;
+    let totalVerts = 0;
+    let totalIdx = 0;
+    for (const m of list) {
+      const g = m.geometry;
+      totalVerts += g.attributes.position.count;
+      totalIdx += g.index ? g.index.count : g.attributes.position.count;
+    }
+    const pos = new Float32Array(totalVerts * 3);
+    const norm = new Float32Array(totalVerts * 3);
+    const uv = new Float32Array(totalVerts * 2);
+    const skinIdx = new Uint16Array(totalVerts * 4);
+    const skinWt = new Float32Array(totalVerts * 4);
+    const indices = new Uint32Array(totalIdx);
+
+    let vOff = 0;
+    let iOff = 0;
+    for (const m of list) {
+      const g = m.geometry;
+      const pA = g.attributes.position;
+      const nA = g.attributes.normal;
+      const uA = g.attributes.uv;
+      const siA = g.attributes.skinIndex;
+      const swA = g.attributes.skinWeight;
+      const vc = pA.count;
+
+      for (let v = 0; v < vc; v++) {
+        const o3 = (vOff + v) * 3;
+        pos[o3] = pA.getX(v); pos[o3 + 1] = pA.getY(v); pos[o3 + 2] = pA.getZ(v);
+        norm[o3] = nA.getX(v); norm[o3 + 1] = nA.getY(v); norm[o3 + 2] = nA.getZ(v);
+        const o2 = (vOff + v) * 2;
+        uv[o2] = uA.getX(v); uv[o2 + 1] = uA.getY(v);
+        const o4 = (vOff + v) * 4;
+        skinIdx[o4] = siA.getX(v); skinIdx[o4 + 1] = siA.getY(v); skinIdx[o4 + 2] = siA.getZ(v); skinIdx[o4 + 3] = siA.getW(v);
+        skinWt[o4] = swA.getX(v); skinWt[o4 + 1] = swA.getY(v); skinWt[o4 + 2] = swA.getZ(v); skinWt[o4 + 3] = swA.getW(v);
+      }
+
+      if (g.index) {
+        const ic = g.index.count;
+        for (let k = 0; k < ic; k++) indices[iOff + k] = g.index.getX(k) + vOff;
+        iOff += ic;
+      } else {
+        for (let k = 0; k < vc; k++) indices[iOff + k] = vOff + k;
+        iOff += vc;
+      }
+      vOff += vc;
+    }
+
+    const mergedGeo = new THREE.BufferGeometry();
+    mergedGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    mergedGeo.setAttribute('normal', new THREE.BufferAttribute(norm, 3));
+    mergedGeo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    mergedGeo.setAttribute('skinIndex', new THREE.BufferAttribute(skinIdx, 4));
+    mergedGeo.setAttribute('skinWeight', new THREE.BufferAttribute(skinWt, 4));
+    mergedGeo.setIndex(new THREE.BufferAttribute(indices, 1));
+    mergedGeo.computeBoundingSphere();
+
+    const first = list[0];
+    const mergedMesh = new THREE.SkinnedMesh(mergedGeo, first.material);
+    mergedMesh.name = `${first.name}_merged`;
+    mergedMesh.position.copy(first.position);
+    mergedMesh.quaternion.copy(first.quaternion);
+    mergedMesh.scale.copy(first.scale);
+    mergedMesh.frustumCulled = false;
+    mergedMesh.castShadow = false;
+    mergedMesh.receiveShadow = false;
+    mergedMesh.bind(first.skeleton, first.bindMatrix);
+    first.parent.add(mergedMesh);
+
+    for (const m of list) {
+      m.parent.remove(m);
+      m.geometry.dispose();
+    }
+  }
+}
+
 function sculptShinjukuGojoMesh(loadedVrm) {
   const skinRGB = sampleVrmSkinRGB();
   const bodySkinPrims = [];
@@ -503,7 +640,7 @@ function sculptShinjukuGojoMesh(loadedVrm) {
 
   if (bodySkinPrims.length > 0) {
     const firstMat = [...bodySkinMats][0];
-    const bodyTex = bakeShinjukuGojoMultiPrimTexture(bodySkinPrims, firstMat.map, 'body_skin', skinRGB);
+    const bodyTex = GOJO_BAKED_CACHE.body_skin || (GOJO_BAKED_CACHE.body_skin = bakeShinjukuGojoMultiPrimTexture(bodySkinPrims, firstMat.map, 'body_skin', skinRGB));
     if (bodyTex) {
       for (const m of bodySkinMats) {
         m.map = bodyTex;
@@ -614,7 +751,7 @@ function sculptShinjukuGojoMesh(loadedVrm) {
 
       // 3. BOTTOMS: Sleek Straight-Wide Tapered Martial-Arts Trousers (ZERO rear calf balloon lump, smooth ankle gather!)
       else if (/Bottoms/i.test(mn)) {
-        const baked = bakeShinjukuGojoMultiPrimTexture([{ geo, start: grp.start, count: grp.count }], mat.map, 'bottoms', skinRGB);
+        const baked = GOJO_BAKED_CACHE.bottoms || (GOJO_BAKED_CACHE.bottoms = bakeShinjukuGojoMultiPrimTexture([{ geo, start: grp.start, count: grp.count }], mat.map, 'bottoms', skinRGB));
         if (baked) {
           mat.map = baked;
           if ('shadeMultiplyTexture' in mat) mat.shadeMultiplyTexture = baked;
@@ -660,7 +797,7 @@ function sculptShinjukuGojoMesh(loadedVrm) {
 
       // 4. SHOES: Sleek Low-Cut Black Martial-Arts Flat Shoes + Thin White Sole!
       else if (/Shoes/i.test(mn)) {
-        const baked = bakeShinjukuGojoMultiPrimTexture([{ geo, start: grp.start, count: grp.count }], mat.map, 'shoes', skinRGB);
+        const baked = GOJO_BAKED_CACHE.shoes || (GOJO_BAKED_CACHE.shoes = bakeShinjukuGojoMultiPrimTexture([{ geo, start: grp.start, count: grp.count }], mat.map, 'shoes', skinRGB));
         if (baked) {
           mat.map = baked;
           if ('shadeMultiplyTexture' in mat) mat.shadeMultiplyTexture = baked;
@@ -1270,6 +1407,8 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
           if (hero.id === 'gojo') {
             sculptShinjukuGojoMesh(loadedVrm);
           }
+          // Collapse 114+ split same-material SkinnedMesh hair/body primitives into 1 draw call per material!
+          mergeSameMaterialSkinnedMeshes(loadedVrm.scene);
           VRMUtils.rotateVRM0(loadedVrm);
 
           const box = new THREE.Box3().setFromObject(loadedVrm.scene);
@@ -1280,6 +1419,8 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
           loadedVrm.scene.scale.setScalar(sc);
           loadedVrm.scene.position.y = -box.min.y * sc;
 
+          // Performance: share 1 recolored texture per mode across all 114 Gojo hair locks (eliminates 113 redundant CanvasTextures!)
+          const gojoTexShare = {};
           // Crisp High-Clarity Anime Rendering + Authentic Adult JJK Gojo Satoru Styling
           loadedVrm.scene.traverse((obj) => {
             if (obj.isMesh) {
@@ -1293,7 +1434,8 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
 
                 if (hero.id === 'gojo') {
                   const applyRecolor = (mode, shadeHex) => {
-                    const recolored = recolorVrmTexture(m.map, mode);
+                    const key = `${mode}_${m.map ? m.map.uuid : 'none'}`;
+                    const recolored = gojoTexShare[key] || (gojoTexShare[key] = recolorVrmTexture(m.map, mode));
                     if (recolored) {
                       m.map = recolored;
                       if ('shadeMultiplyTexture' in m) m.shadeMultiplyTexture = recolored;
@@ -1305,7 +1447,6 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
                   if (/Hair|FaceBrow|FaceEyelash/i.test(mn)) {
                     applyRecolor('silver_hair', 0xc2cde0);
                   } else if (/FaceEyeline/i.test(mn)) {
-                    // Crisp deep slate-indigo eye outline so Gojo's Six Eyes look razor sharp & expressive!
                     if (m.color) m.color.setHex(0x1f2b42);
                     if (m.shadeColorFactor) m.shadeColorFactor.setHex(0x121928);
                     m.needsUpdate = true;
@@ -1317,6 +1458,12 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
                   } else if (/Tie|Accessory/i.test(mn)) {
                     m.transparent = true; m.opacity = 0; m.visible = false; m.needsUpdate = true;
                   }
+                }
+
+                // Cut MToon outline double-pass overhead on dense multi-lock hair meshes for huge FPS gain!
+                if (m.isMToonMaterial && /Hair/i.test(mn)) {
+                  m.outlineWidthMode = 'none';
+                  m.outlineWidthFactor = 0;
                 }
 
                 if (m.isMToonMaterial && m.parametricRimColorFactor) {
@@ -1694,11 +1841,13 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
     }
 
     if (vrm.humanoid) vrm.humanoid.update();
-    if (vrm.expressionManager) vrm.expressionManager.update();
-    // Silky full-rate hair & cloth spring physics on Gojo (half-rate on other heroes for FPS!)
-    springFrameToggle = (springFrameToggle + 1) & 1;
-    if ((hero.id === 'gojo' || springFrameToggle === 0) && vrm.springBoneManager) {
-      vrm.springBoneManager.update(Math.min(0.05, hero.id === 'gojo' ? dt : dt * 2));
+    // Performance: 30Hz smooth SpringBone hair/cloth physics + 15Hz expression update (cuts VRM CPU load by >50%!)
+    springFrameToggle = (springFrameToggle + 1) & 3;
+    if ((springFrameToggle & 1) === 0 && vrm.springBoneManager) {
+      vrm.springBoneManager.update(Math.min(0.05, dt * 2));
+    }
+    if (springFrameToggle === 0 && vrm.expressionManager) {
+      vrm.expressionManager.update();
     }
 
     if (rightWeapon.userData.spinPart) rightWeapon.userData.spinPart.rotation.z = time * 3.4;

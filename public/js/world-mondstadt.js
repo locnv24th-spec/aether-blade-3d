@@ -127,10 +127,11 @@ function createGodRayTexture() {
   return tex;
 }
 
-// ---------- Organic Multi-Harmonic 360° Sculpted Mountain Ridge Ring (ZERO Cone Pyramids!) ----------
-function buildOrganicMountainRange(radius, baseY, minH, maxH, colBottom, colMid, colTop, seed = 0, segs = 128, isSnow = false) {
+// ---------- Organic Multi-Harmonic 360° Sculpted Mountain Ridge Ring (Ultra-Fast Low-Vertex Mesh!) ----------
+function buildOrganicMountainRange(radius, baseY, minH, maxH, colBottom, colMid, colTop, seed = 0, segs = 64, isSnow = false) {
   const geo = new THREE.BufferGeometry();
-  const rows = 5;
+  const rows = 3;
+  const effSegs = Math.min(64, segs);
   const positions = [];
   const colors = [];
   const indices = [];
@@ -142,8 +143,8 @@ function buildOrganicMountainRange(radius, baseY, minH, maxH, colBottom, colMid,
 
   for (let r = 0; r <= rows; r++) {
     const v = r / rows; // 0 = base, 1 = ridge crest
-    for (let i = 0; i <= segs; i++) {
-      const a = (i / segs) * Math.PI * 2;
+    for (let i = 0; i <= effSegs; i++) {
+      const a = (i / effSegs) * Math.PI * 2;
       // Rich organic alpine ridge harmonics
       const ridge =
         Math.sin(a * 5 + seed) * 0.34 +
@@ -169,9 +170,9 @@ function buildOrganicMountainRange(radius, baseY, minH, maxH, colBottom, colMid,
     }
   }
 
-  const stride = segs + 1;
+  const stride = effSegs + 1;
   for (let r = 0; r < rows; r++) {
-    for (let i = 0; i < segs; i++) {
+    for (let i = 0; i < effSegs; i++) {
       const a = r * stride + i;
       const b = a + 1;
       const c = (r + 1) * stride + i;
@@ -286,7 +287,7 @@ export function buildWorld(scene, toonGradient, isMobile, mapId = 'mondstadt') {
   const skyMixUniform = { value: 0.0 };
   const skyState = { targetTint: new THREE.Color(0xffffff), targetMix: 0.0, targetFog: baseFogColor.clone(), timer: 0 };
 
-  const skyGeo = new THREE.SphereGeometry(310, 28, 16);
+  const skyGeo = new THREE.SphereGeometry(310, 20, 12);
   const skyMat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
@@ -371,7 +372,7 @@ export function buildWorld(scene, toonGradient, isMobile, mapId = 'mondstadt') {
 
   // ---------- 5. SCULPTED SURROUNDING TERRAIN ----------
   const terrainSize = 270;
-  const segs = isMobile ? 42 : 56;
+  const segs = isMobile ? 28 : 38;
   const terrainGeo = new THREE.PlaneGeometry(terrainSize, terrainSize, segs, segs);
   terrainGeo.rotateX(-Math.PI / 2);
   const posAttr = terrainGeo.attributes.position;
@@ -477,42 +478,60 @@ export function buildWorld(scene, toonGradient, isMobile, mapId = 'mondstadt') {
       bhRim2.scale.setScalar(1.0 + Math.sin(t * 2.2) * 0.04);
     });
 
+    // Instanced Shibuya Scramble Crosswalk (1 Draw Call instead of 28!)
     const stripeMat = new THREE.MeshBasicMaterial({ color: 0xdceeff, transparent: true, opacity: 0.24, depthWrite: false });
+    const cwBarGeo = new THREE.PlaneGeometry(1.05, 5.2);
+    cwBarGeo.rotateX(-Math.PI / 2);
+    const cwInst = new THREE.InstancedMesh(cwBarGeo, stripeMat, 28);
+    const cwDummy = new THREE.Object3D();
+    let cwIdx = 0;
     for (let dir = 0; dir < 4; dir++) {
-      const cw = new THREE.Group();
-      cw.rotation.y = dir * (Math.PI * 0.5) + Math.PI * 0.25;
+      const rotY = dir * (Math.PI * 0.5) + Math.PI * 0.25;
+      const cosR = Math.cos(rotY), sinR = Math.sin(rotY);
       for (let s = -3; s <= 3; s++) {
-        const bar = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 5.2), stripeMat);
-        bar.rotation.x = -Math.PI / 2;
-        bar.position.set(s * 1.9, 0.025, 16.5);
-        cw.add(bar);
+        const lx = s * 1.9, lz = 16.5;
+        cwDummy.position.set(lx * cosR + lz * sinR, 0.025, -lx * sinR + lz * cosR);
+        cwDummy.rotation.set(0, rotY, 0);
+        cwDummy.updateMatrix();
+        cwInst.setMatrixAt(cwIdx++, cwDummy.matrix);
       }
-      worldGroup.add(cw);
     }
+    cwInst.instanceMatrix.needsUpdate = true;
+    worldGroup.add(cwInst);
 
+    // Instanced 360° Neon Shibuya Skyscraper Skyline (2 Draw Calls instead of 84!)
     const bldgDark = new THREE.MeshStandardMaterial({ color: 0x101326, roughness: 0.65, metalness: 0.35 });
     const neonColors = [0x4de8ff, 0xff3b8d, 0x9b5cff, 0x56ffa8, 0xffb84d];
-    const neonMats = neonColors.map(hex => new THREE.MeshBasicMaterial({ color: hex }));
-    for (let i = 0; i < 28; i++) {
-      const a = (i / 28) * Math.PI * 2 + 0.08;
-      const dist = 42 + (i % 3) * 14;
+    const unitBox = new THREE.BoxGeometry(1, 1, 1);
+    const towerInst = new THREE.InstancedMesh(unitBox, bldgDark, 24);
+    const stripInst = new THREE.InstancedMesh(unitBox, new THREE.MeshBasicMaterial({ color: 0xffffff }), 24);
+    const bDummy = new THREE.Object3D();
+    const nCol = new THREE.Color();
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2 + 0.08;
+      const dist = 44 + (i % 3) * 14;
       const w = 6.5 + (i % 4) * 2.4;
       const d = 6.5 + ((i + 1) % 3) * 2.2;
       const h = 24 + (i % 5) * 11;
-      const bGrp = new THREE.Group();
-      bGrp.position.set(Math.cos(a) * dist, -1.5, Math.sin(a) * dist);
-      bGrp.rotation.y = -a + Math.PI / 2;
-      const tower = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), bldgDark);
-      tower.position.y = h * 0.5;
-      bGrp.add(tower);
-      const nMat = neonMats[i % neonMats.length];
-      const sign = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.72, 2.2 + (i % 3) * 1.1), nMat);
-      sign.position.set(0, 10 + (i % 4) * 5.2, d * 0.5 + 0.08);
-      const roofStrip = new THREE.Mesh(new THREE.BoxGeometry(w + 0.16, 0.38, d + 0.16), nMat);
-      roofStrip.position.y = h - 0.6;
-      bGrp.add(sign, roofStrip);
-      worldGroup.add(bGrp);
+      const bx = Math.cos(a) * dist, bz = Math.sin(a) * dist;
+      const ry = -a + Math.PI / 2;
+      bDummy.position.set(bx, -1.5 + h * 0.5, bz);
+      bDummy.rotation.set(0, ry, 0);
+      bDummy.scale.set(w, h, d);
+      bDummy.updateMatrix();
+      towerInst.setMatrixAt(i, bDummy.matrix);
+
+      bDummy.position.set(bx, -1.5 + h - 0.6, bz);
+      bDummy.scale.set(w + 0.16, 0.42, d + 0.16);
+      bDummy.updateMatrix();
+      stripInst.setMatrixAt(i, bDummy.matrix);
+      nCol.setHex(neonColors[i % neonColors.length]);
+      stripInst.setColorAt(i, nCol);
     }
+    towerInst.instanceMatrix.needsUpdate = true;
+    stripInst.instanceMatrix.needsUpdate = true;
+    if (stripInst.instanceColor) stripInst.instanceColor.needsUpdate = true;
+    worldGroup.add(towerInst, stripInst);
 
     const poleMat = new THREE.MeshStandardMaterial({ color: 0x1d2238, metalness: 0.7, roughness: 0.35 });
     const cyanLamp = new THREE.MeshBasicMaterial({ color: 0x62ecff });
@@ -750,9 +769,9 @@ export function buildWorld(scene, toonGradient, isMobile, mapId = 'mondstadt') {
       new THREE.MeshToonMaterial({ map: leafTex, color: 0x7de072, gradientMap: toonGradient }),
       new THREE.MeshToonMaterial({ map: leafTex, color: 0x56c267, gradientMap: toonGradient })
     ];
-    const bushGeo = new THREE.IcosahedronGeometry(1, 2);
-    for (let i = 0; i < 26; i++) {
-      const a = (i / 26) * Math.PI * 2 + (i % 2) * 0.09;
+    const bushGeo = new THREE.IcosahedronGeometry(1, 1);
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2 + (i % 2) * 0.09;
       const dist = 32 + (i * 11 % 40);
       const tx = Math.cos(a) * dist; const tz = Math.sin(a) * dist;
       if (Math.hypot(tx - 44, tz + 20) < 31) continue;
@@ -811,7 +830,7 @@ export function buildWorld(scene, toonGradient, isMobile, mapId = 'mondstadt') {
          transformed.x += wave * tip; transformed.z += wave * 0.4 * tip;`
       );
     };
-    const tuftCount = isMobile ? 420 : 680;
+    const tuftCount = isMobile ? 220 : 360;
     const grassInst = new THREE.InstancedMesh(mergedGeo, tuftMat, tuftCount);
     const dummy = new THREE.Object3D();
     const gColor = new THREE.Color();
@@ -849,7 +868,7 @@ export function buildWorld(scene, toonGradient, isMobile, mapId = 'mondstadt') {
   }
 
   // Drifting Ambient Luminous Motes / Sakura Petals / Snowflakes / Golden Embers
-  const moteCount = isMobile ? 64 : 110;
+  const moteCount = isMobile ? 44 : 72;
   const motePos = new Float32Array(moteCount * 3);
   const motePhase = new Float32Array(moteCount);
   for (let i = 0; i < moteCount; i++) {

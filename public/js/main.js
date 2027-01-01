@@ -123,7 +123,7 @@ const engine = new CombatEngine3D($('game-canvas'), {
     }
   },
 
-  onHudTick: ({ p1, p2, elapsed, fps, lockOn, slowMo, dojoStats, p1Screen, p2Screen }) => {
+  onHudTick: ({ p1, p2, elapsed, fps, drawCalls, lockOn, slowMo, dojoStats, p1Screen, p2Screen }) => {
     updateFighterBar('p1', p1);
     updateFighterBar('p2', p2);
     updateOverheadTag('p1', p1, p1Screen);
@@ -132,7 +132,9 @@ const engine = new CombatEngine3D($('game-canvas'), {
     const mins = String(Math.floor(elapsed / 60)).padStart(2, '0');
     const secs = String(Math.floor(elapsed % 60)).padStart(2, '0');
     $('hud-timer').textContent = `${mins}:${secs}`;
-    $('hud-fps').textContent = `${fps} FPS${wsConnected ? ` · ${pingMs}ms` : ''}`;
+    const fpsEl = $('hud-fps');
+    fpsEl.textContent = `${fps} FPS${wsConnected ? ` · ${pingMs}ms` : ''}`;
+    if (drawCalls !== undefined) fpsEl.dataset.calls = String(drawCalls);
 
     // Live Dojo DPS & 4-Beat Combo Rhythm Panel
     if (engine.mode === 'dojo' && dojoStats) {
@@ -198,11 +200,17 @@ const engine = new CombatEngine3D($('game-canvas'), {
       if (eb) {
         $('eb-label').textContent = `${eb.label} · BẤM ĐÁNH`;
         $('eb-timer').textContent = `${eb.timer.toFixed(1)}s`;
-        let pips = '';
-        for (let pi = 0; pi < eb.maxCharges; pi++) {
-          pips += `<span class="eb-pip ${pi < eb.charges ? 'on' : ''}"></span>`;
+        const pipKey = `${eb.charges}/${eb.maxCharges}`;
+        if (pipKey !== lastEbPipKey) {
+          lastEbPipKey = pipKey;
+          let pips = '';
+          for (let pi = 0; pi < eb.maxCharges; pi++) {
+            pips += `<span class="eb-pip ${pi < eb.charges ? 'on' : ''}"></span>`;
+          }
+          $('eb-pips').innerHTML = pips;
         }
-        $('eb-pips').innerHTML = pips;
+      } else {
+        lastEbPipKey = '';
       }
     }
 
@@ -337,6 +345,7 @@ function updateFighterBar(prefix, f) {
   }
 }
 
+let lastEbPipKey = '';
 function updateOverheadTag(prefix, f, scr) {
   const el = $(`overhead-${prefix}`);
   if (!el) return;
@@ -345,8 +354,8 @@ function updateOverheadTag(prefix, f, scr) {
     return;
   }
   el.classList.remove('hidden');
-  el.style.left = `${scr.x}px`;
-  el.style.top = `${scr.y}px`;
+  // GPU-composited translate3d (ZERO CSS layout/reflow every frame!)
+  el.style.transform = `translate3d(${scr.x}px, ${scr.y}px, 0) translate(-50%, -100%)`;
   $(`oh-${prefix}-hp`).style.width = `${Math.max(0, Math.min(100, (f.hp / f.maxHp) * 100))}%`;
   $(`oh-${prefix}-sh`).style.width = `${Math.max(0, Math.min(100, (f.shield / f.maxHp) * 100))}%`;
 }

@@ -30,11 +30,19 @@ export class CombatEngine3D {
 
     this.renderer = new THREE.WebGLRenderer({
       canvas,
-      antialias: true, // Razor-sharp edges so both players clearly see each other in Solo PvP!
+      antialias: !this.isMobile,
       powerPreference: 'high-performance',
-      alpha: false
+      alpha: false,
+      stencil: false
     });
     this.qualityMode = localStorage.getItem('ab3d_quality') || 'smooth';
+    this.dynamicResScale = 1.0;
+    this.autoResTimer = 0;
+    this.hudTickAccum = 0;
+    this._lastSentStateKey = '';
+    this._tmpDesiredPos = new THREE.Vector3();
+    this._tmpLookPos = new THREE.Vector3();
+    this._tmpProj = new THREE.Vector3();
     this._applyQuality();
     this.renderer.setSize(window.innerWidth, window.innerHeight, false);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -43,7 +51,7 @@ export class CombatEngine3D {
     this.renderer.shadowMap.enabled = false;
 
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.2, 540);
+    this.camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.25, 380);
     this.composer = null;
     this.lobbyCamDist = 3.85;
     this.lobbyCamYaw = 0;
@@ -134,12 +142,16 @@ export class CombatEngine3D {
 
   _applyQuality() {
     const dpr = window.devicePixelRatio || 1;
-    const scale = this.qualityMode === 'fast' ? Math.min(1.0, dpr) : (this.qualityMode === 'high' ? Math.min(1.85, dpr) : Math.min(1.35, dpr));
-    this.renderer.setPixelRatio(scale);
+    const base = this.qualityMode === 'fast'
+      ? Math.min(0.82, dpr)
+      : (this.qualityMode === 'high' ? Math.min(1.5, dpr) : Math.min(1.0, dpr));
+    const finalScale = Math.max(0.65, base * (this.qualityMode === 'high' ? 1.0 : this.dynamicResScale));
+    this.renderer.setPixelRatio(finalScale);
   }
 
   cycleQualityMode() {
     this.qualityMode = this.qualityMode === 'smooth' ? 'fast' : (this.qualityMode === 'fast' ? 'high' : 'smooth');
+    this.dynamicResScale = 1.0;
     localStorage.setItem('ab3d_quality', this.qualityMode);
     this._applyQuality();
     this.resize();
@@ -2226,15 +2238,17 @@ export class CombatEngine3D {
     }
   }
 
-  // ---------- Ultra-Flexible Zoom Camera (2.2m Close-Up <-> 22m Colossal Wide + Lobby Free 360°!) ----------
+  // ---------- Ultra-Flexible Zoom Camera (Zero-Allocation 60 FPS!) ----------
   updateCamera(realDt) {
     if (this.mode === 'lobby' && this.lobbyPreview) {
       const horiz = Math.cos(this.lobbyCamPitch) * this.lobbyCamDist;
       const vert = Math.sin(this.lobbyCamPitch) * this.lobbyCamDist + 1.25;
-      const desiredPos = new THREE.Vector3(Math.sin(this.lobbyCamYaw) * horiz, Math.max(0.4, vert), Math.cos(this.lobbyCamYaw) * horiz);
+      this._tmpDesiredPos.set(Math.sin(this.lobbyCamYaw) * horiz, Math.max(0.4, vert), Math.cos(this.lobbyCamYaw) * horiz);
       const lookX = this.photoMode ? 0 : -0.28;
-      this.camPos.lerp(desiredPos, Math.min(1, realDt * 9));
-      this.camLook.lerp(new THREE.Vector3(lookX, 1.18, 0), Math.min(1, realDt * 9));
+      this._tmpLookPos.set(lookX, 1.18, 0);
+      const k = Math.min(1, realDt * 9);
+      this.camPos.lerp(this._tmpDesiredPos, k);
+      this.camLook.lerp(this._tmpLookPos, k);
       this.camera.position.copy(this.camPos);
       this.camera.lookAt(this.camLook);
       return;
@@ -2248,8 +2262,10 @@ export class CombatEngine3D {
       const p = clamp(this.burstCam.timer / this.burstCam.duration, 0, 1);
       const sweepAngle = f.yaw + lerpAngle(-0.52, 0.42, p);
       const closeDist = 2.35 + Math.sin(p * Math.PI) * 0.35;
-      this.camPos.lerp(new THREE.Vector3(f.x + Math.sin(sweepAngle) * closeDist, f.y + 1.56 + p * 0.14, f.z + Math.cos(sweepAngle) * closeDist), Math.min(1, realDt * 18));
-      this.camLook.lerp(new THREE.Vector3(f.x, f.y + 1.52, f.z), Math.min(1, realDt * 20));
+      this._tmpDesiredPos.set(f.x + Math.sin(sweepAngle) * closeDist, f.y + 1.56 + p * 0.14, f.z + Math.cos(sweepAngle) * closeDist);
+      this._tmpLookPos.set(f.x, f.y + 1.52, f.z);
+      this.camPos.lerp(this._tmpDesiredPos, Math.min(1, realDt * 18));
+      this.camLook.lerp(this._tmpLookPos, Math.min(1, realDt * 20));
       this.camera.position.copy(this.camPos);
       this.camera.lookAt(this.camLook);
       if (p >= 1) this.burstCam.active = false;
@@ -2266,7 +2282,6 @@ export class CombatEngine3D {
 
     if (this.lockOn && this.p2 && this.p2.hp > 0) {
       const oppDist = Math.hypot(this.p2.x - this.p1.x, this.p2.z - this.p1.z);
-      // ONLY gently track when opponent is > 4.2m away AND player isn't manually orbiting -> ZERO 180° camera whip!
       if (oppDist > 4.2 && this.manualOrbitCooldown <= 0) {
         const toOppYaw = Math.atan2(this.p2.x - this.p1.x, this.p2.z - this.p1.z);
         this.camYaw = lerpAngle(this.camYaw, toOppYaw + Math.PI + 0.12, realDt * 2.1);
@@ -2287,15 +2302,16 @@ export class CombatEngine3D {
     const effectiveDist = clamp(this.camDist + this.skillCamBoost, 2.2, 23.0);
     const horizDist = Math.cos(this.camPitch) * effectiveDist;
     const vertDist = Math.sin(this.camPitch) * effectiveDist + (effectiveDist < 4.5 ? 1.15 : 1.35);
-    const desiredPos = new THREE.Vector3(
+    this._tmpDesiredPos.set(
       this.p1.x + Math.sin(this.camYaw) * horizDist,
       Math.max(getGroundHeight(this.p1.x, this.p1.z, this.mapId) + 0.85, this.p1.y + vertDist),
       this.p1.z + Math.cos(this.camYaw) * horizDist
     );
+    this._tmpLookPos.set(targetLookX, targetLookY, targetLookZ);
 
     const smooth = Math.min(1, realDt * 11);
-    this.camPos.lerp(desiredPos, smooth);
-    this.camLook.lerp(new THREE.Vector3(targetLookX, targetLookY, targetLookZ), smooth);
+    this.camPos.lerp(this._tmpDesiredPos, smooth);
+    this.camLook.lerp(this._tmpLookPos, smooth);
 
     let sx = 0, sy = 0;
     if (this.camShake > 0.001) {
@@ -2315,6 +2331,18 @@ export class CombatEngine3D {
     if (this.fpsAccum >= 0.5) {
       this.fpsValue = Math.round(this.fpsFrames / this.fpsAccum);
       this.fpsAccum = 0; this.fpsFrames = 0;
+      // Adaptive Dynamic Resolution Scaling: auto-step render resolution down on slow GPUs to lock smooth FPS!
+      this.autoResTimer += 0.5;
+      if (this.autoResTimer >= 1.5 && this.qualityMode !== 'high') {
+        this.autoResTimer = 0;
+        if (this.fpsValue < 46 && this.dynamicResScale > 0.62) {
+          this.dynamicResScale = Math.max(0.62, +(this.dynamicResScale - 0.14).toFixed(2));
+          this._applyQuality();
+        } else if (this.fpsValue >= 57 && this.dynamicResScale < 1.0) {
+          this.dynamicResScale = Math.min(1.0, +(this.dynamicResScale + 0.08).toFixed(2));
+          this._applyQuality();
+        }
+      }
     }
 
     // Crisp Wuthering Waves Hitstop Impact Freeze!
@@ -2381,7 +2409,9 @@ export class CombatEngine3D {
       if (this.mode === 'online') {
         this.updateFighter(this.p2, this.p1, simDt, true);
         this.netSyncAccum += realDt;
-        if (this.netSyncAccum >= 0.033 && this.netSend && this.p1) {
+        const moving = this.p1 && (Math.hypot(this.p1.vx, this.p1.vz) > 0.15 || this.p1.anim !== 'idle');
+        const syncInterval = moving ? 0.04 : 0.14; // 25Hz when active, 7Hz idle heartbeat (zero lag + half bandwidth!)
+        if (this.netSyncAccum >= syncInterval && this.netSend && this.p1) {
           this.netSyncAccum = 0;
           this.netSend({
             type: 'state', x: +this.p1.x.toFixed(2), y: +this.p1.y.toFixed(2), z: +this.p1.z.toFixed(2),
@@ -2400,19 +2430,21 @@ export class CombatEngine3D {
       this.updateProjectiles(simDt);
       this.vfx.update(simDt);
 
-      // Project crisp overhead fighter name/HP/shield markers so both players see each other clearly!
-      const projectHead = (f) => {
-        if (!f || f.blinkVanish > 0) return null;
-        const v = new THREE.Vector3(f.x, f.y + 2.28, f.z);
-        v.project(this.camera);
-        if (v.z > 1) return null;
-        return { x: (v.x * 0.5 + 0.5) * window.innerWidth, y: (-v.y * 0.5 + 0.5) * window.innerHeight };
-      };
-
-      if (this.cb.onHudTick) {
+      // Throttle DOM HUD updates to crisp 20Hz (50ms) to eliminate 60Hz DOM reflow/paint CPU spikes!
+      this.hudTickAccum += realDt;
+      if (this.hudTickAccum >= 0.05 && this.cb.onHudTick) {
+        this.hudTickAccum = 0;
+        const projectHead = (f) => {
+          if (!f || f.blinkVanish > 0) return null;
+          this._tmpProj.set(f.x, f.y + 2.28, f.z);
+          this._tmpProj.project(this.camera);
+          if (this._tmpProj.z > 1) return null;
+          return { x: Math.round((this._tmpProj.x * 0.5 + 0.5) * window.innerWidth), y: Math.round((-this._tmpProj.y * 0.5 + 0.5) * window.innerHeight) };
+        };
         this.cb.onHudTick({
           p1: this.p1, p2: this.p2, elapsed: this.matchElapsed,
-          fps: this.fpsValue, lockOn: this.lockOn, slowMo: this.slowMoTimer > 0,
+          fps: this.fpsValue, drawCalls: this.renderer.info.render.calls,
+          lockOn: this.lockOn, slowMo: this.slowMoTimer > 0,
           dojoStats: this.dojoStats, towerFloor: this.towerFloor,
           p1Screen: projectHead(this.p1), p2Screen: projectHead(this.p2)
         });

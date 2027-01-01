@@ -364,19 +364,37 @@ export class VfxManager3D {
     this.geoSpark = new THREE.OctahedronGeometry(0.16, 0);
     this.geoSpear = new THREE.ConeGeometry(0.28, 3.8, 4);
 
-    // Pooled Dynamic 3D Elemental Impact Point-Lights (illuminates floor & heroes in real time!)
-    this.flashLights = [0, 1].map(() => {
-      const l = new THREE.PointLight(0xffffff, 0, 22, 1.6);
+    this.sharedGeos = new Set([this.geoPlane, this.geoWindCyl, this.geoRing, this.geoPillar, this.geoBolt, this.geoOrb, this.geoSpark, this.geoSpear]);
+    this.sharedTexes = new Set([this.texSlash, this.texQuickSlash, this.texFlare, this.texWind, this.texCircle, this.texCrater]);
+    this.maxEffects = 38;
+
+    // Single Ultra-Fast Pooled Dynamic Impact Point-Light (cuts fragment shader light cost across entire scene!)
+    this.flashLights = [0].map(() => {
+      const l = new THREE.PointLight(0xffffff, 0, 20, 1.6);
       l.position.set(0, -50, 0);
       scene.add(l);
-      return { light: l, age: 1, life: 0.25, peak: 0 };
+      return { light: l, age: 1, life: 0.22, peak: 0 };
     });
     this.flashIdx = 0;
   }
 
-  flashLight(pos, colorHex, intensity = 5.5, life = 0.24) {
-    const slot = this.flashLights[this.flashIdx % this.flashLights.length];
-    this.flashIdx++;
+  _disposeEffectMesh(root) {
+    if (!root) return;
+    root.traverse((obj) => {
+      if (obj.geometry && !this.sharedGeos.has(obj.geometry)) {
+        obj.geometry.dispose();
+      }
+      if (obj.material) {
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        for (const m of mats) {
+          if (m && typeof m.dispose === 'function') m.dispose();
+        }
+      }
+    });
+  }
+
+  flashLight(pos, colorHex, intensity = 5.5, life = 0.22) {
+    const slot = this.flashLights[0];
     slot.light.color.setHex(colorHex);
     slot.light.position.set(pos.x, Math.max(1.2, pos.y + 1.6), pos.z);
     slot.light.intensity = intensity;
@@ -386,6 +404,12 @@ export class VfxManager3D {
   }
 
   addEffect(mesh, life, updateFn) {
+    // Cap simultaneous VFX cleanly so intense combat spam NEVER drops FPS!
+    while (this.effects.length >= this.maxEffects) {
+      const oldest = this.effects.shift();
+      this.scene.remove(oldest.mesh);
+      this._disposeEffectMesh(oldest.mesh);
+    }
     this.scene.add(mesh);
     this.effects.push({ mesh, age: 0, life, updateFn });
   }
@@ -2463,13 +2487,17 @@ export class VfxManager3D {
       if (fx.updateFn) fx.updateFn(p, dt);
       if (fx.age >= fx.life) {
         this.scene.remove(fx.mesh);
+        this._disposeEffectMesh(fx.mesh);
         this.effects.splice(i, 1);
       }
     }
   }
 
   clear() {
-    for (const fx of this.effects) this.scene.remove(fx.mesh);
+    for (const fx of this.effects) {
+      this.scene.remove(fx.mesh);
+      this._disposeEffectMesh(fx.mesh);
+    }
     this.effects.length = 0;
   }
 }
