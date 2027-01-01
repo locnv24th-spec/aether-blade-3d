@@ -21,7 +21,7 @@ const MODEL_PATHS = {
   solaris: 'models/solaris.vrm?v=12',
   renji: 'models/renji.vrm?v=10',
   chronos: 'models/chronos.vrm?v=10',
-  gojo: 'models/gojo.vrm?v=14'
+  gojo: 'models/gojo.vrm?v=15'
 };
 
 // ---------- High-Speed Persistent Cache API + In-Memory VRM Buffer Loader (Eliminates Online Model Load Failures!) ----------
@@ -200,6 +200,92 @@ class WeaponRibbonTrail {
 }
 
 // ---------- 8 Sleek, High-Craft Anime 3D Weapons (Refined Proportions, Glowing Cores, Zero Clunky Cubes!) ----------
+// ---------- Luminance-Preserving VRoid Anime Texture Recolorer (Keeps 100% of Real Hair Strands, Cloth Folds & Eye Details!) ----------
+function recolorVrmTexture(srcTex, mode) {
+  if (!srcTex || !srcTex.image) return null;
+  const img = srcTex.image;
+  const w = img.width || img.naturalWidth || 512;
+  const h = img.height || img.naturalHeight || 512;
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const ctx = c.getContext('2d');
+  ctx.drawImage(img, 0, 0, w, h);
+  const id = ctx.getImageData(0, 0, w, h);
+  const d = id.data;
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i + 3] < 8) continue;
+    const lum = (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) / 255;
+    if (mode === 'silver_hair') {
+      // Crisp bright Shinjuku Gojo silver-white hair keeping every natural VRoid hair strand & shadow!
+      const t = Math.pow(lum, 0.52);
+      d[i]     = Math.min(255, Math.round(162 + t * 93));
+      d[i + 1] = Math.min(255, Math.round(180 + t * 75));
+      d[i + 2] = Math.min(255, Math.round(206 + t * 49));
+    } else if (mode === 'six_eyes') {
+      // Piercing glowing Gojo Six-Eyes sky-blue iris preserving real pupil & anime sparkle highlights!
+      if (lum < 0.18) {
+        d[i] = Math.round(lum * 80); d[i + 1] = Math.round(45 + lum * 280); d[i + 2] = Math.round(120 + lum * 420);
+      } else if (lum > 0.84) {
+        d[i] = 240; d[i + 1] = 252; d[i + 2] = 255;
+      } else {
+        const t = (lum - 0.18) / 0.66;
+        d[i]     = Math.round(25 + t * 140);
+        d[i + 1] = Math.round(175 + t * 78);
+        d[i + 2] = Math.round(240 + t * 15);
+      }
+    } else if (mode === 'black_tee') {
+      // Deep jet-black tight compression tee preserving real muscle & cloth fold shading!
+      const t = Math.pow(lum, 0.85);
+      d[i]     = Math.round(14 + t * 34);
+      d[i + 1] = Math.round(16 + t * 38);
+      d[i + 2] = Math.round(24 + t * 46);
+    } else if (mode === 'grey_pants') {
+      // Clean ash-white / light-grey Shinjuku pants preserving natural cloth folds!
+      const t = Math.pow(lum, 0.68);
+      d[i]     = Math.min(242, Math.round(132 + t * 102));
+      d[i + 1] = Math.min(246, Math.round(138 + t * 104));
+      d[i + 2] = Math.min(252, Math.round(150 + t * 100));
+    } else if (mode === 'black_shoes') {
+      const t = Math.pow(lum, 0.9);
+      d[i]     = Math.round(12 + t * 28);
+      d[i + 1] = Math.round(14 + t * 30);
+      d[i + 2] = Math.round(20 + t * 38);
+    }
+  }
+  ctx.putImageData(id, 0, 0);
+  const out = new THREE.CanvasTexture(c);
+  out.flipY = srcTex.flipY;
+  out.colorSpace = THREE.SRGBColorSpace;
+  out.wrapS = srcTex.wrapS;
+  out.wrapT = srcTex.wrapT;
+  out.needsUpdate = true;
+  return out;
+}
+
+// ---------- Soft Organic Anime Cursed-Flame Sprite Texture (Used for Gojo's Blue & Red Fire Orbs!) ----------
+let _cursedFlameTex = null;
+function getCursedFlameTex() {
+  if (_cursedFlameTex) return _cursedFlameTex;
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 128;
+  const ctx = c.getContext('2d');
+  // Soft tapered wavy anime flame tongue
+  const g = ctx.createRadialGradient(64, 82, 4, 64, 68, 56);
+  g.addColorStop(0.0, 'rgba(255,255,255,1.0)');
+  g.addColorStop(0.28, 'rgba(255,255,255,0.82)');
+  g.addColorStop(0.62, 'rgba(255,255,255,0.28)');
+  g.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.moveTo(64, 6);
+  ctx.bezierCurveTo(98, 42, 108, 86, 64, 120);
+  ctx.bezierCurveTo(20, 86, 30, 42, 64, 6);
+  ctx.fill();
+  _cursedFlameTex = new THREE.CanvasTexture(c);
+  _cursedFlameTex.colorSpace = THREE.SRGBColorSpace;
+  return _cursedFlameTex;
+}
+
 // ---------- Ultra-Clean Thin Translucent Fresnel Glass Material (For Shield Sphere & Gentle Elemental Aura!) ----------
 function createFresnelGlassMaterial(hexColor, rimPower = 3.2, rimAlpha = 0.72, centerAlpha = 0.025) {
   return new THREE.ShaderMaterial({
@@ -364,27 +450,45 @@ function buildWeapons(hero) {
     rightWeapon.userData.spinPart = wristR.userData.spinPart;
     leftWeapon.add(makeKiWrist());
   } else if (hero.weaponType === 'infinity_orbs') {
-    // GOJO SHINJUKU (JJK): Flowing Translucent Electric-Blue Cursed Energy Flame Ribbons curling cleanly along both forearms!
-    function makeCursedBlueFlames(mirror) {
+    // GOJO (JJK): 2 Floating Cursed-Energy FIRE ORBS under both hands — LEFT = Blue Fire Orb (Thương), RIGHT = Red Fire Orb (Hách)!
+    const flameTex = getCursedFlameTex();
+    function makeCursedFireOrb(outerHex, midHex) {
       const g = new THREE.Group();
-      const blueRibbon = new THREE.MeshBasicMaterial({ color: 0x1680ff, transparent: true, opacity: 0.46, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
-      const cyanRibbon = new THREE.MeshBasicMaterial({ color: 0x6ceeff, transparent: true, opacity: 0.58, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
-      for (let i = 0; i < 3; i++) {
-        const arc = new THREE.Mesh(new THREE.TorusGeometry(0.088 + i * 0.016, 0.013, 6, 18, Math.PI * 1.15), i % 2 === 0 ? blueRibbon : cyanRibbon);
-        arc.position.y = -0.10 + i * 0.075;
-        arc.rotation.set(0.45 + i * 0.28, mirror * i * 1.1, mirror * 0.42);
-        g.add(arc);
+      const core = new THREE.Mesh(
+        new THREE.SphereGeometry(0.056, 14, 12),
+        new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.96, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      const glowShell = new THREE.Mesh(
+        new THREE.SphereGeometry(0.112, 16, 12),
+        createFresnelGlassMaterial(outerHex, 1.8, 0.88, 0.36)
+      );
+      // 9 layered flickering translucent flame tongues licking upward & swirling around the sphere!
+      const flames = [];
+      const fMatOuter = new THREE.MeshBasicMaterial({ map: flameTex, color: outerHex, transparent: true, opacity: 0.86, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+      const fMatMid = new THREE.MeshBasicMaterial({ map: flameTex, color: midHex, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+      for (let i = 0; i < 9; i++) {
+        const a = (i / 9) * Math.PI * 2;
+        const plane = new THREE.Mesh(new THREE.PlaneGeometry(0.21, 0.36), i % 2 === 0 ? fMatOuter : fMatMid);
+        plane.position.set(Math.cos(a) * 0.055, 0.095, Math.sin(a) * 0.055);
+        plane.rotation.y = a;
+        plane.rotation.x = -0.14;
+        g.add(plane);
+        flames.push({ m: plane, a, phase: i * 0.95 });
       }
-      g.userData.spinPart = g;
+      g.userData.cursedFlames = flames;
+      g.add(glowShell, core);
       return g;
     }
-    baseAnchor.position.set(0, -0.04, 0); tipAnchor.position.set(0, 0.18, 0);
-    const flamesR = makeCursedBlueFlames(1);
-    const flamesL = makeCursedBlueFlames(-1);
-    rightWeapon.add(flamesR, baseAnchor, tipAnchor);
-    rightWeapon.userData.spinPart = flamesR;
-    leftWeapon.add(flamesL);
-    leftWeapon.userData.spinPart = flamesL;
+    baseAnchor.position.set(0, -0.04, 0); tipAnchor.position.set(0, 0.16, 0);
+    // Right Hand = Blazing RED Fire Orb (Hách!), Left Hand = Electric BLUE Fire Orb (Thương!)
+    const redFireOrb = makeCursedFireOrb(0xff1e40, 0xff6e7f);
+    const blueFireOrb = makeCursedFireOrb(0x1694ff, 0x72f0ff);
+    redFireOrb.position.set(0, 0.05, 0.06);
+    blueFireOrb.position.set(0, 0.05, 0.06);
+    rightWeapon.add(redFireOrb, baseAnchor, tipAnchor);
+    rightWeapon.userData.cursedOrb = redFireOrb;
+    leftWeapon.add(blueFireOrb);
+    leftWeapon.userData.cursedOrb = blueFireOrb;
   } else if (hero.weaponType === 'kusanagi') {
     // RENJI (SASUKE): Sleek Straight Black-Lacquer Sword of Kusanagi with Chidori Lightning Edge!
     const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.020, 0.36, 8), metalMat); handle.position.y = -0.04;
@@ -736,120 +840,46 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
                 const mn = String(m.name || '');
 
                 if (hero.id === 'gojo') {
+                  // KEEP 100% OF REAL VROID SKINNED MESHES & HAND-DRAWN TEXTURE DETAIL (ZERO fake cones/tubes!)
+                  const applyRecolor = (mode, shadeHex) => {
+                    const recolored = recolorVrmTexture(m.map, mode);
+                    if (recolored) {
+                      m.map = recolored;
+                      if ('shadeMultiplyTexture' in m) m.shadeMultiplyTexture = recolored;
+                    }
+                    if (m.color) m.color.setHex(0xffffff);
+                    if (m.shadeColorFactor) m.shadeColorFactor.setHex(shadeHex);
+                    m.needsUpdate = true;
+                  };
                   if (/Hair|FaceBrow|FaceEyelash/i.test(mn)) {
-                    // SHINJUKU GOJO: Luminous Silver-White Hair & White Lashes/Brows!
-                    m.map = null;
-                    if ('shadeMultiplyTexture' in m) m.shadeMultiplyTexture = null;
-                    if (m.color) m.color.setHex(0xeef5ff);
-                    if (m.shadeColorFactor) m.shadeColorFactor.setHex(0x9fb8d8);
-                    m.needsUpdate = true;
+                    applyRecolor('silver_hair', 0xb8cde8);
                   } else if (/EyeIris/i.test(mn)) {
-                    // GLOWING SIX-EYES SKY-BLUE IRIS!
-                    m.map = null;
-                    if ('shadeMultiplyTexture' in m) m.shadeMultiplyTexture = null;
-                    if (m.color) m.color.setHex(0x3beeff);
-                    if (m.shadeColorFactor) m.shadeColorFactor.setHex(0x0b72d4);
-                    if (m.emissive) { m.emissive.setHex(0x36dcff); m.emissiveIntensity = 0.75; }
-                    m.needsUpdate = true;
+                    applyRecolor('six_eyes', 0x2692e8);
+                    if (m.emissive) { m.emissive.setHex(0x28d6ff); m.emissiveIntensity = 0.55; }
                   } else if (/Tops/i.test(mn)) {
-                    // SHINJUKU GOJO: Tight Jet-Black Compression Short-Sleeve Shirt (Áo Thun Bó Đen Cộc Tay!)
-                    m.map = null;
-                    if ('shadeMultiplyTexture' in m) m.shadeMultiplyTexture = null;
-                    if (m.color) m.color.setHex(0x161922);
-                    if (m.shadeColorFactor) m.shadeColorFactor.setHex(0x080a10);
-                    m.needsUpdate = true;
+                    applyRecolor('black_tee', 0x090b12);
                   } else if (/Bottoms/i.test(mn)) {
-                    // SHINJUKU GOJO: Wide Ash-White / Light-Grey Hakama Pants (Quần Ống Rộng Trắng Xám!)
-                    m.map = null;
-                    if ('shadeMultiplyTexture' in m) m.shadeMultiplyTexture = null;
-                    if (m.color) m.color.setHex(0xc8d0dc);
-                    if (m.shadeColorFactor) m.shadeColorFactor.setHex(0x7e8a9c);
+                    applyRecolor('grey_pants', 0x9aa5b5);
+                  } else if (/Tie|Accessory/i.test(mn)) {
+                    // Hide school necktie so Gojo's jet-black top looks sleek & clean like Shinjuku Gojo!
+                    m.transparent = true;
+                    m.opacity = 0;
+                    m.visible = false;
                     m.needsUpdate = true;
-                  } else if (/Shoes|Tie|Accessory/i.test(mn)) {
-                    // Sleek Black Martial Slip-On Shoes!
-                    m.map = null;
-                    if ('shadeMultiplyTexture' in m) m.shadeMultiplyTexture = null;
-                    if (m.color) m.color.setHex(0x14161e);
-                    if (m.shadeColorFactor) m.shadeColorFactor.setHex(0x07080d);
-                    m.needsUpdate = true;
+                  } else if (/Shoes/i.test(mn)) {
+                    applyRecolor('black_shoes', 0x080a10);
                   }
                 }
 
                 if (m.isMToonMaterial && m.parametricRimColorFactor) {
                   const isDarkGarment = hero.id === 'gojo' && /Tops|Shoes|Tie|Accessory/i.test(mn);
                   m.parametricRimColorFactor.setHex(isDarkGarment ? 0x1a2840 : (hero.id === 'gojo' ? 0x5ceeff : el.glow));
-                  m.parametricRimFresnelPowerFactor = isDarkGarment ? 4.2 : 2.4;
-                  m.parametricRimLiftFactor = isDarkGarment ? 0.04 : 0.28;
+                  m.parametricRimFresnelPowerFactor = isDarkGarment ? 4.4 : 2.4;
+                  m.parametricRimLiftFactor = isDarkGarment ? 0.03 : 0.24;
                 }
               }
             }
           });
-
-          // SHINJUKU GOJO 3D CUSTOM GARMENT & HAIR ATTACHMENTS (Spiky Swept-Back Silver Hair + Black Obi Sash + Billowing Grey Hakama Drapes!)
-          if (hero.id === 'gojo') {
-            const rawHead = loadedVrm.humanoid.getRawBoneNode('head');
-            const rawHips = loadedVrm.humanoid.getRawBoneNode('hips');
-            const rawLegL = loadedVrm.humanoid.getRawBoneNode('leftUpperLeg');
-            const rawLegR = loadedVrm.humanoid.getRawBoneNode('rightUpperLeg');
-
-            const hairSpikeMat = new THREE.MeshToonMaterial({ color: 0xeaf3ff, gradientMap: toonGradient });
-            const sashBlackMat = new THREE.MeshToonMaterial({ color: 0x151822, gradientMap: toonGradient });
-            const hakamaMat = new THREE.MeshToonMaterial({ color: 0xc2cad6, gradientMap: toonGradient, side: THREE.DoubleSide });
-
-            // 1) Spiky Swept-Up Shinjuku Gojo Silver-White Hair Crown!
-            if (rawHead) {
-              const hairCrown = new THREE.Group();
-              hairCrown.position.set(0, 0.13, -0.02);
-              const spikeSpecs = [
-                [0, 0.08, 0.02, 0.045, 0.17, -0.55, 0],
-                [-0.05, 0.07, 0.03, 0.040, 0.16, -0.50, 0.28],
-                [0.05, 0.07, 0.03, 0.040, 0.16, -0.50, -0.28],
-                [-0.09, 0.04, 0.00, 0.038, 0.15, -0.45, 0.56],
-                [0.09, 0.04, 0.00, 0.038, 0.15, -0.45, -0.56],
-                [-0.04, 0.09, -0.04, 0.044, 0.18, -0.78, 0.18],
-                [0.04, 0.09, -0.04, 0.044, 0.18, -0.78, -0.18],
-                [0, 0.06, -0.07, 0.046, 0.17, -1.05, 0],
-                [-0.08, 0.02, -0.05, 0.036, 0.14, -0.82, 0.55],
-                [0.08, 0.02, -0.05, 0.036, 0.14, -0.82, -0.55]
-              ];
-              for (const [x, y, z, r, len, rx, rz] of spikeSpecs) {
-                const sp = new THREE.Mesh(new THREE.ConeGeometry(r, len, 5), hairSpikeMat);
-                sp.position.set(x, y, z);
-                sp.rotation.set(rx, 0, rz);
-                hairCrown.add(sp);
-              }
-              rawHead.add(hairCrown);
-            }
-
-            // 2) Black Martial Obi Waist Sash + Knot!
-            if (rawHips) {
-              const obi = new THREE.Mesh(new THREE.CylinderGeometry(0.165, 0.178, 0.11, 16), sashBlackMat);
-              obi.scale.set(1.06, 1.0, 0.78);
-              obi.position.set(0, 0.06, 0);
-              const knot = new THREE.Mesh(new THREE.OctahedronGeometry(0.052, 1), sashBlackMat);
-              knot.position.set(-0.04, 0.05, 0.13);
-              const tailA = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.22, 0.014), sashBlackMat);
-              tailA.position.set(-0.07, -0.05, 0.135); tailA.rotation.z = 0.22;
-              const tailB = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.19, 0.014), sashBlackMat);
-              tailB.position.set(-0.02, -0.04, 0.135); tailB.rotation.z = -0.18;
-              rawHips.add(obi, knot, tailA, tailB);
-            }
-
-            // 3) Billowing Wide Ash-White / Light-Grey Shinjuku Hakama Pant Drapes!
-            function makeHakamaLeg() {
-              const g = new THREE.Group();
-              const upperBag = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.165, 0.44, 14), hakamaMat);
-              upperBag.position.set(0, -0.22, 0);
-              const lowerBag = new THREE.Mesh(new THREE.CylinderGeometry(0.165, 0.088, 0.30, 14), hakamaMat);
-              lowerBag.position.set(0, -0.56, 0);
-              const ankleCuff = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.076, 0.06, 12), sashBlackMat);
-              ankleCuff.position.set(0, -0.71, 0);
-              g.add(upperBag, lowerBag, ankleCuff);
-              return g;
-            }
-            if (rawLegL) rawLegL.add(makeHakamaLeg());
-            if (rawLegR) rawLegR.add(makeHakamaLeg());
-          }
 
           modelHolder.add(loadedVrm.scene);
           loadingOrb.visible = false;
@@ -1184,11 +1214,18 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
       vrm.springBoneManager.update(Math.min(0.05, dt * 2));
     }
 
-    if (rightWeapon.userData.spinPart) {
-      if (wType === 'infinity_orbs') rightWeapon.userData.spinPart.rotation.y = time * 4.2;
-      else rightWeapon.userData.spinPart.rotation.z = time * 3.4;
+    if (rightWeapon.userData.spinPart) rightWeapon.userData.spinPart.rotation.z = time * 3.4;
+
+    // Animate Gojo's Flickering Red (Right) & Blue (Left) Cursed-Energy Fire Orbs!
+    for (const orb of [rightWeapon.userData.cursedOrb, leftWeapon.userData.cursedOrb]) {
+      if (!orb || !orb.userData.cursedFlames) continue;
+      orb.rotation.y = time * 2.8;
+      for (const fl of orb.userData.cursedFlames) {
+        const flick = 0.82 + Math.sin(time * 16.0 + fl.phase) * 0.24;
+        fl.m.scale.set(0.9 + Math.cos(time * 12 + fl.phase) * 0.12, flick, 1.0);
+        fl.m.position.y = 0.05 + Math.sin(time * 10 + fl.phase) * 0.018;
+      }
     }
-    if (leftWeapon.userData.spinPart) leftWeapon.userData.spinPart.rotation.y = -time * 4.2;
 
     // Live 3D Weapon-Tip Energy Ribbon Trail ONLY during active strike sweep window (p = 0.20..0.72) for razor-clean sync!
     if (ribbonTrail) {
