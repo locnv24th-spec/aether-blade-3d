@@ -225,36 +225,39 @@ export function evaluateBurstPose(heroId, p, outPose) {
   }
 }
 
-// BESPOKE GOJO SATORU (JJK) FULL MARTIAL-ARTS & LIMITLESS ANIMATION SUITE!
+// BESPOKE SHINJUKU GOJO SATORU (JJK) ULTRA-BADASS 4-HIT HAND-TO-HAND TAIJUTSU COMBO!
 const GOJO_STRIKE_CLIPS = {
-  // Hit 1: Effortless High-Speed Right Open-Palm Snap Thrust (Blue-Imbued Strike!)
+  // Hit 1: Chưởng Đẩy Lục Nhãn — Lightning-fast Right Open-Palm Jab with Sharp Hip-Whip!
   strike1: [
-    { t: 0.00, pose: { hipsY: -0.04, hipsRotY: -0.22, spineX: -0.06, spineY: -0.34, rArmX: -0.10, rArmY: -0.45, rArmZ: -0.78, rElbowY: 1.15, lArmX: 0.06, lArmY: -0.28, lArmZ: 1.08, lElbowY: -0.58, lLegX: 0.24, lKneeX: -0.28, rLegX: -0.20, rKneeX: -0.20 } },
-    { t: 0.22, ease: 'in', pose: { hipsY: -0.10, hipsRotY: -0.48, spineX: -0.12, spineY: -0.68, rArmX: -0.18, rArmY: -0.85, rArmZ: -0.58, rElbowY: 1.48, lArmX: 0.10, lArmY: -0.44, lArmZ: 0.96, lElbowY: -0.78, lLegX: 0.54, lKneeX: -0.64, rLegX: -0.42, rKneeX: -0.26 } },
-    { t: 0.46, ease: 'snap', pose: { hipsY: -0.08, hipsRotY: 0.54, spineX: -0.14, spineY: 0.84, rArmX: 0.02, rArmY: 1.44, rArmZ: -0.04, rElbowY: 0.06, lArmX: -0.12, lArmY: 0.56, lArmZ: 1.04, lElbowY: -0.92, lLegX: 0.68, lKneeX: -0.76, rLegX: -0.54, rKneeX: -0.22 } },
-    { t: 1.00, ease: 'smooth', pose: { hipsY: -0.03, hipsRotY: 0.06, spineX: -0.04, spineY: 0.22, rArmX: -0.10, rArmY: 0.36, rArmZ: -0.88, rElbowY: 0.96, lArmX: 0.08, lArmY: -0.22, lArmZ: 1.12, lElbowY: -0.54, lLegX: 0.16, lKneeX: -0.20, rLegX: -0.12, rKneeX: -0.16 } }
+    { t: 0.00, pose: { hipsY: -0.05, hipsRotX: -0.04, hipsRotY: -0.28, spineX: -0.08, spineY: -0.44, rArmX: -0.14, rArmY: -0.62, rArmZ: -0.72, rElbowY: 1.38, lArmX: 0.08, lArmY: -0.48, lArmZ: 0.88, lElbowY: -0.96, lLegX: 0.28, lKneeX: -0.36, rLegX: -0.24, rKneeX: -0.22 } },
+    { t: 0.20, ease: 'in', pose: { hipsY: -0.13, hipsRotX: -0.10, hipsRotY: -0.58, spineX: -0.16, spineY: -0.84, rArmX: -0.18, rArmY: -1.04, rArmZ: -0.48, rElbowY: 1.56, lArmX: 0.12, lArmY: -0.74, lArmZ: 0.56, lElbowY: -1.14, lLegX: 0.62, lKneeX: -0.74, rLegX: -0.50, rKneeX: -0.28 } },
+    { t: 0.44, ease: 'snap', pose: { hipsY: -0.10, hipsRotX: -0.14, hipsRotY: 0.66, spineX: -0.20, spineY: 1.02, rArmX: 0.02, rArmY: 1.52, rArmZ: -0.04, rElbowY: 0.04, lArmX: -0.16, lArmY: 0.78, lArmZ: 0.94, lElbowY: -1.28, lLegX: 0.76, lKneeX: -0.84, rLegX: -0.60, rKneeX: -0.22 } },
+    { t: 0.76, ease: 'smooth', pose: { hipsY: -0.08, hipsRotX: -0.08, hipsRotY: 0.44, spineX: -0.14, spineY: 0.72, rArmX: 0.02, rArmY: 1.24, rArmZ: -0.18, rElbowY: 0.22, lArmX: -0.10, lArmY: 0.52, lArmZ: 0.98, lElbowY: -1.04, lLegX: 0.54, lKneeX: -0.62, rLegX: -0.42, rKneeX: -0.22 } },
+    { t: 1.00, ease: 'smooth', pose: { hipsY: -0.02, hipsRotX: 0.0, hipsRotY: 0.06, spineX: 0.02, spineY: 0.22, rArmX: -0.26, rArmY: 0.58, rArmZ: -0.60, rElbowY: 1.32, lArmX: 0.06, lArmY: -0.32, lArmZ: 0.90, lElbowY: -0.64, lLegX: 0.14, lKneeX: -0.14, rLegX: -0.12, rKneeX: -0.14 } }
   ],
-  // Hit 2: Athletic High-Speed Spinning Roundhouse Kick!
+  // Hit 2: Liên Hoàn Quyền (Gojo vs Miguel!) — Blistering Left Hook -> Right Cross -> Left Palm Triple Hand-to-Hand Flurry!
   strike2: [
-    { t: 0.00, pose: { hipsY: -0.06, hipsRotY: 0.35, spineX: -0.08, spineY: 0.45, lArmZ: 0.72, lArmY: -0.45, rArmZ: -0.78, rArmY: 0.45, lLegX: 0.32, lKneeX: -0.42, rLegX: -0.22, rKneeX: -0.28 } },
-    { t: 0.24, ease: 'in', pose: { hipsY: 0.04, hipsRotY: -0.85, spineX: 0.18, spineZ: -0.26, spineY: -0.45, lArmZ: 0.42, lArmY: -0.68, rArmZ: -0.42, rArmY: 0.68, lLegX: 0.18, lKneeX: -0.26, rLegX: 1.15, rKneeX: -1.25 } },
-    { t: 0.50, ease: 'snap', pose: { hipsY: 0.08, hipsRotY: -1.55, spineX: 0.24, spineZ: -0.34, spineY: -0.68, lArmZ: 0.32, lArmY: -0.78, rArmZ: -0.52, rArmY: 0.72, lLegX: -0.14, lKneeX: -0.18, rLegX: 1.48, rLegZ: 0.38, rKneeX: -0.12 } },
-    { t: 1.00, ease: 'smooth', pose: { hipsY: -0.03, hipsRotY: 0.0, spineX: -0.04, spineZ: 0, spineY: 0.22, rArmX: -0.10, rArmY: 0.36, rArmZ: -0.88, rElbowY: 0.96, lArmX: 0.08, lArmY: -0.22, lArmZ: 1.12, lElbowY: -0.54, lLegX: 0.16, lKneeX: -0.20, rLegX: -0.12, rKneeX: -0.16 } }
+    { t: 0.00, pose: { hipsY: -0.12, hipsRotX: -0.10, hipsRotY: 0.48, spineX: -0.16, spineY: 0.72, lArmX: 0.04, lArmY: 0.74, lArmZ: 0.58, lElbowY: -1.48, rArmX: 0.0, rArmY: 0.52, rArmZ: -0.78, rElbowY: 1.44, lLegX: -0.38, lKneeX: -0.34, rLegX: 0.52, rKneeX: -0.62 } },
+    { t: 0.24, ease: 'snap', pose: { hipsY: -0.14, hipsRotX: -0.14, hipsRotY: -0.62, spineX: -0.22, spineY: -0.96, lArmX: 0.06, lArmY: -1.50, lArmZ: 0.06, lElbowY: -0.08, rArmX: -0.12, rArmY: -0.78, rArmZ: -0.68, rElbowY: 1.54, lLegX: -0.52, lKneeX: -0.28, rLegX: 0.72, rKneeX: -0.78 } },
+    { t: 0.50, ease: 'snap', pose: { hipsY: -0.12, hipsRotX: -0.14, hipsRotY: 0.66, spineX: -0.22, spineY: 1.02, lArmX: -0.12, lArmY: 0.82, lArmZ: 0.74, lElbowY: -1.48, rArmX: 0.06, rArmY: 1.52, rArmZ: -0.06, rElbowY: 0.06, lLegX: 0.68, lKneeX: -0.78, rLegX: -0.56, rKneeX: -0.26 } },
+    { t: 0.76, ease: 'snap', pose: { hipsY: -0.10, hipsRotX: -0.10, hipsRotY: -0.58, spineX: -0.18, spineY: -0.88, lArmX: 0.04, lArmY: -1.46, lArmZ: 0.08, lElbowY: -0.10, rArmX: -0.08, rArmY: -0.64, rArmZ: -0.76, rElbowY: 1.38, lLegX: 0.44, lKneeX: -0.54, rLegX: -0.38, rKneeX: -0.24 } },
+    { t: 1.00, ease: 'smooth', pose: { hipsY: -0.02, hipsRotX: 0.0, hipsRotY: 0.0, spineX: 0.02, spineY: 0.22, rArmX: -0.26, rArmY: 0.58, rArmZ: -0.60, rElbowY: 1.32, lArmX: 0.06, lArmY: -0.32, lArmZ: 0.90, lElbowY: -0.64, lLegX: 0.14, lKneeX: -0.14, rLegX: -0.12, rKneeX: -0.14 } }
   ],
-  // Hit 3: Blistering Twin-Hand Cursed Energy Flurry!
+  // Hit 3: Toàn Phong Lục Nhãn Cước — Explosive 360° Spinning Roundhouse Kick + Rising Hand-Blade!
   strike3: [
-    { t: 0.00, pose: { hipsY: -0.10, hipsRotY: -0.38, spineX: -0.14, spineY: -0.56, lArmX: 0.0, lArmY: -1.22, lArmZ: 0.10, lElbowY: -0.12, rArmX: 0.0, rArmY: 0.65, rArmZ: -0.65, rElbowY: 1.42, lLegX: 0.52, lKneeX: -0.64, rLegX: -0.44, rKneeX: -0.28 } },
-    { t: 0.34, ease: 'snap', pose: { hipsY: -0.12, hipsRotY: 0.52, spineX: -0.18, spineY: 0.76, lArmX: 0.0, lArmY: 0.65, lArmZ: 0.74, lElbowY: -1.35, rArmX: 0.04, rArmY: 1.42, rArmZ: -0.06, rElbowY: 0.08, lLegX: 0.66, lKneeX: -0.78, rLegX: -0.56, rKneeX: -0.26 } },
-    { t: 0.68, ease: 'snap', pose: { hipsY: -0.08, hipsRotY: -0.46, spineX: -0.16, spineY: -0.72, lArmX: 0.04, lArmY: -1.42, lArmZ: 0.06, lElbowY: -0.08, rArmX: 0.0, rArmY: -0.52, rArmZ: -0.78, rElbowY: 1.32, lLegX: 0.58, lKneeX: -0.68, rLegX: -0.48, rKneeX: -0.26 } },
-    { t: 1.00, ease: 'smooth', pose: { hipsY: -0.03, hipsRotY: 0.0, spineX: -0.04, spineY: 0.22, rArmX: -0.10, rArmY: 0.36, rArmZ: -0.88, rElbowY: 0.96, lArmX: 0.08, lArmY: -0.22, lArmZ: 1.12, lElbowY: -0.54, lLegX: 0.16, lKneeX: -0.20, rLegX: -0.12, rKneeX: -0.16 } }
+    { t: 0.00, pose: { hipsY: -0.10, hipsRotX: -0.08, hipsRotY: 0.28, spineX: -0.12, spineY: 0.36, lArmZ: 0.68, lArmY: -0.54, lElbowY: -1.12, rArmZ: -0.68, rArmY: 0.54, rElbowY: 1.12, lLegX: 0.36, lKneeX: -0.48, rLegX: -0.28, rKneeX: -0.34 } },
+    { t: 0.24, ease: 'in', pose: { hipsY: 0.12, hipsRotX: 0.06, hipsRotY: Math.PI * 0.72, spineX: 0.18, spineZ: -0.28, spineY: -0.28, lArmZ: 0.38, lArmY: -0.68, lElbowY: -0.82, rArmZ: -0.38, rArmY: 0.68, rElbowY: 0.82, lLegX: 0.24, lKneeX: -0.36, rLegX: 1.24, rKneeX: -1.18 } },
+    { t: 0.52, ease: 'snap', pose: { hipsY: 0.18, hipsRotX: 0.12, hipsRotY: Math.PI * 1.85, spineX: 0.26, spineZ: -0.36, spineY: -0.46, lArmZ: 0.28, lArmY: -0.82, lElbowY: -0.48, rArmZ: -0.44, rArmY: 0.84, rElbowY: 0.44, lLegX: -0.16, lKneeX: -0.22, rLegX: 1.56, rLegZ: 0.38, rKneeX: -0.08 } },
+    { t: 0.82, ease: 'smooth', pose: { hipsY: -0.06, hipsRotX: -0.06, hipsRotY: Math.PI * 2.0, spineX: -0.08, spineZ: 0, spineY: 0.18, lArmZ: 0.78, lArmY: -0.42, lElbowY: -0.78, rArmZ: -0.68, rArmY: 0.44, rElbowY: 1.12, lLegX: 0.26, lKneeX: -0.36, rLegX: -0.22, rKneeX: -0.26 } },
+    { t: 1.00, ease: 'smooth', pose: { hipsY: -0.02, hipsRotX: 0.0, hipsRotY: Math.PI * 2.0, spineX: 0.02, spineZ: 0, spineY: 0.22, rArmX: -0.26, rArmY: 0.58, rArmZ: -0.60, rElbowY: 1.32, lArmX: 0.06, lArmY: -0.32, lArmZ: 0.90, lElbowY: -0.64, lLegX: 0.14, lKneeX: -0.14, rLegX: -0.12, rKneeX: -0.14 } }
   ],
-  // Hit 4 (Finisher): Iconic Gojo BLACK FLASH (Hắc Thiểm) Explosive Gut-Punch!
+  // Hit 4 (Finisher): ⚡ HẮC THIỂM: NHẤT THỐN QUYỀN — Deep Coiled One-Inch Black Flash Gut-Punch Explosion!
   strike4: [
-    { t: 0.00, pose: { hipsY: -0.14, hipsRotY: -0.45, spineX: -0.16, spineY: -0.68, rArmX: 0.08, rArmY: -1.08, rArmZ: -0.55, rElbowY: 1.48, lArmX: 0.0, lArmY: -0.85, lArmZ: 0.28, lElbowY: -0.35, lLegX: 0.58, lKneeX: -0.76, rLegX: -0.48, rKneeX: -0.38 } },
-    { t: 0.26, ease: 'in', pose: { hipsY: -0.22, hipsRotY: -0.72, spineX: -0.24, spineY: -1.02, rArmX: 0.14, rArmY: -1.32, rArmZ: -0.42, rElbowY: 1.56, lArmX: -0.06, lArmY: -1.05, lArmZ: 0.16, lElbowY: -0.22, lLegX: 0.78, lKneeX: -0.96, rLegX: -0.64, rKneeX: -0.44 } },
-    { t: 0.50, ease: 'snap', pose: { hipsY: -0.14, hipsRotY: 0.74, spineX: -0.26, spineY: 1.08, rArmX: 0.04, rArmY: 1.54, rArmZ: -0.02, rElbowY: 0.04, lArmX: -0.18, lArmY: 0.92, lArmZ: 0.86, lElbowY: -1.18, lLegX: 0.86, lKneeX: -0.98, rLegX: -0.70, rKneeX: -0.24 } },
-    { t: 0.80, ease: 'smooth', pose: { hipsY: -0.12, hipsRotY: 0.54, spineX: -0.18, spineY: 0.78, rArmX: 0.04, rArmY: 1.32, rArmZ: -0.14, rElbowY: 0.16, lArmX: -0.10, lArmY: 0.68, lArmZ: 0.94, lElbowY: -0.96, lLegX: 0.68, lKneeX: -0.76, rLegX: -0.54, rKneeX: -0.24 } },
-    { t: 1.00, ease: 'smooth', pose: { hipsY: -0.03, hipsRotY: 0.0, spineX: -0.04, spineY: 0.22, rArmX: -0.10, rArmY: 0.36, rArmZ: -0.88, rElbowY: 0.96, lArmX: 0.08, lArmY: -0.22, lArmZ: 1.12, lElbowY: -0.54, lLegX: 0.16, lKneeX: -0.20, rLegX: -0.12, rKneeX: -0.16 } }
+    { t: 0.00, pose: { hipsY: -0.16, hipsRotX: -0.10, hipsRotY: -0.52, spineX: -0.18, spineY: -0.78, rArmX: 0.12, rArmY: -1.12, rArmZ: -0.48, rElbowY: 1.54, lArmX: 0.0, lArmY: -0.92, lArmZ: 0.22, lElbowY: -0.32, lLegX: 0.62, lKneeX: -0.82, rLegX: -0.54, rKneeX: -0.42 } },
+    { t: 0.26, ease: 'in', pose: { hipsY: -0.25, hipsRotX: -0.16, hipsRotY: -0.82, spineX: -0.28, spineY: -1.14, rArmX: 0.18, rArmY: -1.38, rArmZ: -0.38, rElbowY: 1.62, lArmX: -0.08, lArmY: -1.14, lArmZ: 0.14, lElbowY: -0.18, lLegX: 0.84, lKneeX: -1.04, rLegX: -0.70, rKneeX: -0.48 } },
+    { t: 0.48, ease: 'snap', pose: { hipsY: -0.16, hipsRotX: -0.22, hipsRotY: 0.82, spineX: -0.32, spineY: 1.18, rArmX: 0.04, rArmY: 1.58, rArmZ: -0.02, rElbowY: 0.03, lArmX: -0.22, lArmY: 1.04, lArmZ: 0.82, lElbowY: -1.28, lLegX: 0.92, lKneeX: -1.04, rLegX: -0.76, rKneeX: -0.24 } },
+    { t: 0.80, ease: 'smooth', pose: { hipsY: -0.12, hipsRotX: -0.14, hipsRotY: 0.58, spineX: -0.22, spineY: 0.82, rArmX: 0.04, rArmY: 1.36, rArmZ: -0.12, rElbowY: 0.14, lArmX: -0.12, lArmY: 0.72, lArmZ: 0.90, lElbowY: -1.02, lLegX: 0.68, lKneeX: -0.78, rLegX: -0.56, rKneeX: -0.24 } },
+    { t: 1.00, ease: 'smooth', pose: { hipsY: -0.02, hipsRotX: 0.0, hipsRotY: 0.0, spineX: 0.02, spineY: 0.22, rArmX: -0.26, rArmY: 0.58, rArmZ: -0.60, rElbowY: 1.32, lArmX: 0.06, lArmY: -0.32, lArmZ: 0.90, lElbowY: -0.64, lLegX: 0.14, lKneeX: -0.14, rLegX: -0.12, rKneeX: -0.14 } }
   ]
 };
 

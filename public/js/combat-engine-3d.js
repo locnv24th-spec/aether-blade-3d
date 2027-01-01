@@ -656,6 +656,29 @@ export class CombatEngine3D {
           return;
         }
 
+        // GOJO SATORU DEDICATED 4-HIT JJK HAND-TO-HAND TAIJUTSU PIPELINE (NO sword slash planes!)
+        if (f.heroId === 'gojo') {
+          this.vfx.spawnGojoTaijutsuStrike(new THREE.Vector3(f.x, f.y, f.z), f.yaw, step);
+          if (step === 3) {
+            this.vfx.spawnGroundCrater(new THREE.Vector3(f.x + Math.sin(f.yaw) * 2.3, 0, f.z + Math.cos(f.yaw) * 2.3), 'blood', 4.4, 2.8);
+          }
+          if (f.isLocal && this.mode === 'online' && this.netSend) {
+            this.netSend({ type: 'fx', kind: 'slash', x: f.x, y: f.y, z: f.z, yaw: f.yaw, el: step === 3 ? 'blood' : 'infinity', scale: step === 3 ? 2.1 : 1.4, tilt: [0.15, -0.35, 0.0, 1.2][step], heavy });
+          }
+          if (opp) {
+            const dist = Math.hypot(opp.x - f.x, opp.z - f.z);
+            const reach = f.hero.stats.attackRange + (f.awakeTimer > 0 ? 0.85 : 0) + (step === 3 ? 0.95 : 0.35);
+            if (dist <= reach && Math.abs(opp.y - f.y) < 3.0) {
+              if (f.isLocal || this.mode !== 'online') {
+                const basicLabel = isCounter ? '⚡ PHẢN KÍCH!' : (step === 3 ? '⚡ HẮC THIỂM!' : (step === 1 ? '🔵 LIÊN HOÀN!' : null));
+                if (step === 3) this.vfx.spawnBlackFlashImpact(new THREE.Vector3(opp.x, opp.y + 1.15, opp.z));
+                this.applyDamage(f, opp, dmg, heavy ? 0.28 : 0.10, heavy ? 3.2 : 1.15, heavy, basicLabel, true);
+              }
+            }
+          }
+          return;
+        }
+
         // Exact Blade-Aligned 4-Stance Slash Angles + Giant Crescent Sword Wave on Hit 4!
         const isRenjiSusanoo = f.heroId === 'renji' && f.awakeTimer > 0;
         const tilts = [0.22, -0.62, 0.04, 1.52];

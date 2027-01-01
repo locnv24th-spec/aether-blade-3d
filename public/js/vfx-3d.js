@@ -2307,6 +2307,97 @@ export class VfxManager3D {
     });
   }
 
+  // GOJO 4-HIT HAND-TO-HAND TAIJUTSU COMBO VFX (ZERO generic sword slashes — pure JJK martial-arts shockwaves & Black Flash!)
+  spawnGojoTaijutsuStrike(pos, yaw, step = 0) {
+    const dx = Math.sin(yaw), dz = Math.cos(yaw);
+    const px = -dz, pz = dx;
+    const grp = new THREE.Group();
+    grp.position.set(pos.x + dx * 1.45, pos.y + 1.28, pos.z + dz * 1.45);
+    grp.rotation.y = yaw;
+
+    const blueMat = new THREE.MeshBasicMaterial({ color: 0x24a8ff, transparent: true, opacity: 0.94, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+    const redMat = new THREE.MeshBasicMaterial({ color: 0xff2248, transparent: true, opacity: 0.94, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+    const whiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.98, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+
+    if (step === 0) {
+      // Hit 1: Crisp Electric-Blue Open-Palm Sonic Shockwave Cone + Pressure Rings!
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.92, 2.5, 16, 1, true), blueMat);
+      cone.rotation.x = Math.PI / 2; cone.position.z = 0.85;
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.085, 6, 24), whiteMat);
+      const ring2 = new THREE.Mesh(new THREE.TorusGeometry(1.18, 0.06, 6, 24), blueMat);
+      ring2.position.z = 0.55;
+      grp.add(cone, ring, ring2);
+      this.flashLight(grp.position, 0x2ab4ff, 11.0, 0.20);
+      this.addEffect(grp, 0.30, (p) => {
+        const sc = 0.65 + easeOutQuad(p) * 1.35;
+        cone.scale.set(sc, 0.8 + p * 0.7, sc);
+        ring.scale.setScalar(sc * 1.1); ring2.scale.setScalar(sc * 1.35);
+        ring2.position.z = 0.55 + p * 1.25;
+        blueMat.opacity = (1 - p) * 0.94; whiteMat.opacity = (1 - p) * 0.98;
+      });
+    } else if (step === 1) {
+      // Hit 2: Blistering Triple Alternating Blue/Red Cursed-Energy Fist Flurry Rings!
+      const bursts = [];
+      const offsets = [[-0.55, 0.14, 0.25, blueMat], [0.55, -0.05, 0.75, redMat], [-0.25, 0.22, 1.25, blueMat]];
+      for (const [ox, oy, oz, mat] of offsets) {
+        const sub = new THREE.Group();
+        sub.position.set(ox, oy, oz);
+        const r1 = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.08, 6, 20), mat);
+        const r2 = new THREE.Mesh(new THREE.ConeGeometry(0.56, 1.5, 12, 1, true), mat);
+        r2.rotation.x = Math.PI / 2; r2.position.z = 0.45;
+        const flash = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), whiteMat);
+        sub.add(r1, r2, flash);
+        grp.add(sub);
+        bursts.push(sub);
+      }
+      this.flashLight(grp.position, 0x80b8ff, 13.0, 0.24);
+      this.addEffect(grp, 0.34, (p) => {
+        bursts.forEach((b, i) => {
+          const lp = Math.max(0, Math.min(1, (p - i * 0.14) / 0.72));
+          b.visible = lp > 0;
+          b.scale.setScalar(0.55 + easeOutQuad(lp) * 1.25);
+          b.position.z += lp * 0.06;
+        });
+        blueMat.opacity = (1 - p) * 0.94; redMat.opacity = (1 - p) * 0.94; whiteMat.opacity = (1 - p) * 0.96;
+      });
+    } else if (step === 2) {
+      // Hit 3: Sweeping 360° Electric-Blue & Crimson Spinning Roundhouse Wind-Kick Arc!
+      grp.position.set(pos.x, pos.y + 1.18, pos.z);
+      const kickArc1 = new THREE.Mesh(new THREE.TorusGeometry(2.15, 0.16, 6, 36, Math.PI * 1.65), blueMat);
+      kickArc1.rotation.x = Math.PI / 2;
+      const kickArc2 = new THREE.Mesh(new THREE.TorusGeometry(1.75, 0.09, 6, 32, Math.PI * 1.45), redMat);
+      kickArc2.rotation.x = Math.PI / 2; kickArc2.rotation.z = 0.4;
+      const kickCore = new THREE.Mesh(new THREE.TorusGeometry(2.15, 0.06, 6, 36, Math.PI * 1.55), whiteMat);
+      kickCore.rotation.x = Math.PI / 2;
+      grp.add(kickArc1, kickArc2, kickCore);
+      this.flashLight(grp.position, 0x48c4ff, 14.0, 0.26);
+      this.addEffect(grp, 0.36, (p, dt) => {
+        grp.rotation.y += dt * 16.5;
+        const sc = 0.75 + easeOutQuad(p) * 0.65;
+        grp.scale.set(sc, 1.0, sc);
+        blueMat.opacity = (1 - p) * 0.94; redMat.opacity = (1 - p) * 0.92; whiteMat.opacity = (1 - p) * 0.98;
+      });
+    } else {
+      // Hit 4 (Finisher): FULL JJK BLACK FLASH (⚡ HẮC THIỂM!) Pitch-Black & Crimson Lightning Gut-Punch Explosion!
+      const impactPos = new THREE.Vector3(pos.x + dx * 2.15, pos.y + 1.18, pos.z + dz * 2.15);
+      this.spawnBlackFlashImpact(impactPos);
+      // Forward shockwave blast cone bursting behind the target!
+      const blastCone = new THREE.Mesh(new THREE.ConeGeometry(1.45, 4.2, 18, 1, true), redMat);
+      blastCone.rotation.x = Math.PI / 2; blastCone.position.z = 1.65;
+      const blastRing = new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.12, 6, 26), whiteMat);
+      blastRing.position.z = 0.95;
+      grp.add(blastCone, blastRing);
+      this.addEffect(grp, 0.40, (p) => {
+        const sc = 0.7 + easeOutQuad(p) * 1.55;
+        blastCone.scale.set(sc, 0.8 + p * 0.9, sc);
+        blastRing.scale.setScalar(sc * 1.25);
+        blastRing.position.z = 0.95 + p * 2.2;
+        redMat.opacity = (1 - p) * 0.94; whiteMat.opacity = (1 - p) * 0.98;
+      });
+    }
+    void px; void pz;
+  }
+
   spawnRedImpactBurst(pos) {
     const grp = new THREE.Group();
     grp.position.set(pos.x, Math.max(1.0, pos.y), pos.z);
