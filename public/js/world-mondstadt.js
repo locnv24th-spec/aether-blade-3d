@@ -4,6 +4,7 @@
 // (ZERO spiky green triangles!), Volumetric Slanted God-Ray Sunbeams & Live Flickering Arena Lantern Pillars!
 
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { ELEMENTS } from './heroes-data.js';
 
 export const ARENA_RADIUS = 38.0;
@@ -538,6 +539,13 @@ export function buildWorld(scene, toonGradient, isMobile, mapId = 'mondstadt') {
     }
     shrineMon.add(base1, base2, roof1, roof2, skullCore, hornL, hornR, eyeL, eyeR, maw);
     worldGroup.add(shrineMon);
+    // Seamlessly swap North Rim monument with Blender-sculpted Curved Pagoda Malevolent Shrine .GLB!
+    new GLTFLoader().load('models/malevolent_shrine.glb?v=1', (gltf) => {
+      shrineMon.children.slice().forEach((c) => shrineMon.remove(c));
+      const m = gltf.scene;
+      m.scale.setScalar(5.2);
+      shrineMon.add(m);
+    }, undefined, () => {});
 
     // Instanced 28 Ruined Shibuya Skyscrapers + Floating Debris Boulders (2 Draw Calls!)
     const ruinMat = new THREE.MeshStandardMaterial({ color: 0x18131a, roughness: 0.82, metalness: 0.22 });

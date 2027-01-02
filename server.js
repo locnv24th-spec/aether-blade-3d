@@ -254,6 +254,36 @@ const server = http.createServer((req, res) => {
   const urlObj = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
   const pathname = decodeURIComponent(urlObj.pathname);
 
+  // Local-only 3D VRM Studio Portrait saver (127.0.0.1 / ::1 only)
+  if (req.method === 'POST' && pathname === '/api/save-portrait') {
+    const ip = req.socket.remoteAddress || '';
+    const isLocal = ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1';
+    const heroId = urlObj.searchParams.get('id') || '';
+    if (!isLocal || !VALID_HEROES.has(heroId)) {
+      res.writeHead(403, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ ok: false }));
+      return;
+    }
+    const chunks = [];
+    req.on('data', (c) => chunks.push(c));
+    req.on('end', () => {
+      try {
+        const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+        const b64 = String(body.dataUrl || '').replace(/^data:image\/jpeg;base64,/, '');
+        const outPath = path.join(PUBLIC_DIR, 'assets', 'portraits', `${heroId}.jpg`);
+        fs.mkdirSync(path.dirname(outPath), { recursive: true });
+        fs.writeFileSync(outPath, Buffer.from(b64, 'base64'));
+        fileCache.delete(outPath);
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: true, id: heroId, bytes: fs.statSync(outPath).size }));
+      } catch (e) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: false, err: String(e) }));
+      }
+    });
+    return;
+  }
+
   // CORS for mobile APK WebView & remote access
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');

@@ -135,6 +135,13 @@ export class SoundEngine {
     this.tone(700, 1420, 0.60, 'sine', 0.15);
     this.noise(0.52, 0.19, 980);
   }
+  // Ominous JJK Mahoraga 8-Spoked Dharma Wheel Rotation "KENG!" Metallic Temple Bell + Heavy Sub-Click!
+  playDharmaWheelTurn() {
+    this.tone(1180, 1140, 0.85, 'sine', 0.22);
+    this.tone(2360, 2290, 0.62, 'triangle', 0.14);
+    this.tone(165, 52, 0.34, 'sawtooth', 0.18);
+    this.noise(0.11, 0.14, 2400);
+  }
 }
 
 // ---------- Anime Mobile Luminous Motion-Blur Crescent Slash Texture (Honkai / PGR / WuWa Force!) ----------
@@ -467,57 +474,55 @@ export class VfxManager3D {
 
   spawnMagicCircle(pos, elementId, radius = 3.2, life = 0.72) {
     const el = ELEMENTS[elementId] || ELEMENTS.anemo;
-    const mat = new THREE.MeshBasicMaterial({ map: this.texCircle, color: el.glow, transparent: true, opacity: 0.94, side: THREE.DoubleSide, depthWrite: false });
+    const mat = new THREE.MeshBasicMaterial({ map: this.texCircle, color: el.color, transparent: true, opacity: 0.56, side: THREE.DoubleSide, depthWrite: false });
     const m = new THREE.Mesh(this.geoPlane, mat);
     m.rotation.x = -Math.PI / 2;
-    m.position.set(pos.x, pos.y + 0.06, pos.z);
-    m.scale.setScalar(radius * 2);
+    m.position.set(pos.x, pos.y + 0.05, pos.z);
+    m.scale.setScalar(radius * 1.9);
     this.addEffect(m, life, (p, dt) => {
-      m.rotation.z += dt * 2.4;
-      m.scale.setScalar(radius * 2 * (0.72 + Math.min(1, p * 4.5) * 0.32));
-      mat.opacity = (1 - p) * 0.94;
+      m.rotation.z += dt * 1.8;
+      m.scale.setScalar(radius * 1.9 * (0.78 + Math.min(1, p * 4.2) * 0.24));
+      mat.opacity = (1 - p) * 0.56;
     });
   }
 
-  // 3D Swirling Anime Wind-Gust & Air-Pressure Shockwave (Luồng Gió tạo cảm giác lực cực mạnh!)
+  // Clean Crisp Air-Pressure Wind Ring (Highlights Impact Force Without Cluttering Characters!)
   spawnWindGust(pos, yaw, elementId, scale = 1.0, heavy = false) {
     const el = ELEMENTS[elementId] || ELEMENTS.anemo;
     const grp = new THREE.Group();
-    grp.position.set(pos.x, pos.y + 0.65, pos.z);
+    grp.position.set(pos.x, pos.y + 0.55, pos.z);
     grp.rotation.y = yaw;
 
-    // Swirling translucent white-elemental wind ribbon cylinder
     const windMat = new THREE.MeshBasicMaterial({
       map: this.texWind,
-      color: 0xf4fcff,
+      color: el.glow,
       transparent: true,
-      opacity: heavy ? 0.88 : 0.68,
+      opacity: heavy ? 0.44 : 0.28,
       side: THREE.DoubleSide,
       depthWrite: false
     });
     const windWrap = new THREE.Mesh(this.geoWindCyl, windMat);
-    windWrap.scale.setScalar(scale * (heavy ? 1.65 : 1.20));
+    windWrap.scale.setScalar(scale * (heavy ? 1.32 : 1.02));
     grp.add(windWrap);
 
-    // Secondary elemental air-pressure ground shock ring
     const pressMat = new THREE.MeshBasicMaterial({
-      color: el.glow,
+      color: el.color,
       transparent: true,
-      opacity: heavy ? 0.78 : 0.54,
+      opacity: heavy ? 0.52 : 0.34,
       side: THREE.DoubleSide,
       depthWrite: false
     });
     const pressRing = new THREE.Mesh(this.geoRing, pressMat);
-    pressRing.position.y = -0.56;
+    pressRing.position.y = -0.48;
     grp.add(pressRing);
 
-    this.addEffect(grp, heavy ? 0.62 : 0.40, (p, dt) => {
-      windWrap.rotation.y += dt * (heavy ? 11.5 : 14.5);
-      const ex = 0.95 + p * (heavy ? 2.25 : 1.45);
-      windWrap.scale.set(scale * ex, scale * (1.1 + p * 0.55), scale * ex);
-      pressRing.scale.setScalar(0.75 + p * scale * (heavy ? 4.6 : 2.8));
-      windMat.opacity = (1 - p) * (heavy ? 0.88 : 0.68);
-      pressMat.opacity = (1 - p) * (heavy ? 0.78 : 0.54);
+    this.addEffect(grp, heavy ? 0.48 : 0.32, (p, dt) => {
+      windWrap.rotation.y += dt * (heavy ? 9.5 : 11.5);
+      const ex = 0.92 + p * (heavy ? 1.65 : 1.15);
+      windWrap.scale.set(scale * ex, scale * (0.95 + p * 0.35), scale * ex);
+      pressRing.scale.setScalar(0.75 + p * scale * (heavy ? 3.6 : 2.2));
+      windMat.opacity = (1 - p) * (heavy ? 0.44 : 0.28);
+      pressMat.opacity = (1 - p) * (heavy ? 0.52 : 0.34);
     });
   }
 
@@ -553,57 +558,74 @@ export class VfxManager3D {
     });
   }
 
-  // Anime Mobile Luminous + Motion-Blur Crescent Slash Ribbon (Reserved for E / Q / F / R Skills!)
+  // GENSHIN IMPACT × WUTHERING WAVES CLEAN ANIME ENERGY SLASH SHADER (Crisp Colored Body + Thin Luminous Rim — ZERO Glare!)
   spawnSlash(pos, yaw, elementId, scale = 1.0, tiltZ = 0.0, heavy = false) {
     const el = ELEMENTS[elementId] || ELEMENTS.pyro;
     const grp = new THREE.Group();
     grp.position.set(pos.x, pos.y + 1.24, pos.z);
     grp.rotation.y = yaw;
 
-    // Outer wide luminous blurred elemental aura (soft feathered glow!)
-    const matAura = new THREE.MeshBasicMaterial({
-      map: this.texSlash,
-      color: el.glow,
+    const slashMat = new THREE.ShaderMaterial({
       transparent: true,
-      opacity: heavy ? 0.72 : 0.55,
-      blending: THREE.AdditiveBlending,
+      depthWrite: false,
       side: THREE.DoubleSide,
-      depthWrite: false
+      blending: THREE.NormalBlending,
+      uniforms: {
+        uProgress: { value: 0.0 },
+        uColor: { value: new THREE.Color(el.color) },
+        uDark: { value: new THREE.Color(el.darkHex || '#101424') },
+        uGlow: { value: new THREE.Color(el.glow) },
+        uHeavy: { value: heavy ? 1.0 : 0.0 }
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+      `,
+      fragmentShader: `
+        uniform float uProgress;
+        uniform vec3 uColor;
+        uniform vec3 uDark;
+        uniform vec3 uGlow;
+        uniform float uHeavy;
+        varying vec2 vUv;
+        void main() {
+          vec2 p = (vUv - 0.5) * 2.0;
+          float r = length(p);
+          float ang = atan(p.y, p.x);
+          float arcNorm = clamp((ang + 2.25) / 4.5, 0.0, 1.0);
+          float head = clamp(uProgress * 1.65 + 0.14, 0.0, 1.15);
+          float tail = max(0.0, uProgress * 1.25 - 0.42);
+          float sweepMask = smoothstep(tail, tail + 0.20, arcNorm) * (1.0 - smoothstep(head - 0.08, head + 0.04, arcNorm));
+          float taper = sin(clamp((arcNorm - tail) / max(0.05, head - tail), 0.0, 1.0) * 3.14159);
+          float bandOuter = 0.94;
+          float bandWidth = mix(0.22, 0.31, uHeavy) * (0.30 + 0.70 * taper);
+          float bandInner = bandOuter - bandWidth;
+          float radMask = smoothstep(bandInner, bandInner + 0.07, r) * (1.0 - smoothstep(bandOuter - 0.03, bandOuter + 0.02, r));
+          float coreEdge = smoothstep(bandOuter - 0.055, bandOuter - 0.015, r) * (1.0 - smoothstep(bandOuter - 0.01, bandOuter + 0.015, r));
+          float alpha = radMask * sweepMask * (1.0 - smoothstep(0.68, 1.0, uProgress));
+          if (alpha < 0.02) discard;
+          // Deep crisp ink-colored body transitioning into vivid elemental edge + thin bright razor rim (never blinding white!)
+          vec3 col = mix(uDark * 0.8 + uColor * 0.45, uColor, smoothstep(bandInner, bandOuter - 0.08, r));
+          col = mix(col, uGlow, smoothstep(bandOuter - 0.12, bandOuter - 0.04, r));
+          col += vec3(0.85, 0.90, 1.0) * coreEdge;
+          gl_FragColor = vec4(col, clamp(alpha * (0.82 + uHeavy * 0.10), 0.0, 0.92));
+        }
+      `
     });
-    const pAura = new THREE.Mesh(this.geoPlane, matAura);
-    pAura.rotation.x = -Math.PI / 2; pAura.rotation.y = tiltZ; pAura.rotation.z = -Math.PI / 2;
-    pAura.scale.setScalar(5.8 * scale);
-    grp.add(pAura);
+    const slashMesh = new THREE.Mesh(this.geoPlane, slashMat);
+    slashMesh.rotation.x = -Math.PI / 2;
+    slashMesh.rotation.y = tiltZ;
+    slashMesh.rotation.z = -Math.PI / 2;
+    slashMesh.scale.setScalar((heavy ? 5.1 : 4.1) * scale);
+    grp.add(slashMesh);
 
-    // Mid saturated elemental motion-blur smear crescent
-    const matOuter = new THREE.MeshBasicMaterial({ map: this.texSlash, color: el.color, transparent: true, opacity: 0.96, side: THREE.DoubleSide, depthWrite: false });
-    const pOuter = new THREE.Mesh(this.geoPlane, matOuter);
-    pOuter.rotation.copy(pAura.rotation);
-    pOuter.scale.setScalar(4.9 * scale);
-    pOuter.position.y = 0.02;
-    grp.add(pOuter);
+    if (heavy) this.spawnWindGust(pos, yaw, elementId, scale * 0.82, true);
+    this.flashLight(pos, el.glow, heavy ? 4.8 : 2.6, heavy ? 0.22 : 0.14);
 
-    // Inner blinding white-hot blade streak
-    const matCore = new THREE.MeshBasicMaterial({ map: this.texSlash, color: 0xffffff, transparent: true, opacity: heavy ? 1.0 : 0.88, side: THREE.DoubleSide, depthWrite: false });
-    const pCore = new THREE.Mesh(this.geoPlane, matCore);
-    pCore.rotation.copy(pAura.rotation);
-    pCore.scale.setScalar(4.1 * scale);
-    pCore.position.y = 0.05;
-    grp.add(pCore);
-
-    // Spawn crisp 3D Swirling Wind Gust + Dynamic Elemental Light Flash!
-    this.spawnWindGust(pos, yaw, elementId, scale * 1.02, heavy);
-    this.flashLight(pos, el.glow, heavy ? 7.5 : 4.2, heavy ? 0.30 : 0.18);
-
-    this.addEffect(grp, heavy ? 0.36 : 0.24, (p, dt) => {
-      const spin = dt * (heavy ? 8.2 : 11.4);
-      pAura.rotation.z += spin * 0.85;
-      pOuter.rotation.z += spin;
-      pCore.rotation.z += spin * 1.08;
-      grp.scale.setScalar(0.90 + p * 0.44);
-      matAura.opacity = (1 - p) * (heavy ? 0.78 : 0.62);
-      matOuter.opacity = (1 - p) * 0.96;
-      matCore.opacity = (1 - p) * (heavy ? 1.0 : 0.90);
+    this.addEffect(grp, heavy ? 0.34 : 0.22, (p, dt) => {
+      slashMat.uniforms.uProgress.value = p;
+      slashMesh.rotation.z += dt * (heavy ? 5.2 : 7.4);
+      grp.scale.setScalar(0.92 + p * 0.30);
     });
   }
 
@@ -631,41 +653,69 @@ export class VfxManager3D {
     this.spawnHitSparks(pos, 'pyro', 18, true);
   }
 
-  // 7m Teleport Blink Dodge with Dark-Ink Elemental Silhouette Afterimage!
+  // HIGH-SPEED VISIBLE KINETIC DASH TRAIL (3–4 Smooth Anime Runner Silhouettes + Tapered Speed Streaks + Ground Dust — ZERO Wireframe Pills!)
   spawnTeleportBlink(fromPos, toPos, elementId, perfect = false) {
     const el = ELEMENTS[elementId] || ELEMENTS.anemo;
-    const tint = perfect ? 0x6ef7ff : el.glow;
-    this.spawnMagicCircle(fromPos, elementId, perfect ? 2.5 : 1.75, 0.55);
-    this.spawnMagicCircle(toPos, elementId, perfect ? 2.7 : 2.0, 0.65);
-    this.spawnWindGust(fromPos, Math.atan2(toPos.x - fromPos.x, toPos.z - fromPos.z), elementId, 1.15, perfect);
-    this.spawnWindGust(toPos, Math.atan2(toPos.x - fromPos.x, toPos.z - fromPos.z), elementId, 1.25, true);
-
-    // Dark-Ink Silhouette + Glowing Rim Ghost at departure point (Signature WuWa Dash!)
-    const ghostGrp = new THREE.Group();
-    ghostGrp.position.set(fromPos.x, fromPos.y + 0.95, fromPos.z);
-    const inkMat = new THREE.MeshBasicMaterial({ color: 0x0e101c, transparent: true, opacity: 0.78, depthWrite: false });
-    const rimMat = new THREE.MeshBasicMaterial({ color: tint, transparent: true, opacity: 0.88, wireframe: true, depthWrite: false });
-    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.26, 1.15, 6, 10), inkMat);
-    const rim = new THREE.Mesh(new THREE.CapsuleGeometry(0.30, 1.20, 6, 10), rimMat);
-    ghostGrp.add(body, rim);
-    this.addEffect(ghostGrp, perfect ? 0.56 : 0.36, (p) => {
-      ghostGrp.scale.set(1 + p * 0.4, 1 + p * 0.12, 1 + p * 0.4);
-      inkMat.opacity = (1 - p) * 0.78;
-      rimMat.opacity = (1 - p) * 0.88;
-    });
-
+    const tint = perfect ? 0x6ef7ff : el.color;
+    const edgeTint = perfect ? 0xd8faff : el.glow;
+    const yaw = Math.atan2(toPos.x - fromPos.x, toPos.z - fromPos.z);
     const dx = toPos.x - fromPos.x; const dz = toPos.z - fromPos.z;
-    const len = Math.max(0.5, Math.hypot(dx, dz));
-    const beamMat = new THREE.MeshBasicMaterial({ color: tint, transparent: true, opacity: 0.90, depthWrite: false });
-    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, len, 8), beamMat);
-    beam.position.set((fromPos.x + toPos.x) * 0.5, fromPos.y + 1.0, (fromPos.z + toPos.z) * 0.5);
-    beam.rotation.z = Math.PI / 2;
-    beam.rotation.y = -Math.atan2(dz, dx);
-    this.addEffect(beam, 0.28, (p) => {
-      beam.scale.set(1 - p * 0.8, 1, 1 - p * 0.8);
-      beamMat.opacity = (1 - p) * 0.90;
-    });
-    this.spawnHitSparks(toPos, elementId, perfect ? 14 : 7, perfect);
+    const len = Math.max(0.6, Math.hypot(dx, dz));
+
+    // Crisp ground launch & arrival dust bursts
+    this.spawnFootstepFx(fromPos, yaw, 'huanglong');
+    this.spawnFootstepFx(toPos, yaw, 'huanglong');
+
+    // 3–4 Smooth Translucent Anime Silhouettes (Torso + Shoulders + Head + Striding Legs, NO wireframe mesh!)
+    const steps = len > 4.6 ? 4 : 3;
+    for (let i = 0; i < steps; i++) {
+      const frac = i / Math.max(1, steps);
+      const gx = fromPos.x + dx * frac;
+      const gy = fromPos.y + (toPos.y - fromPos.y) * frac;
+      const gz = fromPos.z + dz * frac;
+      const ghostGrp = new THREE.Group();
+      ghostGrp.position.set(gx, gy, gz);
+      ghostGrp.rotation.y = yaw;
+
+      const baseAlpha = (0.20 + frac * 0.28) * (perfect ? 1.12 : 1.0);
+      const bodyMat = new THREE.MeshBasicMaterial({ color: tint, transparent: true, opacity: baseAlpha, depthWrite: false });
+      const coreMat = new THREE.MeshBasicMaterial({ color: 0x0b101c, transparent: true, opacity: baseAlpha * 0.85, depthWrite: false });
+
+      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.12, 0.66, 8), bodyMat);
+      torso.position.set(0, 1.12, 0.08); torso.rotation.x = 0.34;
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.135, 8, 6), coreMat);
+      head.position.set(0, 1.56, 0.22);
+      const legL = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.04, 0.68, 6), coreMat);
+      legL.position.set(-0.10, 0.44, -0.14); legL.rotation.x = -0.52;
+      const legR = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.04, 0.68, 6), bodyMat);
+      legR.position.set(0.10, 0.46, 0.18); legR.rotation.x = 0.48;
+      const footRing = new THREE.Mesh(new THREE.RingGeometry(0.24, 0.34, 18), new THREE.MeshBasicMaterial({ color: edgeTint, transparent: true, opacity: baseAlpha * 0.75, side: THREE.DoubleSide, depthWrite: false }));
+      footRing.rotation.x = -Math.PI / 2; footRing.position.y = 0.04;
+      ghostGrp.add(torso, head, legL, legR, footRing);
+
+      const life = (perfect ? 0.38 : 0.28) + i * 0.035;
+      this.addEffect(ghostGrp, life, (p) => {
+        const fade = 1 - p;
+        bodyMat.opacity = fade * baseAlpha;
+        coreMat.opacity = fade * baseAlpha * 0.85;
+        footRing.material.opacity = fade * baseAlpha * 0.75;
+      });
+    }
+
+    // Two whisper-thin tapered anime speed lines (never looks like a thick solid bar!)
+    for (let s = 0; s < 2; s++) {
+      const yOff = s === 0 ? 1.12 : 0.78;
+      const rMat = new THREE.MeshBasicMaterial({ color: s === 0 ? edgeTint : tint, transparent: true, opacity: s === 0 ? 0.44 : 0.30, side: THREE.DoubleSide, depthWrite: false });
+      const streak = new THREE.Mesh(new THREE.PlaneGeometry(len * 0.88, s === 0 ? 0.065 : 0.045), rMat);
+      streak.position.set((fromPos.x + toPos.x) * 0.5, fromPos.y + yOff, (fromPos.z + toPos.z) * 0.5);
+      streak.rotation.y = -Math.atan2(dz, dx);
+      this.addEffect(streak, 0.22, (p) => {
+        streak.scale.set(1 - p * 0.2, 1 - p * 0.9, 1);
+        rMat.opacity = (1 - p) * (s === 0 ? 0.44 : 0.30);
+      });
+    }
+
+    if (perfect) this.spawnMagicCircle(toPos, elementId, 2.1, 0.38);
   }
 
   // KAEL / RAIJIN FORTE: Phantom Shadow / Thunder Clone slashing on battlefield!
@@ -778,33 +828,34 @@ export class VfxManager3D {
     const grp = new THREE.Group();
     grp.position.set(pos.x, pos.y + 1.15, pos.z);
     const sparks = [];
-    for (let i = 0; i < count; i++) {
-      const mat = new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? el.color : 0xffffff, transparent: true, opacity: 0.96, depthWrite: false });
+    const safeCount = Math.min(heavy ? 10 : 6, count);
+    for (let i = 0; i < safeCount; i++) {
+      const mat = new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? el.color : el.glow, transparent: true, opacity: 0.90, depthWrite: false });
       const m = new THREE.Mesh(this.geoSpark, mat);
       const a = Math.random() * Math.PI * 2;
-      const spd = (heavy ? 9.5 : 5.8) * (0.6 + Math.random() * 0.7);
+      const spd = (heavy ? 8.2 : 5.2) * (0.6 + Math.random() * 0.65);
       m.userData = { vx: Math.cos(a) * spd, vy: (Math.random() - 0.1) * spd, vz: Math.sin(a) * spd, mat };
-      m.scale.set(heavy ? 1.4 : 0.9, heavy ? 2.4 : 1.2, heavy ? 1.4 : 0.9);
+      m.scale.set(heavy ? 1.1 : 0.75, heavy ? 1.9 : 1.0, heavy ? 1.1 : 0.75);
       grp.add(m); sparks.push(m);
     }
-    const ringMat = new THREE.MeshBasicMaterial({ color: el.glow, transparent: true, opacity: 0.92, side: THREE.DoubleSide, depthWrite: false });
+    const ringMat = new THREE.MeshBasicMaterial({ color: el.color, transparent: true, opacity: 0.74, side: THREE.DoubleSide, depthWrite: false });
     const ring = new THREE.Mesh(this.geoRing, ringMat);
     ring.rotation.x = Math.random() * 1.4;
-    const flareMat = new THREE.MeshBasicMaterial({ map: this.texFlare, color: el.glow, transparent: true, opacity: heavy ? 0.95 : 0.75, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+    const flareMat = new THREE.MeshBasicMaterial({ map: this.texFlare, color: el.glow, transparent: true, opacity: heavy ? 0.56 : 0.36, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
     const flare = new THREE.Mesh(this.geoPlane, flareMat);
-    flare.scale.setScalar(heavy ? 3.2 : 1.9);
+    flare.scale.setScalar(heavy ? 2.1 : 1.35);
     grp.add(ring, flare);
-    this.flashLight(pos, el.glow, heavy ? 8.5 : 4.0, heavy ? 0.28 : 0.16);
-    this.addEffect(grp, heavy ? 0.36 : 0.24, (p, dt) => {
+    this.flashLight(pos, el.glow, heavy ? 4.4 : 2.2, heavy ? 0.20 : 0.12);
+    this.addEffect(grp, heavy ? 0.30 : 0.20, (p, dt) => {
       for (const s of sparks) {
         s.position.x += s.userData.vx * dt; s.position.y += s.userData.vy * dt; s.position.z += s.userData.vz * dt;
-        s.userData.vy -= 13 * dt; s.scale.multiplyScalar(0.94); s.userData.mat.opacity = 1 - p;
+        s.userData.vy -= 13 * dt; s.scale.multiplyScalar(0.94); s.userData.mat.opacity = (1 - p) * 0.90;
       }
-      ring.scale.setScalar(0.5 + p * (heavy ? 3.6 : 2.0));
+      ring.scale.setScalar(0.45 + p * (heavy ? 2.8 : 1.7));
       flare.rotation.z += dt * 4.0;
-      flare.scale.setScalar((heavy ? 3.2 : 1.9) * (0.7 + p * 0.8));
-      ringMat.opacity = (1 - p) * 0.92;
-      flareMat.opacity = (1 - p) * (heavy ? 0.95 : 0.75);
+      flare.scale.setScalar((heavy ? 2.1 : 1.35) * (0.7 + p * 0.55));
+      ringMat.opacity = (1 - p) * 0.74;
+      flareMat.opacity = (1 - p) * (heavy ? 0.56 : 0.36);
     });
   }
 
@@ -1550,24 +1601,24 @@ export class VfxManager3D {
 
   spawnPlungeShockwave(pos, elementId, radius = 5.2) {
     const el = ELEMENTS[elementId] || ELEMENTS.anemo;
-    this.spawnMagicCircle(pos, elementId, radius, 0.80);
-    this.spawnGroundCrater(pos, elementId, radius * 0.9, 4.2);
-    this.spawnWindGust(pos, 0, elementId, 1.75, true);
+    this.spawnMagicCircle(pos, elementId, radius, 0.72);
+    this.spawnGroundCrater(pos, elementId, radius * 0.88, 3.8);
     const grp = new THREE.Group();
     grp.position.set(pos.x, pos.y + 0.08, pos.z);
-    const ringMat = new THREE.MeshBasicMaterial({ color: el.color, transparent: true, opacity: 0.94, side: THREE.DoubleSide, depthWrite: false });
-    const ring = new THREE.Mesh(this.geoRing, ringMat);
-    const pillarMat = new THREE.MeshBasicMaterial({ color: el.glow, transparent: true, opacity: 0.56, side: THREE.DoubleSide, depthWrite: false });
-    const pillar = new THREE.Mesh(this.geoPillar, pillarMat);
-    pillar.position.y = 3.1;
-    grp.add(ring, pillar);
-    this.addEffect(grp, 0.62, (p) => {
+    const ringMat = new THREE.MeshBasicMaterial({ color: el.color, transparent: true, opacity: 0.82, side: THREE.DoubleSide, depthWrite: false });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.76, 1.0, 32).rotateX(-Math.PI / 2), ringMat);
+    const edgeMat = new THREE.MeshBasicMaterial({ color: el.glow, transparent: true, opacity: 0.76, side: THREE.DoubleSide, depthWrite: false });
+    const edgeRing = new THREE.Mesh(new THREE.RingGeometry(0.92, 1.02, 32).rotateX(-Math.PI / 2), edgeMat);
+    edgeRing.position.y = 0.05;
+    grp.add(ring, edgeRing);
+    this.addEffect(grp, 0.52, (p) => {
       const ease = 1 - Math.pow(1 - p, 3);
       ring.scale.setScalar(0.4 + ease * radius);
-      pillar.scale.set(0.75 + ease * 1.5, 1.0 - p * 0.25, 0.75 + ease * 1.5);
-      ringMat.opacity = (1 - p) * 0.94; pillarMat.opacity = (1 - p) * 0.56;
+      edgeRing.scale.setScalar(0.45 + ease * radius * 1.06);
+      ringMat.opacity = (1 - p) * 0.82;
+      edgeMat.opacity = (1 - p) * 0.76;
     });
-    this.spawnHitSparks(pos, elementId, 16, true);
+    this.spawnHitSparks(pos, elementId, 10, true);
   }
 
   spawnFirePhoenix(startPos, yaw, range = 20.0) {
@@ -2310,8 +2361,6 @@ export class VfxManager3D {
   // Crisp Directional Teleport Flash-Step Afterimage Trail!
   spawnAfterimageFlash(fromPos, toPos, elementId) {
     this.spawnTeleportBlink(fromPos, toPos, elementId, true);
-    const mid = new THREE.Vector3().lerpVectors(fromPos, toPos, 0.5);
-    this.spawnPhantomClone(mid, Math.atan2(toPos.x - fromPos.x, toPos.z - fromPos.z), elementId, 0.48);
   }
 
   spawnInfinityDeflect(pos) {
@@ -2331,63 +2380,116 @@ export class VfxManager3D {
     });
   }
 
-  // TOJI FUSHIGURO: SUPERSONIC TAIJUTSU STRIKES (Hits 1-3) + INVERTED SPEAR OF HEAVEN CLEAVE (Hit 4)!
+  // TOJI FUSHIGURO: CRISP MAPPA IMPACT-FRAME TAIJUTSU VFX (INK-BLACK + DEEP STEEL-BLUE + RAZOR SILVER EDGE — ZERO WHITEOUT, ZERO RED!)
   spawnTojiStrike(pos, yaw, step = 0) {
     const dx = Math.sin(yaw), dz = Math.cos(yaw);
     const grp = new THREE.Group();
     grp.position.set(pos.x + dx * 1.45, pos.y + 1.24, pos.z + dz * 1.45);
     grp.rotation.y = yaw;
 
-    const crimMat = new THREE.MeshBasicMaterial({ color: 0xff1e44, transparent: true, opacity: 0.94, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
-    const blackMat = new THREE.MeshBasicMaterial({ color: 0x09050a, transparent: true, opacity: 0.92, side: THREE.DoubleSide, depthWrite: false });
-    const steelMat = new THREE.MeshBasicMaterial({ color: 0xf2f7ff, transparent: true, opacity: 0.98, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+    const inkMat = new THREE.MeshBasicMaterial({ color: 0x0b1019, transparent: true, opacity: 0.92, side: THREE.DoubleSide, depthWrite: false });
+    const steelMat = new THREE.MeshBasicMaterial({ color: 0x3b76b8, transparent: true, opacity: 0.88, side: THREE.DoubleSide, depthWrite: false });
+    const edgeMat = new THREE.MeshBasicMaterial({ color: 0xdaf0ff, transparent: true, opacity: 0.94, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
 
     if (step < 3) {
-      // Supersonic Air-Pressure Fist / Kick Shockwave Cone + Black-Crimson Speed Lines!
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.76 + step * 0.14, 2.4 + step * 0.4, 14, 1, true), steelMat);
-      cone.rotation.x = Math.PI / 2; cone.position.z = 0.85;
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.78 + step * 0.16, 0.08, 6, 20), crimMat);
-      grp.add(cone, ring);
-      this.flashLight(grp.position, 0xff2b4f, 9.0, 0.16);
-      this.addEffect(grp, 0.24, (p) => {
-        const sc = 0.7 + easeOutQuad(p) * 1.35;
-        cone.scale.set(sc, 0.8 + p * 0.7, sc);
-        ring.scale.setScalar(sc * 1.2);
-        ring.position.z = p * 1.1;
-        crimMat.opacity = (1 - p) * 0.94; steelMat.opacity = (1 - p) * 0.96;
+      // Crisp High-Contrast Ink-Black & Steel-Blue Kinetic Arc + Sonic Ring (Crystal Clear on Every Map!)
+      const tilt = step === 0 ? 0.35 : (step === 1 ? -0.45 : 0.08);
+      const inkArc = new THREE.Mesh(new THREE.TorusGeometry(1.75 + step * 0.22, 0.24, 6, 28, Math.PI * 1.18), inkMat);
+      inkArc.rotation.set(Math.PI * 0.44, tilt, -0.55);
+      const steelArc = new THREE.Mesh(new THREE.TorusGeometry(1.92 + step * 0.22, 0.12, 6, 28, Math.PI * 1.12), steelMat);
+      steelArc.rotation.set(Math.PI * 0.44, tilt, -0.55);
+      const silverEdge = new THREE.Mesh(new THREE.TorusGeometry(2.04 + step * 0.22, 0.045, 6, 28, Math.PI * 1.05), edgeMat);
+      silverEdge.rotation.set(Math.PI * 0.44, tilt, -0.55);
+      const sonicRing = new THREE.Mesh(new THREE.TorusGeometry(0.75 + step * 0.12, 0.065, 6, 22), steelMat);
+      sonicRing.position.z = 0.55;
+      grp.add(inkArc, steelArc, silverEdge, sonicRing);
+      this.flashLight(grp.position, 0x5ca0e6, 6.5, 0.14);
+      this.addEffect(grp, 0.28, (p, dt) => {
+        grp.rotation.y += dt * (step % 2 === 0 ? 5.5 : -5.5);
+        const sc = 0.72 + easeOutQuad(p) * 0.78;
+        grp.scale.setScalar(sc);
+        sonicRing.position.z = 0.55 + p * 1.65;
+        sonicRing.scale.setScalar(0.8 + p * 1.2);
+        inkMat.opacity = (1 - p) * 0.92; steelMat.opacity = (1 - p) * 0.88; edgeMat.opacity = (1 - p) * 0.94;
       });
     } else {
-      // Hit 4: INVERTED SPEAR OF HEAVEN Twin-Prong Crimson-Black Dimensional Cleave!
-      const arcOuter = new THREE.Mesh(new THREE.TorusGeometry(2.25, 0.18, 6, 32, Math.PI * 1.35), crimMat);
-      arcOuter.rotation.set(Math.PI * 0.42, 0, -0.6);
-      const arcBlack = new THREE.Mesh(new THREE.TorusGeometry(2.05, 0.12, 6, 28, Math.PI * 1.25), blackMat);
-      arcBlack.rotation.set(Math.PI * 0.42, 0, -0.6);
-      const arcEdge = new THREE.Mesh(new THREE.TorusGeometry(2.38, 0.06, 6, 32, Math.PI * 1.25), steelMat);
-      arcEdge.rotation.set(Math.PI * 0.42, 0, -0.6);
-      grp.add(arcOuter, arcBlack, arcEdge);
-      this.flashLight(grp.position, 0xff1e44, 16.0, 0.26);
+      // Inverted Spear Rip: Bold Ink-Black Outer Crescent + Deep Steel-Blue Blade Wake + Razor Silver Edge!
+      const arcInk = new THREE.Mesh(new THREE.TorusGeometry(2.45, 0.30, 6, 32, Math.PI * 1.42), inkMat);
+      arcInk.rotation.set(Math.PI * 0.42, 0.12, -0.65);
+      const arcSteel = new THREE.Mesh(new THREE.TorusGeometry(2.62, 0.14, 6, 32, Math.PI * 1.36), steelMat);
+      arcSteel.rotation.set(Math.PI * 0.42, 0.12, -0.65);
+      const arcSilver = new THREE.Mesh(new THREE.TorusGeometry(2.74, 0.055, 6, 32, Math.PI * 1.30), edgeMat);
+      arcSilver.rotation.set(Math.PI * 0.42, 0.12, -0.65);
+      grp.add(arcInk, arcSteel, arcSilver);
+      this.flashLight(grp.position, 0x6cb4ff, 9.5, 0.20);
       this.addEffect(grp, 0.34, (p, dt) => {
-        grp.rotation.y += dt * 7.5;
-        const sc = 0.75 + easeOutQuad(p) * 0.75;
+        grp.rotation.y += dt * 7.6;
+        const sc = 0.78 + easeOutQuad(p) * 0.86;
         grp.scale.setScalar(sc);
-        crimMat.opacity = (1 - p) * 0.94; blackMat.opacity = (1 - p) * 0.92; steelMat.opacity = (1 - p) * 0.98;
+        inkMat.opacity = (1 - p) * 0.94; steelMat.opacity = (1 - p) * 0.90; edgeMat.opacity = (1 - p) * 0.96;
       });
     }
   }
 
-  // TOJI SKILL I: CHAIN OF A THOUSAND MILES (Vạn Lý Xích 16m 3D Metallic Chain + Inverted Spear Impact!)
+  // TOJI MAPPA INK-STEEL SEISMIC SHOCKWAVE (Razor-Sharp Dark Ink + Steel-Blue Rings & Radial Slashes — ZERO Milky Whiteout!)
+  spawnTojiSeismicImpact(pos, power = 1.0) {
+    const grp = new THREE.Group();
+    grp.position.set(pos.x, pos.y + 0.12, pos.z);
+    const inkMat = new THREE.MeshBasicMaterial({ color: 0x0b1019, transparent: true, opacity: 0.86, side: THREE.DoubleSide, depthWrite: false });
+    const steelMat = new THREE.MeshBasicMaterial({ color: 0x3b76b8, transparent: true, opacity: 0.82, side: THREE.DoubleSide, depthWrite: false });
+    const silverMat = new THREE.MeshBasicMaterial({ color: 0xdaf0ff, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+
+    const ringInk = new THREE.Mesh(new THREE.RingGeometry(0.65, 1.95 * power, 32), inkMat);
+    ringInk.rotation.x = -Math.PI / 2;
+    const ringSteel = new THREE.Mesh(new THREE.RingGeometry(1.15, 2.25 * power, 32), steelMat);
+    ringSteel.rotation.x = -Math.PI / 2; ringSteel.position.y = 0.06;
+    const ringSilver = new THREE.Mesh(new THREE.RingGeometry(1.85 * power, 2.02 * power, 32), silverMat);
+    ringSilver.rotation.x = -Math.PI / 2; ringSilver.position.y = 0.12;
+    const dustTorus = new THREE.Mesh(new THREE.TorusGeometry(1.25 * power, 0.16 * power, 8, 24), inkMat);
+    dustTorus.rotation.x = Math.PI / 2; dustTorus.position.y = 0.18;
+
+    // 8 Crisp MAPPA Impact-Frame Radial Ink-Steel Streaks!
+    const rays = [];
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + 0.2;
+      const ray = new THREE.Mesh(new THREE.PlaneGeometry(0.18 * power, 2.8 * power), i % 2 === 0 ? inkMat : steelMat);
+      ray.position.set(Math.cos(a) * 0.9 * power, 0.65, Math.sin(a) * 0.9 * power);
+      ray.rotation.set(0.38, -a, Math.PI * 0.5);
+      grp.add(ray);
+      rays.push({ m: ray, dx: Math.cos(a), dz: Math.sin(a) });
+    }
+    grp.add(ringInk, ringSteel, ringSilver, dustTorus);
+    this.flashLight(new THREE.Vector3(pos.x, pos.y + 1.4, pos.z), 0x5ca4f0, 9.0 * power, 0.20);
+    this.addEffect(grp, 0.40, (p, dt) => {
+      const sc = 0.45 + easeOutQuad(p) * (2.15 * power);
+      ringInk.scale.setScalar(sc);
+      ringSteel.scale.setScalar(sc * 1.12);
+      ringSilver.scale.setScalar(sc * 1.18);
+      dustTorus.scale.setScalar(0.55 + easeOutQuad(p) * (1.85 * power));
+      for (const r of rays) {
+        r.m.position.x += r.dx * 10.5 * power * dt;
+        r.m.position.z += r.dz * 10.5 * power * dt;
+        r.m.position.y += 3.2 * dt;
+      }
+      inkMat.opacity = (1 - p) * 0.86;
+      steelMat.opacity = (1 - p) * 0.82;
+      silverMat.opacity = (1 - p) * 0.92;
+    });
+  }
+
+  // TOJI SKILL I: CHAIN OF A THOUSAND MILES (Vạn Lý Xích 18m Dark Gunmetal & Steel-Blue Chain + Impact Ring!)
   spawnTojiChainWhip(fromPos, toPos) {
     const grp = new THREE.Group();
     const a = new THREE.Vector3(fromPos.x, fromPos.y + 1.22, fromPos.z);
     const b = new THREE.Vector3(toPos.x, toPos.y + 1.15, toPos.z);
     const dist = Math.max(1.0, a.distanceTo(b));
-    const linkCount = Math.min(22, Math.max(6, Math.round(dist * 1.35)));
-    const chainMat = new THREE.MeshBasicMaterial({ color: 0xe6eef8, transparent: true, opacity: 0.96, depthWrite: false });
-    const glowMat = new THREE.MeshBasicMaterial({ color: 0xff2248, transparent: true, opacity: 0.90, blending: THREE.AdditiveBlending, depthWrite: false });
-    const linkGeo = new THREE.TorusGeometry(0.14, 0.036, 6, 10);
+    const linkCount = Math.min(24, Math.max(6, Math.round(dist * 1.35)));
+    const chainMat = new THREE.MeshBasicMaterial({ color: 0x161f2e, transparent: true, opacity: 0.96, depthWrite: false });
+    const glintMat = new THREE.MeshBasicMaterial({ color: 0x6cb4ff, transparent: true, opacity: 0.94, side: THREE.DoubleSide, depthWrite: false });
+    const linkGeo = new THREE.TorusGeometry(0.15, 0.042, 6, 10);
     const links = [];
     for (let i = 0; i < linkCount; i++) {
-      const m = new THREE.Mesh(linkGeo, i % 3 === 0 ? glowMat : chainMat);
+      const m = new THREE.Mesh(linkGeo, i % 3 === 0 ? glintMat : chainMat);
       const t = i / (linkCount - 1);
       m.position.lerpVectors(a, b, t);
       m.lookAt(b);
@@ -2395,63 +2497,247 @@ export class VfxManager3D {
       grp.add(m);
       links.push({ m, t });
     }
-    const tipImpact = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.12, 6, 22), glowMat);
+    const tipImpact = new THREE.Mesh(new THREE.TorusGeometry(1.25, 0.14, 6, 22), glintMat);
     tipImpact.position.copy(b); tipImpact.lookAt(a);
     grp.add(tipImpact);
-    this.flashLight(b, 0xff264a, 14.0, 0.28);
+    this.flashLight(b, 0x5ca4f0, 9.0, 0.22);
     this.addEffect(grp, 0.44, (p) => {
       const extend = Math.min(1, p * 4.5);
       for (const l of links) {
         l.m.position.lerpVectors(a, b, l.t * extend);
         l.m.position.y += Math.sin(l.t * Math.PI * 3 + p * 18) * 0.12 * (1 - p);
       }
-      tipImpact.scale.setScalar(0.5 + easeOutQuad(p) * 1.6);
+      tipImpact.scale.setScalar(0.5 + easeOutQuad(p) * 1.7);
       const fade = p < 0.55 ? 1.0 : (1 - (p - 0.55) / 0.45);
-      chainMat.opacity = fade * 0.96; glowMat.opacity = fade * 0.90;
+      chainMat.opacity = fade * 0.96; glintMat.opacity = fade * 0.94;
     });
   }
 
-  // TOJI ULTIMATE (R): HEAVENLY RESTRICTION 7-BEAT SUPERSONIC RAMPAGE (7 Blinding Speed-Lines Tearing Arena!)
+  // TOJI ULTIMATE (R) ACTIVATION: INVERTED SPEAR DRAW — CRISP INK-BLACK & STEEL-BLUE IMPACT SLASHES (ZERO WHITEOUT!)
   spawnTojiRampageUltimate(centerPos, yaw) {
-    this.spawnMagicCircle(centerPos, 'cursed', 12.5, 1.8);
-    this.spawnGroundCrater(centerPos, 'cursed', 9.5, 5.2);
+    this.spawnGroundCrater(centerPos, 'cursed', 8.5, 4.0);
+    this.spawnTojiSeismicImpact(centerPos, 1.55);
     const grp = new THREE.Group();
-    grp.position.set(centerPos.x, centerPos.y + 1.4, centerPos.z);
+    grp.position.set(centerPos.x, centerPos.y + 1.35, centerPos.z);
 
-    const crimMat = new THREE.MeshBasicMaterial({ color: 0xff1a40, transparent: true, opacity: 0.96, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
-    const blackMat = new THREE.MeshBasicMaterial({ color: 0x06030a, transparent: true, opacity: 0.94, side: THREE.DoubleSide, depthWrite: false });
-    const whiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.98, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+    const inkMat = new THREE.MeshBasicMaterial({ color: 0x0b1019, transparent: true, opacity: 0.92, side: THREE.DoubleSide, depthWrite: false });
+    const steelMat = new THREE.MeshBasicMaterial({ color: 0x3b76b8, transparent: true, opacity: 0.88, side: THREE.DoubleSide, depthWrite: false });
+    const edgeMat = new THREE.MeshBasicMaterial({ color: 0xdaf0ff, transparent: true, opacity: 0.94, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
 
     const streaks = [];
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < 6; i++) {
       const sub = new THREE.Group();
-      const ang = yaw + (i / 7) * Math.PI * 2 + 0.3;
+      const ang = yaw + (i / 6) * Math.PI * 2 + 0.25;
       sub.rotation.y = ang;
-      sub.rotation.z = (i % 2 === 0 ? 1 : -1) * (0.28 + (i % 3) * 0.14);
-      sub.position.y = (i % 3) * 0.7 - 0.4;
-      const sOuter = new THREE.Mesh(new THREE.PlaneGeometry(18.5, 0.52), crimMat);
-      const sBlack = new THREE.Mesh(new THREE.PlaneGeometry(18.0, 0.24), blackMat);
-      const sCore = new THREE.Mesh(new THREE.PlaneGeometry(17.5, 0.10), whiteMat);
-      sub.add(sOuter, sBlack, sCore);
+      sub.rotation.z = (i % 2 === 0 ? 1 : -1) * (0.28 + (i % 3) * 0.12);
+      sub.position.y = (i % 3) * 0.55 - 0.25;
+      const sInk = new THREE.Mesh(new THREE.PlaneGeometry(13.5, 0.52), inkMat);
+      const sSteel = new THREE.Mesh(new THREE.PlaneGeometry(13.0, 0.24), steelMat);
+      const sEdge = new THREE.Mesh(new THREE.PlaneGeometry(12.6, 0.08), edgeMat);
+      sub.add(sInk, sSteel, sEdge);
       sub.scale.set(0.01, 1, 1);
       grp.add(sub);
-      streaks.push({ sub, start: i * 0.085 });
+      streaks.push({ sub, start: i * 0.045 });
     }
 
-    let boom = false;
-    this.flashLight(grp.position, 0xff1a40, 24.0, 0.65);
-    this.addEffect(grp, 1.35, (p) => {
+    this.flashLight(grp.position, 0x5ca4f0, 12.0, 0.36);
+    this.addEffect(grp, 0.68, (p) => {
       for (const st of streaks) {
-        const lp = clamp01((p - st.start) * 5.0);
-        st.sub.scale.set(Math.max(0.01, lp * 1.15), 1 + (1 - lp) * 0.4, 1);
+        const lp = clamp01((p - st.start) * 5.2);
+        st.sub.scale.set(Math.max(0.01, lp * 1.12), 1 + (1 - lp) * 0.35, 1);
       }
-      if (p >= 0.64 && !boom) {
-        boom = true;
-        this.spawnBlackFlashImpact(centerPos);
-        this.spawnPlungeShockwave(centerPos, 'cursed', 11.0);
+      const fade = p < 0.60 ? 1.0 : (1 - (p - 0.60) / 0.40);
+      inkMat.opacity = fade * 0.92; steelMat.opacity = fade * 0.88; edgeMat.opacity = fade * 0.94;
+    });
+  }
+
+  // ==================== MEGUMI FUSHIGURO: TEN SHADOWS TECHNIQUE (THẬP CHỦNG ẢNH PHÁP THUẬT) 3D SHIKIGAMI VFX! ====================
+  spawnMegumiDivineDog(origin, targetPos, yaw) {
+    // 3D Black Divine Dog: Totality (Ngọc Khuyển · Hồn) leaping along a liquid black shadow wake & tearing enemy with claws!
+    const grp = new THREE.Group();
+    const startP = new THREE.Vector3(origin.x, origin.y + 0.05, origin.z);
+    const endP = new THREE.Vector3(targetPos.x, targetPos.y + 0.05, targetPos.z);
+    grp.position.copy(startP);
+    grp.rotation.y = yaw;
+
+    const furMat = new THREE.MeshToonMaterial({ color: 0x101420 });
+    const shadowGlow = new THREE.MeshBasicMaterial({ color: 0x4c88ff, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false });
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffe45c });
+    const markMat = new THREE.MeshBasicMaterial({ color: 0xe6f2ff });
+
+    const wolf = new THREE.Group();
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.62, 1.48), furMat); torso.position.set(0, 0.78, 0);
+    const chest = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.72, 0.62), furMat); chest.position.set(0, 0.84, 0.56);
+    const head = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.74, 5), furMat); head.rotation.x = Math.PI / 2; head.position.set(0, 0.96, 1.12);
+    const earL = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.34, 4), furMat); earL.position.set(-0.20, 1.24, 0.90); earL.rotation.z = 0.22;
+    const earR = earL.clone(); earR.position.x = 0.20; earR.rotation.z = -0.22;
+    const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.055, 6, 6), eyeMat); eyeL.position.set(-0.14, 1.02, 1.18);
+    const eyeR = eyeL.clone(); eyeR.position.x = 0.14;
+    const foreheadMark = new THREE.Mesh(new THREE.OctahedronGeometry(0.075, 0), markMat); foreheadMark.position.set(0, 1.12, 1.12);
+    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.82, 5), furMat); tail.rotation.x = -Math.PI * 0.42; tail.position.set(0, 0.94, -0.96);
+    const legGeo = new THREE.BoxGeometry(0.18, 0.72, 0.22);
+    const legs = [[-0.28, 0.38, 0.55], [0.28, 0.38, 0.55], [-0.26, 0.38, -0.52], [0.26, 0.38, -0.52]].map(([lx, ly, lz]) => {
+      const lm = new THREE.Mesh(legGeo, furMat); lm.position.set(lx, ly, lz); return lm;
+    });
+    const shadowPool = new THREE.Mesh(new THREE.RingGeometry(0.25, 1.65, 24), new THREE.MeshBasicMaterial({ color: 0x060a14, transparent: true, opacity: 0.88, side: THREE.DoubleSide, depthWrite: false }));
+    shadowPool.rotation.x = -Math.PI / 2; shadowPool.position.y = 0.06;
+    const auraRim = new THREE.Mesh(new THREE.RingGeometry(1.45, 1.75, 24), shadowGlow);
+    auraRim.rotation.x = -Math.PI / 2; auraRim.position.y = 0.08;
+    wolf.add(torso, chest, head, earL, earR, eyeL, eyeR, foreheadMark, tail, ...legs);
+    grp.add(wolf, shadowPool, auraRim);
+
+    let bit = false;
+    this.flashLight(startP, 0x4c88ff, 9.0, 0.24);
+    this.addEffect(grp, 0.58, (p) => {
+      const leap = Math.min(1, p * 2.15);
+      grp.position.lerpVectors(startP, endP, easeOutQuad(leap));
+      wolf.position.y = Math.sin(leap * Math.PI) * 1.45;
+      wolf.rotation.x = (leap - 0.5) * 0.45;
+      legs[0].rotation.x = -0.65 + leap * 1.2; legs[1].rotation.x = -0.65 + leap * 1.2;
+      legs[2].rotation.x = 0.65 - leap * 1.1; legs[3].rotation.x = 0.65 - leap * 1.1;
+      if (leap >= 0.82 && !bit) {
+        bit = true;
+        // Shadow Claw Rend at bite point!
+        this.spawnSlash(new THREE.Vector3(endP.x, endP.y + 0.3, endP.z), yaw, 'shadow', 2.1, 0.55, true);
+        this.spawnSlash(new THREE.Vector3(endP.x, endP.y + 0.3, endP.z), yaw, 'shadow', 2.1, -0.55, true);
       }
-      const fade = p < 0.72 ? 1.0 : (1 - (p - 0.72) / 0.28);
-      crimMat.opacity = fade * 0.96; blackMat.opacity = fade * 0.94; whiteMat.opacity = fade * 0.98;
+      const fade = p < 0.68 ? 1.0 : (1 - (p - 0.68) / 0.32);
+      wolf.scale.setScalar(0.95 + Math.sin(leap * Math.PI) * 0.22);
+      shadowPool.material.opacity = fade * 0.88;
+      shadowGlow.opacity = fade * 0.85;
+    });
+  }
+
+  spawnMegumiNue(targetPos, yaw = 0) {
+    // 3D Giant Winged Thunderbird NUE swooping from above with crackling electric-blue & golden lightning!
+    const grp = new THREE.Group();
+    grp.position.set(targetPos.x, targetPos.y, targetPos.z);
+    grp.rotation.y = yaw;
+
+    const wingMat = new THREE.MeshToonMaterial({ color: 0x3b1724, side: THREE.DoubleSide });
+    const maskMat = new THREE.MeshToonMaterial({ color: 0xf0ead8 });
+    const boltMat = new THREE.MeshBasicMaterial({ color: 0x70b8ff, transparent: true, opacity: 0.94, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+    const goldMat = new THREE.MeshBasicMaterial({ color: 0xffe46b, transparent: true, opacity: 0.96, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+
+    const bird = new THREE.Group();
+    bird.position.set(0, 8.5, -5.5);
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.65, 10, 8), wingMat); body.scale.set(0.9, 0.85, 1.55);
+    const mask = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.56, 0.42), maskMat); mask.position.set(0, 0.15, 0.92);
+    const wingGeo = new THREE.BoxGeometry(2.8, 0.08, 1.25); wingGeo.translate(1.4, 0, 0);
+    const wingL = new THREE.Mesh(wingGeo, wingMat); wingL.position.set(0.45, 0.12, 0);
+    const wingR = new THREE.Mesh(wingGeo, wingMat); wingR.scale.x = -1; wingR.position.set(-0.45, 0.12, 0);
+    const wingRimL = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.04, 0.18), boltMat); wingRimL.position.set(1.4, 0.05, 0.58); wingL.add(wingRimL);
+    const wingRimR = wingRimL.clone(); wingR.add(wingRimR);
+    bird.add(body, mask, wingL, wingR);
+
+    // Ground target lightning cage & jagged vertical thunderbolts!
+    const groundRing = new THREE.Mesh(new THREE.RingGeometry(0.8, 5.8, 32), boltMat);
+    groundRing.rotation.x = -Math.PI / 2; groundRing.position.y = 0.08;
+    const bolts = [];
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      const b = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.18, 11.0, 5), i % 2 === 0 ? boltMat : goldMat);
+      b.position.set(Math.cos(a) * 2.4, 5.5, Math.sin(a) * 2.4);
+      b.rotation.z = (i % 2 === 0 ? 1 : -1) * 0.16;
+      grp.add(b);
+      bolts.push(b);
+    }
+    grp.add(bird, groundRing);
+    this.flashLight(new THREE.Vector3(targetPos.x, targetPos.y + 3.0, targetPos.z), 0x70b8ff, 18.0, 0.36);
+    this.addEffect(grp, 0.72, (p) => {
+      const swoop = Math.min(1, p * 1.45);
+      bird.position.set(0, 8.5 - Math.sin(swoop * Math.PI) * 5.2, -5.5 + swoop * 12.0);
+      const flap = Math.sin(p * 26.0) * 0.55;
+      wingL.rotation.z = flap; wingR.rotation.z = -flap;
+      groundRing.scale.setScalar(0.55 + easeOutQuad(p) * 0.72);
+      for (const b of bolts) { b.scale.x = 1.2 - p * 0.9; b.scale.z = b.scale.x; }
+      boltMat.opacity = (1 - p) * 0.94;
+      goldMat.opacity = (1 - p) * 0.96;
+    });
+  }
+
+  spawnMegumiMaxElephant(origin, yaw, range = 14.5) {
+    // 3D Shadow Pool + Max Elephant Silhouette + Roaring Pressurized Water Torrent Cannon!
+    const grp = new THREE.Group();
+    grp.position.set(origin.x, origin.y, origin.z);
+    grp.rotation.y = yaw;
+
+    const poolMat = new THREE.MeshBasicMaterial({ color: 0x050812, transparent: true, opacity: 0.92, side: THREE.DoubleSide, depthWrite: false });
+    const eleMat = new THREE.MeshToonMaterial({ color: 0x1a2847 });
+    const waterOuter = new THREE.MeshBasicMaterial({ color: 0x35b8ff, transparent: true, opacity: 0.82, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+    const waterCore = new THREE.MeshBasicMaterial({ color: 0xe6faff, transparent: true, opacity: 0.94, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+
+    const pool = new THREE.Mesh(new THREE.CircleGeometry(3.2, 28), poolMat);
+    pool.rotation.x = -Math.PI / 2; pool.position.y = 0.06;
+    const ele = new THREE.Group();
+    ele.position.set(0, 1.8, -0.6);
+    const eBody = new THREE.Mesh(new THREE.SphereGeometry(1.35, 12, 10), eleMat); eBody.scale.set(1.0, 1.05, 1.25);
+    const earL = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.45, 0.16), eleMat); earL.position.set(-1.32, 0.35, 0.45); earL.rotation.y = 0.38;
+    const earR = earL.clone(); earR.position.x = 1.32; earR.rotation.y = -0.38;
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.16, 1.65, 8), eleMat); trunk.rotation.x = Math.PI * 0.45; trunk.position.set(0, -0.15, 1.55);
+    ele.add(eBody, earL, earR, trunk);
+
+    const beamLen = range;
+    const jetOuter = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 0.55, beamLen, 16, 1, true), waterOuter);
+    jetOuter.rotation.x = Math.PI / 2; jetOuter.position.set(0, 1.55, beamLen * 0.5 + 1.4);
+    const jetCore = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.25, beamLen, 12, 1, true), waterCore);
+    jetCore.rotation.x = Math.PI / 2; jetCore.position.set(0, 1.55, beamLen * 0.5 + 1.4);
+    grp.add(pool, ele, jetOuter, jetCore);
+
+    this.flashLight(new THREE.Vector3(origin.x, origin.y + 1.8, origin.z), 0x45c8ff, 14.0, 0.38);
+    this.addEffect(grp, 0.72, (p, dt) => {
+      const rise = Math.min(1, p * 4.0);
+      ele.scale.setScalar(0.35 + rise * 0.65);
+      jetOuter.rotation.y += dt * 10.0;
+      const sc = 0.75 + Math.sin(p * Math.PI) * 0.45;
+      jetOuter.scale.set(sc, 1.0, sc);
+      jetCore.scale.set(sc * 0.85, 1.0, sc * 0.85);
+      const fade = p < 0.65 ? 1.0 : (1 - (p - 0.65) / 0.35);
+      poolMat.opacity = fade * 0.92;
+      waterOuter.opacity = fade * 0.82;
+      waterCore.opacity = fade * 0.94;
+    });
+  }
+
+  spawnMegumiChimeraGarden(centerPos, radius = 20.0) {
+    // DOMAIN EXPANSION: CHIMERA SHADOW GARDEN (KHẢM HỢP ÁM Ế ĐÌNH — 20m Jet-Black Liquid Shadow Sea + Spine Arches!)
+    const grp = new THREE.Group();
+    grp.position.set(centerPos.x, 0.05, centerPos.z);
+
+    const seaMat = new THREE.MeshBasicMaterial({ color: 0x050814, transparent: true, opacity: 0.84, side: THREE.DoubleSide, depthWrite: false });
+    const rimMat = new THREE.MeshBasicMaterial({ color: 0x4580ff, transparent: true, opacity: 0.86, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+    const spineMat = new THREE.MeshToonMaterial({ color: 0x10172b });
+
+    const seaDisc = new THREE.Mesh(new THREE.CircleGeometry(radius, 40), seaMat);
+    seaDisc.rotation.x = -Math.PI / 2;
+    const outerRim = new THREE.Mesh(new THREE.RingGeometry(radius - 0.7, radius, 44), rimMat);
+    outerRim.rotation.x = -Math.PI / 2; outerRim.position.y = 0.04;
+    const innerRim = new THREE.Mesh(new THREE.RingGeometry(radius * 0.46, radius * 0.50, 36), rimMat);
+    innerRim.rotation.x = -Math.PI / 2; innerRim.position.y = 0.05;
+    grp.add(seaDisc, outerRim, innerRim);
+
+    // 8 Towering Curved Shadow-Bone Spinal Ribs rising eerily around the domain edge!
+    const ribs = [];
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const rib = new THREE.Mesh(new THREE.TorusGeometry(6.8, 0.48, 6, 16, Math.PI * 0.72), spineMat);
+      rib.position.set(Math.cos(a) * (radius * 0.78), -4.0, Math.sin(a) * (radius * 0.78));
+      rib.rotation.y = -a + Math.PI * 0.5;
+      rib.rotation.z = -0.35;
+      grp.add(rib);
+      ribs.push(rib);
+    }
+
+    this.flashLight(new THREE.Vector3(centerPos.x, 4.0, centerPos.z), 0x3b78ff, 18.0, 0.65);
+    this.addEffect(grp, 7.6, (p, dt) => {
+      const rise = Math.min(1, p * 8.0);
+      seaDisc.scale.setScalar(0.15 + easeOutQuad(rise) * 0.85);
+      outerRim.scale.copy(seaDisc.scale);
+      innerRim.rotation.z += dt * 0.9;
+      for (const rib of ribs) rib.position.y = -4.0 + easeOutQuad(rise) * 6.2;
+      const fade = p < 0.84 ? 1.0 : (1 - (p - 0.84) / 0.16);
+      seaMat.opacity = fade * 0.84;
+      rimMat.opacity = fade * (0.68 + Math.sin(p * 32.0) * 0.18);
     });
   }
 
@@ -2647,29 +2933,30 @@ export class VfxManager3D {
       halo.rotation.z += 0.32;
       if (p >= 0.72 && !exploded) {
         exploded = true;
-        // Colossal 18-meter Fuga Thermobaric Flame Pillar!
-        this.spawnGroundCrater(targetPos, 'pyro', 10.5, 5.5);
+        // Clean Non-Blinding Fuga Thermobaric Flame Ring + Hollow Translucent Vortex Wall (Fighters stay 100% visible!)
+        this.spawnGroundCrater(targetPos, 'pyro', 9.8, 4.6);
         const colGrp = new THREE.Group();
         colGrp.position.set(targetPos.x, targetPos.y, targetPos.z);
-        const pOuterMat = new THREE.MeshBasicMaterial({ color: 0xff4512, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
-        const pCoreMat = new THREE.MeshBasicMaterial({ color: 0xfff2b2, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
-        const pillar = new THREE.Mesh(new THREE.CylinderGeometry(5.6, 4.2, 22.0, 22, 1, true), pOuterMat);
-        pillar.position.y = 11.0;
-        const inner = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.2, 22.0, 16, 1, true), pCoreMat);
-        inner.position.y = 11.0;
-        const dome = new THREE.Mesh(new THREE.SphereGeometry(6.8, 18, 14), pOuterMat);
-        dome.position.y = 1.0;
-        colGrp.add(pillar, inner, dome);
-        this.flashLight(new THREE.Vector3(targetPos.x, targetPos.y + 4, targetPos.z), 0xff6a18, 26.0, 0.75);
-        this.addEffect(colGrp, 1.15, (ep, dt) => {
-          pillar.rotation.y += dt * 4.5;
-          inner.rotation.y -= dt * 6.0;
-          const sc = 0.55 + easeOutQuad(Math.min(1, ep * 1.8)) * 1.15;
-          pillar.scale.set(sc, 1.0 + ep * 0.25, sc);
-          dome.scale.setScalar(0.6 + easeOutQuad(ep) * 1.55);
-          const a = ep < 0.55 ? 1.0 : (1 - (ep - 0.55) / 0.45);
-          pOuterMat.opacity = a * 0.88;
-          pCoreMat.opacity = a * 0.95;
+        const pOuterMat = new THREE.MeshBasicMaterial({ color: 0xe63c0e, transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false });
+        const pRingMat = new THREE.MeshBasicMaterial({ color: 0xffb84d, transparent: true, opacity: 0.78, side: THREE.DoubleSide, depthWrite: false });
+        const pillar = new THREE.Mesh(new THREE.CylinderGeometry(6.4, 5.2, 16.0, 24, 1, true), pOuterMat);
+        pillar.position.y = 8.0;
+        const groundRing = new THREE.Mesh(new THREE.RingGeometry(4.2, 5.4, 32), pRingMat);
+        groundRing.rotation.x = -Math.PI / 2; groundRing.position.y = 0.14;
+        const upperRing = new THREE.Mesh(new THREE.TorusGeometry(5.6, 0.16, 8, 32), pRingMat);
+        upperRing.rotation.x = Math.PI / 2; upperRing.position.y = 4.2;
+        colGrp.add(pillar, groundRing, upperRing);
+        this.flashLight(new THREE.Vector3(targetPos.x, targetPos.y + 4, targetPos.z), 0xff6a18, 12.0, 0.55);
+        this.addEffect(colGrp, 0.95, (ep, dt) => {
+          pillar.rotation.y += dt * 4.2;
+          const sc = 0.55 + easeOutQuad(Math.min(1, ep * 1.6)) * 1.1;
+          pillar.scale.set(sc, 1.0 + ep * 0.18, sc);
+          groundRing.scale.setScalar(0.65 + easeOutQuad(ep) * 1.35);
+          upperRing.position.y = 2.0 + ep * 9.0;
+          upperRing.scale.setScalar(0.75 + ep * 0.7);
+          const a = ep < 0.45 ? 1.0 : (1 - (ep - 0.45) / 0.55);
+          pOuterMat.opacity = a * 0.34;
+          pRingMat.opacity = a * 0.78;
         });
       }
       fireMat.opacity = (1 - p) * 0.96;
@@ -2713,63 +3000,89 @@ export class VfxManager3D {
     });
   }
 
-  // ==================== COLOSSAL BOSS MAHORAGA SIGNATURE VFX ====================
+  // ==================== COLOSSAL BOSS & ALLY MAHORAGA SIGNATURE VFX (CRISP GOLDEN-OBSIDIAN + 0.35s TELEGRAPH!) ====================
+  spawnMahoragaTelegraph(pos, radius = 9.0, duration = 0.36) {
+    // Clear Golden Warning Glint + Expanding Ground Telegraph Ring 0.35s before Heavy Strikes so players can time Perfect Dodges/Parries!
+    const grp = new THREE.Group();
+    grp.position.set(pos.x, pos.y + 0.08, pos.z);
+    const warnMat = new THREE.MeshBasicMaterial({ color: 0xffd24c, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false });
+    const innerMat = new THREE.MeshBasicMaterial({ color: 0xff8c24, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false });
+    const outerRing = new THREE.Mesh(new THREE.RingGeometry(radius - 0.38, radius, 40).rotateX(-Math.PI / 2), warnMat);
+    const fillRing = new THREE.Mesh(new THREE.CircleGeometry(radius, 36).rotateX(-Math.PI / 2), innerMat);
+    const starMat = new THREE.MeshBasicMaterial({ map: this.texFlare, color: 0xffe46b, transparent: true, opacity: 0.90, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+    const glint = new THREE.Mesh(this.geoPlane, starMat);
+    glint.position.set(0, 3.6, 0);
+    glint.scale.setScalar(2.6);
+    grp.add(outerRing, fillRing, glint);
+    this.addEffect(grp, duration, (p) => {
+      fillRing.scale.setScalar(Math.max(0.05, p));
+      glint.rotation.z = p * 3.5;
+      glint.scale.setScalar(2.6 * Math.sin(p * Math.PI));
+      warnMat.opacity = 0.55 + Math.sin(p * Math.PI) * 0.35;
+      innerMat.opacity = p * 0.26;
+      starMat.opacity = Math.sin(p * Math.PI) * 0.90;
+    });
+  }
+
   spawnMahoragaCleave(origin, yaw) {
     const grp = new THREE.Group();
-    grp.position.set(origin.x, origin.y + 2.6, origin.z);
+    grp.position.set(origin.x, origin.y + 2.4, origin.z);
     grp.rotation.y = yaw;
-    const goldMat = new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.94, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
-    const whiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.98, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
-    const arc = new THREE.Mesh(new THREE.TorusGeometry(6.2, 0.42, 6, 32, Math.PI * 1.15), goldMat);
-    arc.rotation.x = Math.PI / 2; arc.rotation.z = -Math.PI * 0.58;
-    const arcCore = new THREE.Mesh(new THREE.TorusGeometry(6.2, 0.16, 6, 32, Math.PI * 1.10), whiteMat);
-    arcCore.rotation.copy(arc.rotation);
-    grp.add(arc, arcCore);
-    this.flashLight(grp.position, 0xffd858, 18.0, 0.34);
-    this.addEffect(grp, 0.46, (p, dt) => {
-      grp.position.x += Math.sin(yaw) * 18.0 * dt;
-      grp.position.z += Math.cos(yaw) * 18.0 * dt;
-      const sc = 0.8 + p * 0.75;
+    const inkMat = new THREE.MeshBasicMaterial({ color: 0x161210, transparent: true, opacity: 0.86, side: THREE.DoubleSide, depthWrite: false });
+    const goldMat = new THREE.MeshBasicMaterial({ color: 0xf5c43d, transparent: true, opacity: 0.90, side: THREE.DoubleSide, depthWrite: false });
+    const edgeMat = new THREE.MeshBasicMaterial({ color: 0xfff4c2, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+    const arcDark = new THREE.Mesh(new THREE.TorusGeometry(5.8, 0.44, 6, 32, Math.PI * 1.15), inkMat);
+    arcDark.rotation.x = Math.PI / 2; arcDark.rotation.z = -Math.PI * 0.58;
+    const arcGold = new THREE.Mesh(new THREE.TorusGeometry(6.15, 0.24, 6, 32, Math.PI * 1.15), goldMat);
+    arcGold.rotation.copy(arcDark.rotation);
+    const arcEdge = new THREE.Mesh(new THREE.TorusGeometry(6.36, 0.09, 6, 32, Math.PI * 1.08), edgeMat);
+    arcEdge.rotation.copy(arcDark.rotation);
+    grp.add(arcDark, arcGold, arcEdge);
+    this.flashLight(grp.position, 0xffd858, 9.5, 0.28);
+    this.addEffect(grp, 0.48, (p, dt) => {
+      grp.position.x += Math.sin(yaw) * 16.5 * dt;
+      grp.position.z += Math.cos(yaw) * 16.5 * dt;
+      const sc = 0.82 + p * 0.65;
       grp.scale.set(sc, 1.0, sc);
-      goldMat.opacity = (1 - p) * 0.94;
-      whiteMat.opacity = (1 - p) * 0.98;
+      inkMat.opacity = (1 - p) * 0.86;
+      goldMat.opacity = (1 - p) * 0.90;
+      edgeMat.opacity = (1 - p) * 0.92;
     });
   }
 
   spawnMahoragaSlam(centerPos, radius = 11.0) {
-    this.spawnGroundCrater(centerPos, 'divine', radius, 4.8);
+    this.spawnGroundCrater(centerPos, 'divine', radius, 4.5);
     const grp = new THREE.Group();
-    grp.position.set(centerPos.x, centerPos.y + 0.15, centerPos.z);
-    const gMat = new THREE.MeshBasicMaterial({ color: 0xffd858, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
-    const ring = new THREE.Mesh(new THREE.RingGeometry(1.5, radius, 36), gMat);
-    ring.rotation.x = -Math.PI / 2;
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(radius * 0.55, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.5), new THREE.MeshBasicMaterial({ color: 0xfff2ba, transparent: true, opacity: 0.52, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false }));
-    grp.add(ring, dome);
-    this.flashLight(new THREE.Vector3(centerPos.x, centerPos.y + 2.5, centerPos.z), 0xffdc66, 22.0, 0.45);
-    this.addEffect(grp, 0.65, (p) => {
-      ring.scale.setScalar(0.35 + easeOutQuad(p) * 1.15);
-      dome.scale.setScalar(0.45 + easeOutQuad(p) * 1.35);
-      gMat.opacity = (1 - p) * 0.92;
-      dome.material.opacity = (1 - p) * 0.52;
+    grp.position.set(centerPos.x, centerPos.y + 0.14, centerPos.z);
+    const inkMat = new THREE.MeshBasicMaterial({ color: 0x1a1510, transparent: true, opacity: 0.78, side: THREE.DoubleSide, depthWrite: false });
+    const gMat = new THREE.MeshBasicMaterial({ color: 0xf5c842, transparent: true, opacity: 0.84, side: THREE.DoubleSide, depthWrite: false });
+    const dustRing = new THREE.Mesh(new THREE.TorusGeometry(radius * 0.45, 0.38, 8, 28), inkMat);
+    dustRing.rotation.x = Math.PI / 2; dustRing.position.y = 0.28;
+    const ring = new THREE.Mesh(new THREE.RingGeometry(radius * 0.72, radius, 36).rotateX(-Math.PI / 2), gMat);
+    grp.add(dustRing, ring);
+    this.flashLight(new THREE.Vector3(centerPos.x, centerPos.y + 2.5, centerPos.z), 0xffdc66, 11.0, 0.36);
+    this.addEffect(grp, 0.62, (p) => {
+      ring.scale.setScalar(0.32 + easeOutQuad(p) * 1.05);
+      dustRing.scale.setScalar(0.45 + easeOutQuad(p) * 1.75);
+      gMat.opacity = (1 - p) * 0.84;
+      inkMat.opacity = (1 - p) * 0.78;
     });
   }
 
   spawnMahoragaAdaptFlash(bossPos) {
-    // ICONIC DHARMA WHEEL CLANK! Radiant Golden Adaptation Shockwave 7.2m above Mahoraga!
+    // Crisp Metallic Golden Dharma Wheel Pulse above Mahoraga (Clear & Ominous, ZERO blinding whiteout!)
     const grp = new THREE.Group();
-    grp.position.set(bossPos.x, bossPos.y + 7.2, bossPos.z);
-    const gMat = new THREE.MeshBasicMaterial({ color: 0xffe46b, transparent: true, opacity: 0.96, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
-    const ring = new THREE.Mesh(new THREE.RingGeometry(1.6, 4.4, 36), gMat);
-    ring.rotation.x = -Math.PI / 2;
-    const beam = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 3.4, 14.0, 18, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff0a8, transparent: true, opacity: 0.48, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false }));
-    beam.position.y = -3.0;
-    grp.add(ring, beam);
-    this.flashLight(grp.position, 0xffe060, 24.0, 0.55);
-    this.addEffect(grp, 0.85, (p, dt) => {
-      ring.rotation.z += dt * 4.5;
-      ring.scale.setScalar(0.75 + easeOutQuad(p) * 2.4);
-      gMat.opacity = (1 - p) * 0.96;
-      beam.material.opacity = (1 - p) * 0.48;
+    grp.position.set(bossPos.x, bossPos.y + 6.4, bossPos.z);
+    const gMat = new THREE.MeshBasicMaterial({ color: 0xffd84d, transparent: true, opacity: 0.88, side: THREE.DoubleSide, depthWrite: false });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(1.9, 2.55, 36).rotateX(-Math.PI / 2), gMat);
+    const ring2 = new THREE.Mesh(new THREE.RingGeometry(1.1, 1.35, 32).rotateX(-Math.PI / 2), gMat);
+    grp.add(ring, ring2);
+    this.flashLight(grp.position, 0xffe060, 11.0, 0.40);
+    this.addEffect(grp, 0.72, (p, dt) => {
+      ring.rotation.z += dt * 3.8;
+      ring.scale.setScalar(0.75 + easeOutQuad(p) * 1.85);
+      ring2.scale.setScalar(0.65 + easeOutQuad(p) * 1.35);
+      gMat.opacity = (1 - p) * 0.88;
     });
   }
 
@@ -2780,42 +3093,41 @@ export class VfxManager3D {
     }
   }
 
-  // ==================== CINEMATIC IMPACT SHOCKWAVE RING + BLOOM PARTICLE BURST ====================
+  // ==================== CLEAN CRISP IMPACT SHOCKWAVE RING + TIGHT PARTICLE BURST ====================
   spawnImpactShockwaveBurst(pos, elementId = 'pyro', heavy = false) {
     const el = ELEMENTS[elementId] || ELEMENTS.pyro;
     const grp = new THREE.Group();
     grp.position.set(pos.x, pos.y, pos.z);
-    const ringMat = new THREE.MeshBasicMaterial({ color: el.glow, transparent: true, opacity: 0.94, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
-    const coreMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.98, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.32, heavy ? 0.85 : 0.56, 24), ringMat);
+    const ringMat = new THREE.MeshBasicMaterial({ color: el.color, transparent: true, opacity: 0.82, side: THREE.DoubleSide, depthWrite: false });
+    const coreMat = new THREE.MeshBasicMaterial({ color: el.glow, transparent: true, opacity: 0.86, side: THREE.DoubleSide, depthWrite: false });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.46, heavy ? 0.74 : 0.56, 24), ringMat);
     ring.rotation.x = Math.PI * 0.42;
-    const ring2 = new THREE.Mesh(new THREE.RingGeometry(0.22, heavy ? 0.46 : 0.30, 20), coreMat);
+    const ring2 = new THREE.Mesh(new THREE.RingGeometry(0.32, heavy ? 0.44 : 0.36, 20), coreMat);
     ring2.rotation.y = Math.PI * 0.5;
     grp.add(ring, ring2);
     const rays = [];
-    const rayCount = heavy ? 10 : 6;
+    const rayCount = heavy ? 8 : 5;
     for (let i = 0; i < rayCount; i++) {
       const a = (i / rayCount) * Math.PI * 2 + Math.random() * 0.3;
-      const elev = (Math.random() - 0.35) * 1.1;
-      const ray = new THREE.Mesh(new THREE.PlaneGeometry(0.11, heavy ? 1.45 : 0.92), i % 2 === 0 ? coreMat : ringMat);
+      const elev = (Math.random() - 0.35) * 1.0;
+      const ray = new THREE.Mesh(new THREE.PlaneGeometry(0.08, heavy ? 1.15 : 0.75), i % 2 === 0 ? coreMat : ringMat);
       ray.position.set(Math.cos(a) * 0.35, Math.sin(elev) * 0.25, Math.sin(a) * 0.35);
       ray.rotation.set(elev, -a, Math.PI * 0.5);
       grp.add(ray);
-      rays.push({ m: ray, vx: Math.cos(a) * (heavy ? 12.5 : 8.5), vy: Math.sin(elev) * 5.2, vz: Math.sin(a) * (heavy ? 12.5 : 8.5) });
+      rays.push({ m: ray, vx: Math.cos(a) * (heavy ? 10.5 : 7.5), vy: Math.sin(elev) * 4.5, vz: Math.sin(a) * (heavy ? 10.5 : 7.5) });
     }
-    this.flashLight(grp.position, el.glow, heavy ? 14.0 : 8.5, 0.20);
-    this.addEffect(grp, heavy ? 0.34 : 0.24, (p, dt) => {
-      const sc = 0.65 + easeOutQuad(p) * (heavy ? 4.4 : 2.8);
+    this.flashLight(grp.position, el.glow, heavy ? 6.5 : 3.8, 0.16);
+    this.addEffect(grp, heavy ? 0.30 : 0.22, (p, dt) => {
+      const sc = 0.65 + easeOutQuad(p) * (heavy ? 3.2 : 2.2);
       ring.scale.setScalar(sc);
-      ring2.scale.setScalar(sc * 0.78);
+      ring2.scale.setScalar(sc * 0.75);
       for (const r of rays) {
         r.m.position.x += r.vx * dt;
         r.m.position.y += r.vy * dt;
         r.m.position.z += r.vz * dt;
-        r.m.scale.set(1.0 - p * 0.5, 1.0 + p * 0.6, 1.0);
       }
-      ringMat.opacity = (1 - p) * 0.94;
-      coreMat.opacity = (1 - p) * 0.98;
+      ringMat.opacity = (1 - p) * 0.82;
+      coreMat.opacity = (1 - p) * 0.86;
     });
   }
 

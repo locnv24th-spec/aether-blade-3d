@@ -23,7 +23,8 @@ const MODEL_PATHS = {
   chronos: 'models/chronos.vrm?v=10',
   gojo: 'models/raijin.vrm?v=16',
   toji: 'models/raijin.vrm?v=17',
-  sukuna: 'models/raijin.vrm?v=18'
+  sukuna: 'models/raijin.vrm?v=18',
+  megumi: 'models/raijin.vrm?v=19'
 };
 
 // ---------- High-Speed Persistent Cache API + In-Memory VRM Buffer Loader (Eliminates Online Model Load Failures!) ----------
@@ -100,6 +101,17 @@ function createVrmLoader() {
   const loader = new GLTFLoader();
   loader.register((parser) => new VRMLoaderPlugin(parser));
   return loader;
+}
+
+const GLB_PROMISE_CACHE = new Map();
+function loadCachedGlb(url) {
+  if (!GLB_PROMISE_CACHE.has(url)) {
+    const loader = new GLTFLoader();
+    GLB_PROMISE_CACHE.set(url, new Promise((resolve, reject) => {
+      loader.load(url, (gltf) => resolve(gltf.scene), undefined, reject);
+    }));
+  }
+  return GLB_PROMISE_CACHE.get(url).then((scene) => scene.clone(true));
 }
 
 // 3-Phase Weighted Anime Combat Curve: Sharp Wind-Up -> Explosive Snap -> Grounded Follow-Through
@@ -379,6 +391,7 @@ function bakeShinjukuGojoMultiPrimTexture(primList, srcTex, role, skinRGB, varia
   const ctx = c.getContext('2d');
 
   const isSukuna = variant === 'sukuna';
+  const isMegumi = variant === 'megumi';
   const [sr, sg, sb] = skinRGB;
   if (role === 'face_sukuna' && srcTex && srcTex.image) {
     ctx.drawImage(srcTex.image, 0, 0, W, H);
@@ -399,10 +412,10 @@ function bakeShinjukuGojoMultiPrimTexture(primList, srcTex, role, skinRGB, varia
     ctx.fillStyle = `rgb(${sr},${sg},${sb})`;
     ctx.fillRect(0, 0, W, H);
   } else if (role === 'bottoms') {
-    ctx.fillStyle = isSukuna ? '#161b2a' : '#c8ced8';
+    ctx.fillStyle = (isSukuna || isMegumi) ? '#181d33' : '#c8ced8';
     ctx.fillRect(0, 0, W, H);
   } else {
-    ctx.fillStyle = isSukuna ? '#c61f2e' : '#181b22';
+    ctx.fillStyle = isSukuna ? '#c61f2e' : (isMegumi ? '#7d5b36' : '#181b22');
     ctx.fillRect(0, 0, W, H);
   }
 
@@ -442,6 +455,28 @@ function bakeShinjukuGojoMultiPrimTexture(primList, srcTex, role, skinRGB, varia
     }
 
     if (role === 'body_skin') {
+      if (isMegumi) {
+        // MEGUMI FUSHIGURO: Structured Dark Navy-Indigo (#242a4e) Jujutsu High Long-Sleeve Gakuran Uniform!
+        const inSleeves = ax <= 0.562 && y >= 1.255;
+        const inTorso = ax <= 0.225 && y >= 0.895 && y <= 1.505;
+        const inUniform = (inTorso || inSleeves) && !(y > 1.462 && ax < 0.068);
+        if (!inUniform) return [sr, sg, sb];
+        let r = 36, g = 42, b = 76;
+        if (z < 0.012) {
+          const lapelY = 1.27 + (x + 0.06) * 0.44;
+          const onLapel = x > -0.10 && x < 0.12 && Math.abs(y - lapelY) < 0.010;
+          const onCenterFold = Math.abs(x - 0.025) < 0.009 && y < 1.31 && y > 0.90;
+          if (onLapel || onCenterFold) { r -= 14; g -= 16; b -= 22; }
+          const fold = Math.sin(x * 28.0 + y * 14.0) * 6;
+          r += fold; g += fold; b += fold * 1.2;
+        }
+        if (ax > 0.540 && ax <= 0.562) { r -= 10; g -= 12; b -= 16; }
+        return [
+          Math.max(18, Math.min(82, Math.round(r))),
+          Math.max(22, Math.min(92, Math.round(g))),
+          Math.max(40, Math.min(132, Math.round(b)))
+        ];
+      }
       if (isSukuna) {
         // SHIRTLESS SHIBUYA YUJIKUNA: Sculpted muscular bare skin + iconic pitch-black JJK cursed tattoos + dark clawed fingers!
         let shade = 1.0;
@@ -549,6 +584,19 @@ function bakeShinjukuGojoMultiPrimTexture(primList, srcTex, role, skinRGB, varia
     }
 
     if (role === 'bottoms') {
+      if (isMegumi) {
+        // MEGUMI JUJUTSU HIGH DARK NAVY-INDIGO RELAXED TAPERED TROUSERS + BLACK ANKLE SOCKS!
+        if (y < 0.185) return [18, 20, 28]; // Dark black socks showing above brown boots!
+        const legSign = x >= 0 ? 1 : -1;
+        const legCx = legSign * 0.082;
+        const ang = Math.atan2(z, x - legCx);
+        const fold = Math.sin(ang * 3.5 + y * 9.5) * 9 + Math.cos(ang * 5.0 - y * 11.0) * 5;
+        return [
+          Math.max(20, Math.min(68, Math.round(36 + fold))),
+          Math.max(24, Math.min(76, Math.round(42 + fold))),
+          Math.max(42, Math.min(114, Math.round(74 + fold * 1.2)))
+        ];
+      }
       if (isSukuna) {
         // SUKUNA JUJUTSU HIGH DARK NAVY-BLACK TROUSERS + BLACK LEATHER BELT + SILVER RECTANGULAR BUCKLE!
         if (y >= 1.012 && y <= 1.076) {
@@ -597,7 +645,22 @@ function bakeShinjukuGojoMultiPrimTexture(primList, srcTex, role, skinRGB, varia
       ];
     }
 
-    // role === 'shoes': Sukuna's Iconic Crimson-Red High-Top Sneakers OR Gojo/Toji Flat Martial Shoes!
+    // role === 'shoes': Megumi's Tan-Brown Chelsea Ankle Boots, Sukuna's Crimson Sneakers, OR Gojo/Toji Flat Shoes!
+    if (isMegumi) {
+      if (y > 0.132) return [18, 20, 28]; // Black socks above boots!
+      if (y <= 0.024) return [36, 30, 24]; // Dark brown rubber boot sole
+      const legSign = x >= 0 ? 1 : -1;
+      const dxBoot = Math.abs(x - legSign * 0.086);
+      if (dxBoot > 0.032 && y > 0.052 && y < 0.120 && Math.abs(z) < 0.042) {
+        return [96, 68, 38];
+      }
+      const shade = y > 0.112 ? -10 : (z < -0.04 ? 12 : 0);
+      return [
+        Math.max(82, Math.min(182, Math.round(148 + shade))),
+        Math.max(60, Math.min(144, Math.round(108 + shade * 0.8))),
+        Math.max(34, Math.min(96, Math.round(64 + shade * 0.6)))
+      ];
+    }
     if (isSukuna) {
       if (y > 0.145) return [Math.round(sr * 0.94), Math.round(sg * 0.94), Math.round(sb * 0.94)];
       if (y <= 0.024) return [28, 30, 36]; // Dark charcoal sneaker rubber sole
@@ -700,10 +763,11 @@ function bakeShinjukuGojoMultiPrimTexture(primList, srcTex, role, skinRGB, varia
   return out;
 }
 
-// Cache baked Gojo, Toji & Sukuna textures in memory so switching heroes / entering matches takes 0ms!
+// Cache baked Gojo, Toji, Sukuna & Megumi textures in memory so switching heroes / entering matches takes 0ms!
 const GOJO_BAKED_CACHE = { body_skin: null, bottoms: null, shoes: null };
 const TOJI_BAKED_CACHE = { body_skin: null, bottoms: null, shoes: null };
 const SUKUNA_BAKED_CACHE = { body_skin: null, bottoms: null, shoes: null, face: null };
+const MEGUMI_BAKED_CACHE = { body_skin: null, bottoms: null, shoes: null };
 
 // ---------- NUCLEAR 20x FPS OPTIMIZER: COLLAPSE MULTI-GROUP + SPLIT SAME-MATERIAL SKINNED MESHES (114 HAIR LOCKS -> 1 DRAW CALL!) ----------
 function mergeSameMaterialSkinnedMeshes(vrmScene) {
@@ -842,8 +906,9 @@ function mergeSameMaterialSkinnedMeshes(vrmScene) {
 function sculptShinjukuGojoMesh(loadedVrm, variant = 'gojo') {
   const isToji = variant === 'toji';
   const isSukuna = variant === 'sukuna';
-  const skinRGB = isToji ? [242, 200, 176] : (isSukuna ? [245, 204, 180] : sampleVrmSkinRGB());
-  const cacheObj = isToji ? TOJI_BAKED_CACHE : (isSukuna ? SUKUNA_BAKED_CACHE : GOJO_BAKED_CACHE);
+  const isMegumi = variant === 'megumi';
+  const skinRGB = isMegumi ? [244, 214, 194] : (isToji ? [242, 200, 176] : (isSukuna ? [245, 204, 180] : sampleVrmSkinRGB()));
+  const cacheObj = isMegumi ? MEGUMI_BAKED_CACHE : (isToji ? TOJI_BAKED_CACHE : (isSukuna ? SUKUNA_BAKED_CACHE : GOJO_BAKED_CACHE));
   const bodySkinPrims = [];
   const bodySkinMats = new Set();
 
@@ -914,11 +979,29 @@ function sculptShinjukuGojoMesh(loadedVrm, variant = 'gojo') {
         vertSet.add(idx ? idx.getX(k) : k);
       }
 
-      // 1. BODY_SKIN: Broad athletic V-taper shoulders, sculpted chest, AND REAL 3D MUSCULAR DELTOIDS, BICEPS & FOREARMS!
+      // 1. BODY_SKIN: Broad athletic V-taper shoulders, sculpted chest, OR Megumi's structured dark-navy Jujutsu High Gakuran jacket!
       if (/Body_00_SKIN/i.test(mn)) {
         for (const vi of vertSet) {
           let x = pos.getX(vi), y = pos.getY(vi), z = pos.getZ(vi);
           const ax = Math.abs(x);
+          if (isMegumi) {
+            // MASCULINE BROAD-SHOULDERED STRAIGHT JUJUTSU HIGH GAKURAN JACKET (ZERO female hip flare / ZERO skirt!)
+            if (ax <= 0.225 && y >= 0.90 && y <= 1.50) {
+              const shBell = Math.exp(-Math.pow((y - 1.42) / 0.085, 2));
+              const chestFill = Math.exp(-Math.pow((y - 1.32) / 0.12, 2));
+              const hipTrim = y < 1.12 ? (1.12 - y) / 0.22 : 0;
+              // Broad masculine shoulders tapering cleanly straight down — flat male hips, zero female curve!
+              x *= (1.06 + shBell * 0.14 + chestFill * 0.06 - hipTrim * 0.06);
+              z *= (1.06 + shBell * 0.08 + chestFill * 0.05 - hipTrim * 0.05);
+            } else if (ax > 0.225 && ax <= 0.562 && y >= 1.24 && y <= 1.52) {
+              const armCy = 1.392, armCz = -0.008;
+              const slScale = ax < 0.34 ? 1.22 : 1.16;
+              y = armCy + (y - armCy) * slScale;
+              z = armCz + (z - armCz) * slScale;
+            }
+            pos.setXYZ(vi, x, y, z);
+            continue;
+          }
           if (ax <= 0.215 && y >= 0.94 && y <= 1.50) {
             const shBell = Math.exp(-Math.pow((y - 1.42) / 0.085, 2));
             const pecBell = z < 0.01 ? Math.exp(-Math.pow((y - 1.355) / 0.060, 2)) * Math.exp(-Math.pow((ax - 0.065) / 0.065, 2)) : 0;
@@ -1000,13 +1083,14 @@ function sculptShinjukuGojoMesh(loadedVrm, variant = 'gojo') {
         for (const vi of vertSet) {
           let x = pos.getX(vi), y = pos.getY(vi), z = pos.getZ(vi);
           const legSign = x >= 0 ? 1 : -1;
-          if (isSukuna) {
-            // Sleek athletic straight-leg dark trousers down to top of red high-top sneakers!
-            if (y >= 0.96) { x *= 1.04; z *= 1.04; }
-            else if (y >= 0.14) {
+          if (isSukuna || isMegumi) {
+            // Sleek masculine straight-leg dark trousers down to top of boots/sneakers (ZERO wide hips!)
+            if (y >= 0.96) { x *= (isMegumi ? 0.99 : 1.04); z *= (isMegumi ? 1.00 : 1.04); }
+            else if (y >= (isMegumi ? 0.18 : 0.14)) {
               const legCx = legSign * 0.082;
-              x = legCx + (x - legCx) * 1.08;
-              z = 0.004 + (z - 0.004) * 1.06;
+              const thighEase = isMegumi ? 1.06 : 1.08;
+              x = legCx + (x - legCx) * thighEase;
+              z = 0.004 + (z - 0.004) * (isMegumi ? 1.06 : 1.06);
             }
           } else if (y >= 0.96) {
             x *= 1.05; z *= 1.06;
@@ -1053,7 +1137,14 @@ function sculptShinjukuGojoMesh(loadedVrm, variant = 'gojo') {
         }
         for (const vi of vertSet) {
           let x = pos.getX(vi), y = pos.getY(vi), z = pos.getZ(vi);
-          if (!isSukuna && y > 0.072) {
+          if (isMegumi && y <= 0.132) {
+            // Chunkier stylized anime Chelsea ankle boots!
+            const legSign = x >= 0 ? 1 : -1;
+            const legCx = legSign * 0.088;
+            x = legCx + (x - legCx) * 1.14;
+            z = z * 1.12 - (z < -0.04 ? 0.012 : 0);
+            pos.setXYZ(vi, x, y, z);
+          } else if (!isSukuna && !isMegumi && y > 0.072) {
             const legSign = x >= 0 ? 1 : -1;
             const legCx = legSign * 0.088;
             x = legCx + (x - legCx) * 0.88;
@@ -1337,9 +1428,9 @@ function buildWeapons(hero) {
     leftWeapon.userData.cursedOrb = blueFireOrb;
   } else if (hero.weaponType === 'toji_spear') {
     // TOJI FUSHIGURO: Iconic 3D INVERTED SPEAR OF HEAVEN (Thiên Nghịch Mâu — Forked Twin-Prong Cursed Dagger + Pommel Ring!)
-    const steelMat = new THREE.MeshStandardMaterial({ color: 0xe2eaf5, metalness: 0.92, roughness: 0.16 });
-    const darkWrapMat = new THREE.MeshStandardMaterial({ color: 0x26121a, roughness: 0.72 });
-    const crimsonEdgeMat = new THREE.MeshBasicMaterial({ color: 0xff264a, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending });
+    const steelMat = new THREE.MeshStandardMaterial({ color: 0xe6eef8, metalness: 0.94, roughness: 0.14 });
+    const darkWrapMat = new THREE.MeshStandardMaterial({ color: 0x1a1d24, roughness: 0.72 });
+    const crimsonEdgeMat = new THREE.MeshBasicMaterial({ color: 0xdff2ff, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending });
     const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.022, 0.34, 8), darkWrapMat); handle.position.y = -0.02;
     const pommelRing = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.011, 6, 16), steelMat); pommelRing.position.y = -0.23;
     const guard = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.036, 0.034), steelMat); guard.position.y = 0.16;
@@ -1352,15 +1443,49 @@ function buildWeapons(hero) {
     baseAnchor.position.set(0, 0.18, 0); tipAnchor.position.set(0, 1.02, 0);
     rightWeapon.add(handle, pommelRing, guard, mainBlade, forkProng, cursedEdge, baseAnchor, tipAnchor);
     rightWeapon.visible = false;
+    // Upgrade Toji's Inverted Spear with Blender-forged curved twin-prong .GLB (Cold Titanium-Silver Blade — ZERO Red!) + Left-Hand 3-Section Playful Cloud!
+    loadCachedGlb('models/inverted_spear.glb?v=2').then((glb) => {
+      rightWeapon.children.slice().forEach((c) => { if (c !== baseAnchor && c !== tipAnchor) rightWeapon.remove(c); });
+      glb.traverse((o) => {
+        if (o.isMesh) {
+          o.castShadow = true;
+          const mats = Array.isArray(o.material) ? o.material : [o.material];
+          for (const m of mats) {
+            if (m && /SpearGlow/i.test(String(m.name || ''))) {
+              if (m.color) m.color.setHex(0xeaf6ff);
+              if (m.emissive) { m.emissive.setHex(0xcce8ff); m.emissiveIntensity = 1.4; }
+            }
+          }
+        }
+      });
+      rightWeapon.add(glb);
+    }).catch(() => {});
+    leftWeapon.visible = false;
+    loadCachedGlb('models/playful_cloud.glb?v=1').then((glb) => {
+      glb.traverse((o) => { if (o.isMesh) { o.castShadow = true; } });
+      leftWeapon.add(glb);
+    }).catch(() => {});
+  } else if (hero.weaponType === 'megumi_shadow') {
+    // MEGUMI FUSHIGURO: Concealed Jet-Black Shadow Short-Blade (Hắc Đao giấu trong bóng tối — hidden in idle, flashes out in combat!)
+    const shadowSteel = new THREE.MeshStandardMaterial({ color: 0x131824, metalness: 0.92, roughness: 0.18 });
+    const shadowEdge = new THREE.MeshBasicMaterial({ color: 0x62a4ff, transparent: true, opacity: 0.86, blending: THREE.AdditiveBlending });
+    const hilt = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.019, 0.28, 8), new THREE.MeshStandardMaterial({ color: 0x0b0e18, roughness: 0.8 }));
+    hilt.position.y = -0.02;
+    const tsuba = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.018, 12), new THREE.MeshStandardMaterial({ color: 0x263254, metalness: 0.85, roughness: 0.25 }));
+    tsuba.position.y = 0.12;
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.86, 0.010), shadowSteel);
+    blade.position.y = 0.56;
+    const edgeGlow = new THREE.Mesh(new THREE.BoxGeometry(0.050, 0.88, 0.006), shadowEdge);
+    edgeGlow.position.y = 0.56;
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.024, 0.16, 4), shadowSteel);
+    tip.position.y = 1.06; tip.scale.set(1, 1, 0.24);
+    baseAnchor.position.set(0, 0.16, 0); tipAnchor.position.set(0, 1.14, 0);
+    rightWeapon.add(hilt, tsuba, blade, edgeGlow, tip, baseAnchor, tipAnchor);
+    rightWeapon.visible = false;
   } else if (hero.weaponType === 'sukuna_cleave') {
-    // RYOMEN SUKUNA: Bare Clawed Hands + Crimson-Black Cursed Slash Arcs at Palms!
-    const slashMat = new THREE.MeshBasicMaterial({ color: 0xff1e3c, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
-    const arcR = new THREE.Mesh(new THREE.RingGeometry(0.08, 0.13, 14, 1, 0, Math.PI * 1.4), slashMat);
-    arcR.position.set(0, 0.04, 0.03);
-    const arcL = arcR.clone();
-    baseAnchor.position.set(0, 0.0, 0); tipAnchor.position.set(0, 0.56, 0);
-    rightWeapon.add(arcR, baseAnchor, tipAnchor);
-    leftWeapon.add(arcL);
+    // RYOMEN SUKUNA: Clean Bare Clawed Hands in Idle (ZERO ugly static rings!) — Cursed Slash Ribbon Trails flare ONLY on Attacks & Skills!
+    baseAnchor.position.set(0, 0.0, 0); tipAnchor.position.set(0, 0.62, 0);
+    rightWeapon.add(baseAnchor, tipAnchor);
   } else if (hero.weaponType === 'kusanagi') {
     // RENJI (SASUKE): Sleek Straight Black-Lacquer Sword of Kusanagi with Chidori Lightning Edge!
     const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.020, 0.36, 8), metalMat); handle.position.y = -0.04;
@@ -1685,6 +1810,87 @@ function createMahoragaBossRig(hero, toonGradient, scene = null) {
     }
   }
 
+  // Seamlessly upgrade 100% of Boss Mahoraga (Skull+Wings+Tail, Muscular Torso, Pelvis+Obi Sash, Arms, Clawed Forearms, Flowing Hakama Thighs, Calves+Bare Clawed Feet, Dharma Wheel & Blade) with Blender 5.3 Sculpted .GLB!
+  loadCachedGlb('models/mahoraga_parts.glb?v=3').then((glb) => {
+    const getPart = (name) => glb.getObjectByName(name);
+    const applyBossStyle = (obj, addOutline = true) => {
+      const meshes = [];
+      obj.traverse((ch) => {
+        if (ch.isMesh && ch.name !== 'AnimeOutline') meshes.push(ch);
+      });
+      for (const ch of meshes) {
+        ch.castShadow = true;
+        ch.receiveShadow = false;
+        if (addOutline) attachAnimeOutline(ch, 0x1c1724, 0.010);
+      }
+    };
+
+    const skullMesh = getPart('MahoragaSkull');
+    const torsoMesh = getPart('MahoragaTorso');
+    const pelvisMesh = getPart('MahoragaPelvisSash');
+    const upperArmMesh = getPart('MahoragaUpperArm');
+    const foreRMesh = getPart('MahoragaForearmR');
+    const foreLMesh = getPart('MahoragaForearmL');
+    const thighMesh = getPart('MahoragaHakamaThigh');
+    const shinMesh = getPart('MahoragaShinFoot');
+    const wheelGlb = getPart('MahoragaWheel');
+    const bladeGlb = getPart('MahoragaBlade');
+
+    if (skullMesh) {
+      head.children.slice().forEach((ch) => { if (ch !== wheelPivot) head.remove(ch); });
+      applyBossStyle(skullMesh, true); head.add(skullMesh);
+    }
+    if (torsoMesh) {
+      spine.children.slice().forEach((ch) => { if (ch !== chest) spine.remove(ch); });
+      chest.children.slice().forEach((ch) => { if (ch !== head && ch !== armR.arm && ch !== armL.arm) chest.remove(ch); });
+      applyBossStyle(torsoMesh, true); spine.add(torsoMesh);
+    }
+    if (pelvisMesh) {
+      hips.children.slice().forEach((ch) => { if (ch !== spine && ch !== legL.leg && ch !== legR.leg) hips.remove(ch); });
+      applyBossStyle(pelvisMesh, true); hips.add(pelvisMesh);
+    }
+    if (upperArmMesh) {
+      const uaR = upperArmMesh.clone(true);
+      const uaL = upperArmMesh.clone(true);
+      armR.arm.children.slice().forEach((ch) => { if (ch !== armR.forearm) armR.arm.remove(ch); });
+      armL.arm.children.slice().forEach((ch) => { if (ch !== armL.forearm) armL.arm.remove(ch); });
+      applyBossStyle(uaR, true); applyBossStyle(uaL, true);
+      armR.arm.add(uaR); armL.arm.add(uaL);
+    }
+    if (foreRMesh) {
+      armR.forearm.children.slice().forEach((ch) => { if (ch !== bladeAuraR) armR.forearm.remove(ch); });
+      applyBossStyle(foreRMesh, true); armR.forearm.add(foreRMesh);
+    }
+    if (foreLMesh) {
+      armL.forearm.children.slice().forEach((ch) => armL.forearm.remove(ch));
+      applyBossStyle(foreLMesh, true); armL.forearm.add(foreLMesh);
+    }
+    if (thighMesh) {
+      const thL = thighMesh.clone(true);
+      const thR = thighMesh.clone(true);
+      legL.leg.children.slice().forEach((ch) => { if (ch !== legL.shin) legL.leg.remove(ch); });
+      legR.leg.children.slice().forEach((ch) => { if (ch !== legR.shin) legR.leg.remove(ch); });
+      applyBossStyle(thL, true); applyBossStyle(thR, true);
+      legL.leg.add(thL); legR.leg.add(thR);
+    }
+    if (shinMesh) {
+      const shL = shinMesh.clone(true);
+      const shR = shinMesh.clone(true);
+      legL.shin.children.slice().forEach((ch) => legL.shin.remove(ch));
+      legR.shin.children.slice().forEach((ch) => legR.shin.remove(ch));
+      applyBossStyle(shL, true); applyBossStyle(shR, true);
+      legL.shin.add(shL); legR.shin.add(shR);
+    }
+    if (wheelGlb) {
+      wheelMesh.children.slice().forEach((ch) => { if (ch !== wheelHalo) wheelMesh.remove(ch); });
+      applyBossStyle(wheelGlb, false); wheelMesh.add(wheelGlb);
+    }
+    if (bladeGlb) {
+      bladeGlb.position.set(-0.08, -0.34, 0.08);
+      applyBossStyle(bladeGlb, true); armR.forearm.add(bladeGlb);
+    }
+  }).catch((err) => console.error('Mahoraga GLB load error:', err));
+
   // Enrage Golden Aura Ring when Phase 2 (<50% HP)
   const enrageMat = new THREE.MeshBasicMaterial({ color: 0xffd04a, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
   const enrageRing = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.09, 8, 36), enrageMat);
@@ -1726,47 +1932,130 @@ function createMahoragaBossRig(hero, toonGradient, scene = null) {
     enrageMat.opacity = p2Active ? (0.48 + Math.sin(time * 6) * 0.2) : 0;
     enrageRing.rotation.z = time * 1.6;
 
-    // Articulated Colossal Titan Animations
-    let hipsY = 1.06 + Math.sin(time * 2.2) * 0.02;
-    let spineX = 0.08, chestY = 0, headX = 0.05;
+    // Articulated Heavyweight Colossal Titan Animations (Applies to BOTH Boss Mahoraga AND Megumi's Ally Mahoraga!)
+    let hipsY = 1.06 + Math.sin(time * 2.2) * 0.025;
+    let spineX = 0.08, chestY = 0, headX = 0.04;
     let rArmX = -0.14, rArmZ = -0.18, rForX = -0.32;
     let lArmX = -0.10, lArmZ =  0.22, lForX = -0.26;
     let lLegX = 0, lShinX = 0, rLegX = 0, rShinX = 0;
+    let bladeGlow = 0.22;
 
     if (anim === 'run') {
-      const cyc = time * 6.2;
-      hipsY = 1.02 + Math.abs(Math.sin(cyc)) * 0.06;
-      spineX = 0.20;
-      chestY = Math.sin(cyc) * 0.16;
-      lLegX = Math.sin(cyc) * 0.52; lShinX = Math.max(0, -Math.cos(cyc)) * 0.58;
-      rLegX = -Math.sin(cyc) * 0.52; rShinX = Math.max(0, Math.cos(cyc)) * 0.58;
-      rArmX = -Math.sin(cyc) * 0.42 - 0.15; rForX = -0.42;
-      lArmX =  Math.sin(cyc) * 0.42 - 0.15; lForX = -0.38;
-    } else if (anim.startsWith('strike') || anim === 'skill_0') {
+      // Heavy Predatory Ground-Shaking Titan Stride
+      const cyc = time * 6.4;
+      hipsY = 1.00 + Math.abs(Math.sin(cyc)) * 0.07;
+      spineX = 0.24;
+      chestY = Math.sin(cyc) * 0.22;
+      lLegX = Math.sin(cyc) * 0.56; lShinX = Math.max(0, -Math.cos(cyc)) * 0.64;
+      rLegX = -Math.sin(cyc) * 0.56; rShinX = Math.max(0, Math.cos(cyc)) * 0.64;
+      rArmX = -Math.sin(cyc) * 0.48 - 0.18; rForX = -0.44;
+      lArmX =  Math.sin(cyc) * 0.48 - 0.18; lForX = -0.40;
+    } else if (anim.startsWith('strike') || anim === 'skill1' || anim === 'skill_0') {
+      // ANIM 1: COLOSSAL SWORD OF EXTERMINATION CLEAVE (0.00–0.36 Telegraph Wind-Up -> 0.36–0.64 180° Torso Cleave -> Follow-Through!)
+      const altLeft = anim === 'strike2';
+      if (p < 0.36) {
+        const t = p / 0.36;
+        hipsY = 1.06 - t * 0.14;
+        spineX = 0.12 - t * 0.24;
+        chestY = (altLeft ? 0.72 : -0.78) * t;
+        rArmX = altLeft ? -0.35 * t : -1.95 * t;
+        rArmZ = altLeft ? -0.25 : -0.18 - t * 0.68;
+        rForX = -0.52 * t;
+        lArmX = altLeft ? -1.85 * t : -0.25 * t;
+        lArmZ = altLeft ? 0.22 + t * 0.65 : 0.45 * t;
+        lLegX = 0.26 * t; rLegX = -0.22 * t;
+        bladeGlow = 0.45 + t * 0.55; // Golden telegraph flare on Sword of Extermination!
+      } else if (p < 0.66) {
+        const t = (p - 0.36) / 0.30;
+        const ease = 1 - Math.pow(1 - t, 3);
+        hipsY = 0.92 + ease * 0.10;
+        spineX = -0.12 + ease * 0.44;
+        chestY = altLeft ? (0.72 - ease * 1.56) : (-0.78 + ease * 1.68);
+        rArmX = altLeft ? (-0.35 + ease * 0.65) : (-1.95 + ease * 3.15);
+        rArmZ = altLeft ? -0.35 : (-0.86 + ease * 0.92);
+        rForX = -0.52 + ease * 0.36;
+        lArmX = altLeft ? (-1.85 + ease * 2.95) : (-0.25 + ease * 0.85);
+        lArmZ = altLeft ? (0.87 - ease * 0.85) : (0.45 + ease * 0.35);
+        lLegX = 0.26 + ease * 0.18; rLegX = -0.22 - ease * 0.16;
+        bladeGlow = 0.95;
+      } else {
+        const t = (p - 0.66) / 0.34;
+        hipsY = 1.02 + t * 0.04;
+        spineX = 0.32 * (1 - t) + 0.08 * t;
+        chestY = (altLeft ? -0.84 : 0.90) * (1 - t);
+        rArmX = (altLeft ? 0.30 : 1.20) * (1 - t) - 0.14 * t;
+        rArmZ = -0.18; rForX = -0.32;
+        lArmX = (altLeft ? 1.10 : 0.60) * (1 - t) - 0.10 * t;
+        lArmZ = 0.22;
+        bladeGlow = 0.22 + (1 - t) * 0.45;
+      }
+    } else if (anim === 'skill2' || anim === 'skill_1' || anim === 'leap_slam') {
+      // ANIM 2: TITAN CROUCH -> SOARING TWO-HANDED METEOR GROUND SLAM!
+      if (p < 0.24) {
+        const t = p / 0.24;
+        hipsY = 1.06 - t * 0.32;
+        spineX = 0.08 + t * 0.36;
+        lLegX = 0.48 * t; lShinX = 0.72 * t; rLegX = 0.48 * t; rShinX = 0.72 * t;
+        rArmX = 0.45 * t; lArmX = 0.45 * t;
+        bladeGlow = 0.5 + t * 0.5;
+      } else if (p < 0.62) {
+        const t = (p - 0.24) / 0.38;
+        const arc = Math.sin(t * Math.PI);
+        hipsY = 0.74 + arc * 1.65;
+        spineX = -0.34 * arc; headX = -0.25 * arc;
+        rArmX = -2.55; rArmZ = -0.22; rForX = -0.45;
+        lArmX = -2.55; lArmZ =  0.22; lForX = -0.45;
+        lLegX = -0.28 * arc; lShinX = 0.65 * arc; rLegX = 0.22 * arc; rShinX = 0.55 * arc;
+        bladeGlow = 0.98;
+      } else {
+        const t = (p - 0.62) / 0.38;
+        const snap = Math.min(1, t * 3.0);
+        hipsY = 1.06 - (1 - t) * 0.36;
+        spineX = 0.62 * (1 - t * 0.65);
+        rArmX = -2.55 + snap * 3.65 * (1 - t * 0.35); rArmZ = -0.16; rForX = -0.18;
+        lArmX = -2.55 + snap * 3.65 * (1 - t * 0.35); lArmZ =  0.16; lForX = -0.18;
+        lLegX = 0.42 * (1 - t * 0.6); lShinX = 0.58 * (1 - t * 0.6);
+        bladeGlow = 0.85 * (1 - t);
+      }
+    } else if (anim === 'skill3' || anim === 'skill_2' || anim === 'wheel_roar') {
+      // ANIM 3: SKYWARD ADAPTATION ROAR + DHARMA WHEEL CLICK!
       const sw = Math.sin(Math.min(1, p) * Math.PI);
-      const wind = p < 0.35 ? -1.45 * (p / 0.35) : -1.45 + 2.95 * Math.min(1, (p - 0.35) / 0.45);
-      spineX = 0.14 + sw * 0.20;
-      chestY = p < 0.35 ? -0.52 : 0.62 * sw;
-      rArmX = wind; rArmZ = -0.38 - sw * 0.35; rForX = -0.28;
-      lArmX = -0.35 + sw * 0.5; lArmZ = 0.45;
-    } else if (anim === 'skill_1') {
-      // Colossal Double-Arm Leap Slam!
-      const rise = p < 0.48 ? (p / 0.48) : 1.0 - Math.min(1, (p - 0.48) / 0.28);
-      hipsY = 1.06 + rise * 1.15;
-      spineX = p < 0.48 ? -0.22 : 0.46;
-      rArmX = p < 0.48 ? -2.45 : 0.95; rArmZ = -0.22; rForX = -0.35;
-      lArmX = p < 0.48 ? -2.45 : 0.95; lArmZ =  0.22; lForX = -0.35;
-    } else if (anim === 'skill_2' || anim === 'burst') {
-      // Roaring Adaptation / Bát Quái Rampage Pose!
-      const sw = Math.sin(Math.min(1, p) * Math.PI);
-      spineX = -0.24 * sw; headX = -0.36 * sw;
-      rArmX = -0.55; rArmZ = -1.15 * sw - 0.25; rForX = -0.45;
-      lArmX = -0.55; lArmZ =  1.15 * sw + 0.25; lForX = -0.45;
-    } else if (anim === 'stagger') {
+      hipsY = 1.06 - sw * 0.14;
+      spineX = -0.36 * sw; headX = -0.48 * sw;
+      rArmX = -0.45 - sw * 0.35; rArmZ = -0.22 - sw * 1.18; rForX = -0.58;
+      lArmX = -0.45 - sw * 0.35; lArmZ =  0.22 + sw * 1.18; lForX = -0.58;
+      lLegX = 0.24 * sw; rLegX = -0.24 * sw;
+      bladeGlow = 0.35 + sw * 0.65;
+    } else if (anim === 'burst') {
+      // ANIM 4: BÁT QUÁI ĐOẠN KHÔNG — Predatory Left-Claw Uppercut -> Right-Blade Cross-Cleave -> Final Overhead Execution!
+      if (p < 0.38) {
+        const t = p / 0.38;
+        hipsY = 1.06 - t * 0.18;
+        spineX = 0.22; chestY = -0.82 + t * 1.64;
+        lArmX = -1.75 + t * 2.85; lArmZ = 0.65;
+        rArmX = -1.45; rArmZ = -0.55;
+        bladeGlow = 0.92;
+      } else if (p < 0.72) {
+        const t = (p - 0.38) / 0.34;
+        hipsY = 0.88 + Math.sin(t * Math.PI) * 0.35;
+        spineX = -0.15 + t * 0.45; chestY = 0.82 - t * 1.75;
+        rArmX = -2.25 + t * 3.45; rArmZ = -0.82 + t * 0.82;
+        lArmX = 0.45 - t * 1.2; lArmZ = 0.42;
+        bladeGlow = 1.0;
+      } else {
+        const t = (p - 0.72) / 0.28;
+        hipsY = 0.86 + t * 0.20;
+        spineX = 0.48 * (1 - t) + 0.08 * t;
+        chestY = -0.92 * (1 - t);
+        rArmX = 1.15 * (1 - t) - 0.14 * t; lArmX = -0.65 * (1 - t) - 0.10 * t;
+        bladeGlow = 0.9 * (1 - t);
+      }
+    } else if (anim === 'stagger' || anim === 'hurt' || anim === 'stun') {
       spineX = -0.24; headX = -0.22; rArmZ = -0.55; lArmZ = 0.55;
     } else if (anim === 'ko') {
       hipsY = 0.42; spineX = 1.15; rArmX = 0.8; lArmX = 0.8;
     }
+    bladeAuraMat.opacity = p2Active ? Math.max(0.42, bladeGlow * 0.75) : (bladeGlow * 0.68);
 
     hips.position.y = lerp(hips.position.y, hipsY, k);
     spine.rotation.x = lerp(spine.rotation.x, spineX, k);
@@ -2035,6 +2324,12 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
     shGrp.scale.setScalar(0.01);
     root.add(shGrp);
     malevolentShrine = { grp: shGrp, halo: slashHalo, scale: 0.01 };
+    // Upgrade Sukuna's R Ultimate Demon Temple with Blender-sculpted curved pagoda Malevolent Shrine .GLB!
+    loadCachedGlb('models/malevolent_shrine.glb?v=1').then((glb) => {
+      shGrp.children.slice().forEach((c) => { if (c !== slashHalo) shGrp.remove(c); });
+      glb.traverse((o) => { if (o.isMesh) { o.castShadow = true; } });
+      shGrp.add(glb);
+    }).catch(() => {});
   }
 
   const ribbonTrail = scene ? new WeaponRibbonTrail(scene, hero.element, 10) : null;
@@ -2051,7 +2346,7 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
   let blinkTimer = 1.8 + Math.random() * 2.5;
   let springFrameToggle = 0;
 
-  const canAutoSheathe = hero.weaponType !== 'gauntlets' && hero.weaponType !== 'spiritswords' && hero.weaponType !== 'ki_orbs' && hero.weaponType !== 'astral_ring' && hero.weaponType !== 'infinity_orbs' && hero.weaponType !== 'toji_spear' && hero.weaponType !== 'sukuna_cleave';
+  const canAutoSheathe = hero.weaponType !== 'gauntlets' && hero.weaponType !== 'spiritswords' && hero.weaponType !== 'ki_orbs' && hero.weaponType !== 'astral_ring' && hero.weaponType !== 'infinity_orbs' && hero.weaponType !== 'toji_spear' && hero.weaponType !== 'sukuna_cleave' && hero.weaponType !== 'megumi_shadow';
 
   function attachWeapons(drawn) {
     if (!vrm) return;
@@ -2065,7 +2360,7 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
         weaponSocketR.rotation.set(-Math.PI * 0.46, 0, -Math.PI * 0.5);
         rawHandR.add(weaponSocketR);
       }
-      if (rawHandL && (hero.weaponType === 'dualblades' || hero.weaponType === 'bow' || hero.weaponType === 'gauntlets' || hero.weaponType === 'ki_orbs' || hero.weaponType === 'infinity_orbs' || hero.weaponType === 'sukuna_cleave')) {
+      if (rawHandL && (hero.weaponType === 'dualblades' || hero.weaponType === 'bow' || hero.weaponType === 'gauntlets' || hero.weaponType === 'ki_orbs' || hero.weaponType === 'infinity_orbs' || hero.weaponType === 'toji_spear')) {
         weaponSocketL.position.set(-0.05, -0.01, -0.02);
         weaponSocketL.rotation.set(hero.weaponType === 'bow' ? 0 : ((hero.weaponType === 'gauntlets' || hero.weaponType === 'ki_orbs' || hero.weaponType === 'infinity_orbs') ? -Math.PI * 0.46 : -0.45), hero.weaponType === 'dualblades' ? 0.35 : 0, Math.PI * 0.54);
         rawHandL.add(weaponSocketL);
@@ -2106,7 +2401,7 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
 
           VRMUtils.removeUnnecessaryVertices(gltf.scene);
           VRMUtils.combineSkeletons(gltf.scene);
-          if (hero.id === 'gojo' || hero.id === 'toji' || hero.id === 'sukuna') {
+          if (hero.id === 'gojo' || hero.id === 'toji' || hero.id === 'sukuna' || hero.id === 'megumi') {
             sculptShinjukuGojoMesh(loadedVrm, hero.id);
           }
           mergeSameMaterialSkinnedMeshes(loadedVrm.scene);
@@ -2114,7 +2409,7 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
 
           const box = new THREE.Box3().setFromObject(loadedVrm.scene);
           const rawH = Math.max(0.5, box.max.y - box.min.y);
-          const targetH = hero.id === 'gojo' ? 1.96 : (hero.id === 'toji' ? 1.93 : (hero.id === 'sukuna' ? 1.90 : (isMale ? 1.84 : (hero.id === 'selene' ? 1.67 : 1.72))));
+          const targetH = hero.id === 'gojo' ? 1.96 : (hero.id === 'toji' ? 1.93 : (hero.id === 'sukuna' ? 1.90 : (hero.id === 'megumi' ? 1.84 : (isMale ? 1.84 : (hero.id === 'selene' ? 1.67 : 1.72)))));
           const sc = targetH / rawH;
           loadedVrm.scene.scale.setScalar(sc);
           loadedVrm.scene.position.y = -box.min.y * sc;
@@ -2130,9 +2425,10 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
                 if (!m) continue;
                 const mn = String(m.name || '');
 
-                if (hero.id === 'gojo' || hero.id === 'toji' || hero.id === 'sukuna') {
+                if (hero.id === 'gojo' || hero.id === 'toji' || hero.id === 'sukuna' || hero.id === 'megumi') {
                   const isToji = hero.id === 'toji';
                   const isSukuna = hero.id === 'sukuna';
+                  const isMegumi = hero.id === 'megumi';
                   const applyRecolor = (mode, shadeHex) => {
                     const key = `${mode}_${m.map ? m.map.uuid : 'none'}`;
                     const recolored = gojoTexShare[key] || (gojoTexShare[key] = recolorVrmTexture(m.map, mode));
@@ -2145,17 +2441,18 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
                     m.needsUpdate = true;
                   };
                   if (/Hair|FaceBrow|FaceEyelash/i.test(mn)) {
-                    applyRecolor(isToji ? 'jet_black_hair' : (isSukuna ? 'pink_sukuna_hair' : 'silver_hair'), isToji ? 0x0c0e14 : (isSukuna ? 0xb84c66 : 0xc2cde0));
+                    // Keep authentic 114-lock VRoid anime hair for ALL 4 JJK heroes (including Megumi!) so bangs & face framing stay 100% handsome anime!
+                    applyRecolor((isToji || isMegumi) ? 'jet_black_hair' : (isSukuna ? 'pink_sukuna_hair' : 'silver_hair'), (isToji || isMegumi) ? 0x0c0f18 : (isSukuna ? 0xb84c66 : 0xc2cde0));
                   } else if (/FaceEyeline/i.test(mn)) {
-                    if (m.color) m.color.setHex(isToji || isSukuna ? 0x101318 : 0x1f2b42);
+                    if (m.color) m.color.setHex((isToji || isSukuna || isMegumi) ? 0x101318 : 0x1f2b42);
                     if (m.shadeColorFactor) m.shadeColorFactor.setHex(0x0b0e14);
                     m.needsUpdate = true;
                   } else if (/Face_00_SKIN/i.test(mn) && !isSukuna) {
                     applyRecolor(isToji ? 'toji_face_skin' : 'warm_skin', isToji ? 0xcba08a : 0xd6a68d);
                   } else if (/EyeIris/i.test(mn)) {
-                    applyRecolor(isToji ? 'toji_eyes' : (isSukuna ? 'sukuna_eyes' : 'six_eyes'), isToji ? 0x122622 : (isSukuna ? 0x8c1220 : 0x2692e8));
+                    applyRecolor((isToji || isMegumi) ? 'toji_eyes' : (isSukuna ? 'sukuna_eyes' : 'six_eyes'), isMegumi ? 0x1a2c44 : (isToji ? 0x122622 : (isSukuna ? 0x8c1220 : 0x2692e8)));
                     if (isSukuna && m.emissive) { m.emissive.setHex(0xff2040); m.emissiveIntensity = 0.55; }
-                    else if (!isToji && !isSukuna && m.emissive) { m.emissive.setHex(0x38d8ff); m.emissiveIntensity = 0.65; }
+                    else if (!isToji && !isSukuna && !isMegumi && m.emissive) { m.emissive.setHex(0x38d8ff); m.emissiveIntensity = 0.65; }
                   } else if (/Tie|Accessory/i.test(mn)) {
                     m.transparent = true; m.opacity = 0; m.visible = false; m.needsUpdate = true;
                   }
@@ -2177,11 +2474,11 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
                 }
 
                 if (m.isMToonMaterial && m.parametricRimColorFactor) {
-                  if (hero.id === 'toji' || hero.id === 'sukuna') {
-                    // Clean glossy hair, bare tattooed skin & crisp outfit colors with ZERO muddy wash!
-                    m.parametricRimColorFactor.setHex(hero.id === 'sukuna' ? 0x421824 : 0x1e2638);
-                    m.parametricRimFresnelPowerFactor = 5.2;
-                    m.parametricRimLiftFactor = 0.02;
+                  if (hero.id === 'toji' || hero.id === 'sukuna' || hero.id === 'megumi') {
+                    // Clean glossy jet-black hair, bare tattooed skin & crisp outfit colors with ZERO muddy wash!
+                    m.parametricRimColorFactor.setHex(hero.id === 'sukuna' ? 0x421824 : (hero.id === 'megumi' ? 0x161d30 : 0x1e2638));
+                    m.parametricRimFresnelPowerFactor = 5.4;
+                    m.parametricRimLiftFactor = 0.015;
                   } else {
                     const isDarkOrSkin = hero.id === 'gojo' && /Tops|Shoes|Tie|Accessory|SKIN|FACE/i.test(mn);
                     m.parametricRimColorFactor.setHex(isDarkOrSkin ? 0x22324c : (hero.id === 'gojo' ? 0x70d8ff : el.glow));
@@ -2218,7 +2515,7 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
               root.userData.gojoObiTails = [tailPivot1, tailPivot2];
             }
 
-            // TOJI'S ICONIC INVENTORY CURSE SPIRIT (Chú Linh Kho Vũ Khí coiled cleanly over left shoulder & upper chest!)
+            // RESTORED ORIGINAL ICONIC PURPLE INVENTORY CURSE SPIRIT (Chú Linh Kho Vũ Khí coiled cleanly over Toji's left shoulder & chest!)
             if (hero.id === 'toji') {
               const rawChest = loadedVrm.humanoid ? (loadedVrm.humanoid.getRawBoneNode('upperChest') || loadedVrm.humanoid.getRawBoneNode('chest')) : null;
               if (rawChest) {
@@ -2244,6 +2541,7 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
                   const seg = new THREE.Mesh(sphGeo, idx % 2 === 0 ? curseMat : curseBelly);
                   seg.position.set(sx, sy, sz);
                   seg.scale.set(sr * 1.18, sr * 0.94, sr * 1.14);
+                  seg.castShadow = true;
                   curseGrp.add(seg);
                 });
                 const cEyeL = new THREE.Mesh(new THREE.SphereGeometry(0.012, 6, 6), eyeMat);
@@ -2254,6 +2552,33 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
                 root.userData.inventoryCurse = curseGrp;
               }
             }
+          }
+
+          // MEGUMI FUSHIGURO: Mount Sleek Flat Anime Sea-Urchin Hair Blades + Fitted High Jujutsu High Collar & 2 Gold Buttons!
+          if (hero.id === 'megumi') {
+            const rawChest = loadedVrm.humanoid ? (loadedVrm.humanoid.getRawBoneNode('upperChest') || loadedVrm.humanoid.getRawBoneNode('chest')) : null;
+            const rawHead = loadedVrm.humanoid ? loadedVrm.humanoid.getRawBoneNode('head') : null;
+            loadCachedGlb('models/megumi_parts.glb?v=4').then((glb) => {
+              const hairPart = glb.getObjectByName('MegumiHair');
+              const collarPart = glb.getObjectByName('MegumiCollar');
+              const stylePart = (part, outlineCol, thick) => {
+                const meshes = [];
+                part.traverse((ch) => { if (ch.isMesh && ch.name !== 'AnimeOutline') meshes.push(ch); });
+                for (const ch of meshes) {
+                  ch.castShadow = true;
+                  ch.receiveShadow = false;
+                  attachAnimeOutline(ch, outlineCol, thick);
+                }
+              };
+              if (hairPart && rawHead) {
+                stylePart(hairPart, 0x05070e, 0.0045);
+                rawHead.add(hairPart);
+              }
+              if (collarPart && rawChest) {
+                stylePart(collarPart, 0x0c1020, 0.005);
+                rawChest.add(collarPart);
+              }
+            }).catch((err) => console.error('Megumi GLB error:', err));
           }
 
           modelHolder.add(loadedVrm.scene);
@@ -2386,17 +2711,23 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
         tWRX = -Math.PI * 0.44; tWRY = -0.14; tWRZ = -Math.PI * 0.46;
         tLShZ = -0.08; tLArmX = -0.08; tLArmY = -0.44; tLArmZ = 0.94; tLElbowY = -0.92; tLHandZ = -0.22;
       } else if (wType === 'sukuna_cleave') {
-        // RYOMEN SUKUNA: Arrogant King-of-Curses Reference Stance — Right Claw Raised Ready to Dismantle, Left Arm Relaxed!
-        tHipsY = -0.025 + b * 0.013; tSpineX = 0.03; tSpineY = 0.16; tChestY = 0.08; tHeadY = -0.20; tHeadX = 0.03; tHeadZ = -0.05;
-        tLLegZ = -0.09; tRLegZ = 0.09; tLLegX = 0.08; tLKneeX = -0.10; tRLegX = -0.06; tRKneeX = -0.09;
-        tRShZ = 0.05; tRArmX = -0.32; tRArmZ = -1.04; tRArmY = 0.16; tRElbowY = 1.48; tRHandZ = 0.14;
-        tLShZ = -0.05; tLArmX = 0.06; tLArmZ = 1.24; tLArmY = -0.14; tLElbowY = -0.68; tLHandZ = -0.08;
+        // RYOMEN SUKUNA: Grounded Arrogant King-of-Curses Battle Stance (Zero A-Pose — Coiled Elbows & Dominant Swagger!)
+        tHipsY = -0.045 + b * 0.013; tSpineX = -0.03; tSpineY = 0.24; tChestY = 0.10; tHeadY = -0.28; tHeadX = 0.04; tHeadZ = -0.05;
+        tLLegZ = -0.11; tRLegZ = 0.11; tLLegX = 0.14; tLKneeX = -0.20; tRLegX = -0.10; tRKneeX = -0.15;
+        tRShZ = 0.06; tRArmX = -0.34; tRArmZ = -0.88; tRArmY = 0.36; tRElbowY = 1.56; tRHandZ = 0.16;
+        tLShZ = -0.06; tLArmX = -0.08; tLArmZ = 1.16; tLArmY = -0.26; tLElbowY = -0.86; tLHandZ = -0.10;
+      } else if (wType === 'megumi_shadow') {
+        // MEGUMI FUSHIGURO: Tall Masculine Grounded Stance — Broad Square Shoulders, Right Arm Straight Down, Left Arm Calmly Behind Back!
+        tHipsY = -0.025 + b * 0.010; tSpineX = 0.01; tSpineY = 0.06; tChestY = 0.03; tHeadY = -0.06; tHeadX = 0.03;
+        tLLegZ = -0.09; tRLegZ = 0.09; tLLegX = 0.04; tLKneeX = -0.06; tRLegX = -0.03; tRKneeX = -0.05;
+        tRShZ = 0.04; tRArmX = 0.04; tRArmZ = -1.40; tRArmY = -0.04; tRElbowY = 0.20; tRHandZ = -0.04;
+        tLShZ = -0.04; tLArmX = -0.30; tLArmZ = 1.42; tLArmY = -0.14; tLElbowY = -0.68; tLHandZ = 0.04;
       } else if (wType === 'toji_spear') {
-        // TOJI FUSHIGURO: Broad Apex-Predator Power Stance — Grounded Muscular Frame, Natural Coiled Elbows & Fists Ready!
-        tHipsY = -0.032 + b * 0.012; tSpineX = -0.03; tSpineY = 0.14; tChestY = 0.06; tHeadY = -0.16; tHeadX = 0.05;
-        tLLegZ = -0.10; tRLegZ = 0.10; tLLegX = 0.09; tLKneeX = -0.13; tRLegX = -0.07; tRKneeX = -0.11;
-        tRShZ = 0.04; tRArmX = -0.08; tRArmZ = -1.28; tRArmY = -0.16; tRElbowY = 0.72; tRHandZ = -0.08;
-        tLShZ = -0.04; tLArmX = -0.08; tLArmZ = 1.28; tLArmY = 0.16; tLElbowY = -0.72; tLHandZ = 0.08;
+        // TOJI FUSHIGURO: Iconic Relaxed Muscular Reference Pose — Both Arms Hanging Naturally Straight Down by His Sides!
+        tHipsY = -0.024 + b * 0.011; tSpineX = 0.01; tSpineY = 0.10; tChestY = 0.04; tHeadY = -0.12; tHeadX = 0.03;
+        tLLegZ = -0.08; tRLegZ = 0.08; tLLegX = 0.05; tLKneeX = -0.07; tRLegX = -0.04; tRKneeX = -0.06;
+        tRShZ = 0.02; tRArmX = 0.04; tRArmZ = -1.42; tRArmY = -0.05; tRElbowY = 0.20; tRHandZ = -0.04;
+        tLShZ = -0.02; tLArmX = 0.04; tLArmZ = 1.42; tLArmY = 0.05; tLElbowY = -0.20; tLHandZ = 0.04;
       } else if (wType === 'infinity_orbs') {
         // ADULT JJK GOJO SATORU: Iconic Confident Shinjuku Reference Stance!
         // Right elbow naturally down-front with forearm folded UP beside right shoulder/cheek (Compact RED Orb),
@@ -2593,22 +2924,34 @@ export function createHeroRig(heroId, toonGradient, isMobile = false, scene = nu
       let blinkVal = 0;
       if (blinkTimer <= 0) { if (blinkTimer > -0.14) blinkVal = 1.0; else blinkTimer = 2.4 + Math.random() * 2.8; }
       const isFierce = anim === 'burst' || anim.startsWith('skill') || anim === 'strike4';
-      vrm.expressionManager.setValue('blink', isFierce ? 0 : blinkVal);
-      if (hero.id === 'gojo' || hero.id === 'toji' || hero.id === 'sukuna') {
+      if (hero.id === 'megumi') {
+        // Cool half-lidded serious Megumi gaze (no smile!)
+        vrm.expressionManager.setValue('blink', isFierce ? 0.08 : Math.max(0.18, blinkVal));
+        vrm.expressionManager.setValue('happy', 0.0);
+        vrm.expressionManager.setValue('angry', isFierce ? 0.72 : 0.16);
+      } else if (hero.id === 'gojo' || hero.id === 'toji' || hero.id === 'sukuna') {
+        vrm.expressionManager.setValue('blink', isFierce ? 0 : blinkVal);
         vrm.expressionManager.setValue('happy', hero.id === 'sukuna' ? 0.62 : (isFierce ? 0.48 : 0.30));
         vrm.expressionManager.setValue('angry', hero.id === 'sukuna' ? (isFierce ? 0.80 : 0.42) : (hero.id === 'toji' ? (isFierce ? 0.65 : 0.22) : (isFierce ? 0.25 : 0.0)));
       } else {
+        vrm.expressionManager.setValue('blink', isFierce ? 0 : blinkVal);
         vrm.expressionManager.setValue('angry', isFierce ? 0.85 : 0.0);
       }
     }
 
-    // TOJI DYNAMIC CURSED TOOL DRAW: Bare muscular fists on Idle/Run/Hits 1-3, snaps out 3D Inverted Spear of Heaven on Hit 4 & Skills/Burst!
+    // TOJI DYNAMIC DUAL CURSED-TOOL DRAW: During 6s Ultimate R (tojiOverdriveActive), ALWAYS holds Inverted Spear visibly in right hand!
     if (wType === 'toji_spear') {
-      const showSpear = anim === 'strike4' || anim.startsWith('skill') || anim === 'burst' || anim === 'charged_release' || anim === 'teleport_cast';
+      const showSpear = Boolean(state.tojiOverdriveActive) || anim === 'strike3' || anim === 'strike4' || anim.startsWith('skill') || anim === 'burst' || anim === 'charged_release' || anim === 'teleport_cast';
+      const showCloud = Boolean(state.playfulCloudActive) || anim === 'skill1';
       rightWeapon.visible = showSpear;
+      leftWeapon.visible = showCloud;
       if (root.userData.inventoryCurse) {
-        root.userData.inventoryCurse.scale.setScalar(1.0 + Math.sin(time * 3.8) * 0.03);
+        root.userData.inventoryCurse.scale.setScalar(1.0 + Math.sin(time * 3.8) * 0.025);
       }
+    }
+    // MEGUMI CONCEALED SHADOW BLADE: Hidden in shadows during idle/run; flashes out cleanly on combat strikes & skills!
+    if (wType === 'megumi_shadow') {
+      rightWeapon.visible = anim.startsWith('strike') || anim.startsWith('skill') || anim === 'charged_release' || anim === 'plunge' || anim === 'teleport_cast';
     }
 
     if (vrm.humanoid) vrm.humanoid.update();

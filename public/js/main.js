@@ -57,6 +57,10 @@ const engine = new CombatEngine3D($('game-canvas'), {
 
     $('hud-p1-name').textContent = `${p1.name} · ${p1.hero.name}`;
     $('hud-p2-name').textContent = p2.hero.isBoss ? '👹 BOSS MAHORAGA · THÍCH NGHI' : `${p2.name} · ${p2.hero.name}`;
+    if ($('hud-p1-avt')) $('hud-p1-avt').src = getHeroPortraitUrl(p1.heroId);
+    if ($('hud-p2-avt')) $('hud-p2-avt').src = getHeroPortraitUrl(p2.heroId);
+    if ($('hud-p2-card')) $('hud-p2-card').classList.toggle('hidden', Boolean(p2.hero.isBoss));
+    if ($('boss-raid-bar')) $('boss-raid-bar').classList.toggle('hidden', !p2.hero.isBoss);
     $('hud-mode-tag').textContent =
       mode === 'online' ? (bo === 3 ? '🌐 SOLO BO3 ONLINE' : '🌐 SOLO 1V1 ONLINE') :
       mode === 'boss' ? `👹 BOSS MAHORAGA · ${diffLabel(selectedAiDiff)}` :
@@ -126,9 +130,11 @@ const engine = new CombatEngine3D($('game-canvas'), {
     }
   },
 
-  onHudTick: ({ p1, p2, elapsed, fps, drawCalls, lockOn, slowMo, dojoStats, p1Screen, p2Screen }) => {
+  onHudTick: ({ p1, p2, elapsed, fps, drawCalls, lockOn, slowMo, dojoStats, camYaw, arenaRadius, p1Screen, p2Screen }) => {
     updateFighterBar('p1', p1);
     updateFighterBar('p2', p2);
+    updateBossRaidHud(p2);
+    updateArenaRadar(p1, p2, camYaw || 0, arenaRadius || 38);
     updateOverheadTag('p1', p1, p1Screen);
     updateOverheadTag('p2', p2, p2Screen);
 
@@ -187,28 +193,42 @@ const engine = new CombatEngine3D($('game-canvas'), {
       comboBox.classList.add('hidden');
     }
 
-    // Transform Attack button into BỔ KHÔNG / TRỌNG KÍCH / PHẢN KÍCH / ENHANCED BASIC!
+    // Transform Attack button into BỔ KHÔNG / TRỌNG KÍCH / PHẢN KÍCH / ENHANCED BASIC / TOJI 6s JUMP-BLINK SPEAR!
     const isAirPlunge = !p1.grounded && p1.y > 1.1;
-    const eb = p1.enhancedBasic && p1.enhancedBasic.charges > 0 && p1.enhancedBasic.timer > 0 ? p1.enhancedBasic : null;
-    $('btn-attack').classList.toggle('plunge-mode', isAirPlunge);
+    const tojiOverdrive = p1.heroId === 'toji' && (p1.tojiUltTimer || 0) > 0.05;
+    const tojiAirReady = tojiOverdrive && !p1.grounded && p1.y > 0.25;
+    const tojiNextStage = tojiOverdrive ? ((p1.tojiUltStage || 0) % 4) + 1 : 0;
+    const megumiUltReady = p1.heroId === 'megumi' && p1.energy >= p1.maxEnergy && p1.cds[3] <= 0.05;
+    const megumiLowHp = megumiUltReady && p1.hp <= p1.maxHp * 0.50;
+    const eb = tojiOverdrive
+      ? { kind: 'toji_overdrive', label: tojiAirReady ? `⚡ BẤM ĐÁNH NGAY! KHÔNG TRẢM ${tojiNextStage}/4` : `⚔ THIÊN NGHỊCH MÂU (${tojiNextStage}/4) · NHẢY (SPACE) 0 TL + ĐÁNH DÍ ĐỊCH`, timer: p1.tojiUltTimer, charges: tojiNextStage, maxCharges: 4, stage: tojiNextStage - 1 }
+      : (p1.enhancedBasic && p1.enhancedBasic.charges > 0 && p1.enhancedBasic.timer > 0
+        ? p1.enhancedBasic
+        : (megumiUltReady
+          ? { kind: 'megumi_pact', label: megumiLowHp ? '☸ DƯỚI 50% MÁU · BẤM R GỌI NGAY MAHORAGA MIỄN PHÍ!' : '☸ GIỮ R (0.45s) HOẶC BẤM T: HIẾN TẾ 45% MÁU GỌI MAHORAGA!', timer: 0, charges: 1, maxCharges: 1, stage: 0 }
+          : null));
+    $('btn-attack').classList.toggle('plunge-mode', isAirPlunge && !tojiAirReady);
     $('btn-attack').classList.toggle('charging-mode', Boolean(p1.charging));
-    $('btn-attack').classList.toggle('enhanced-mode', Boolean(eb));
+    $('btn-attack').classList.toggle('enhanced-mode', Boolean(eb && eb.kind !== 'megumi_pact'));
     $('attack-label').textContent = p1.charging
       ? 'GỒNG...'
-      : (isAirPlunge ? 'BỔ KHÔNG' : (eb ? ((eb.kind === 'gojo_blitz' || eb.kind === 'toji_spear') ? `THỨC ${eb.stage + 1}` : 'CƯỜNG HÓA') : (p1.counterReady ? 'PHẢN KÍCH' : 'ĐÁNH')));
+      : (tojiAirReady ? `KHÔNG TRẢM ${tojiNextStage}` : (isAirPlunge ? 'BỔ KHÔNG' : (tojiOverdrive ? 'MÂU ĐÁNH' : (eb && eb.kind !== 'megumi_pact' ? ((eb.kind === 'gojo_blitz' || eb.kind === 'toji_spear') ? `THỨC ${eb.stage + 1}` : 'CƯỜNG HÓA') : (p1.counterReady ? 'PHẢN KÍCH' : 'ĐÁNH')))));
 
     const ebHud = $('enhanced-basic-hud');
     if (ebHud) {
       ebHud.classList.toggle('hidden', !eb);
       if (eb) {
-        $('eb-label').textContent = `${eb.label} · BẤM ĐÁNH`;
-        $('eb-timer').textContent = `${eb.timer.toFixed(1)}s`;
-        const pipKey = `${eb.charges}/${eb.maxCharges}`;
+        $('eb-label').textContent = (tojiOverdrive || eb.kind === 'megumi_pact') ? eb.label : `${eb.label} · BẤM ĐÁNH`;
+        $('eb-timer').textContent = eb.kind === 'megumi_pact' ? '☸' : `${eb.timer.toFixed(1)}s`;
+        const pipKey = eb.kind === 'megumi_pact' ? 'megumi_pact' : (tojiOverdrive ? `toji:${tojiNextStage}` : `${eb.charges}/${eb.maxCharges}`);
         if (pipKey !== lastEbPipKey) {
           lastEbPipKey = pipKey;
           let pips = '';
-          for (let pi = 0; pi < eb.maxCharges; pi++) {
-            pips += `<span class="eb-pip ${pi < eb.charges ? 'on' : ''}"></span>`;
+          if (eb.kind !== 'megumi_pact') {
+            for (let pi = 0; pi < eb.maxCharges; pi++) {
+              const on = tojiOverdrive ? (pi < tojiNextStage) : (pi < eb.charges);
+              pips += `<span class="eb-pip ${on ? 'on' : ''}"></span>`;
+            }
           }
           $('eb-pips').innerHTML = pips;
         }
@@ -243,7 +263,7 @@ const engine = new CombatEngine3D($('game-canvas'), {
         atlas: '☄ NHAM ĐẾ CƯỜNG HÓA', nyx: '🌙 HUYẾT NGUYỆT CƯỜNG HÓA',
         solaris: '⚡ NGUYÊN KHÍ CƯỜNG HÓA', renji: '🟣 SUSANOO TOÀN CHÂN THỂ',
         chronos: '🌌 THỜI KHÔNG CƯỜNG HÓA', gojo: '♾ VÔ HẠ HẠN · LỤC NHÃN',
-        toji: '🗡 THIÊN DỮ CHÚ PHƯỢC'
+        toji: '⚔ THIÊN NGHỊCH MÂU · NHẢY + ĐÁNH', sukuna: '⛩ PHỤC MA NGỰ TRÙ TỬ', megumi: '🌑 KHẢM HỢP ÁM Ế ĐÌNH'
       };
       awakeEl.textContent = `✦ ${empMap[p1.heroId] || 'CƯỜNG HÓA'} ${p1.awakeTimer.toFixed(1)}s`;
     } else {
@@ -280,19 +300,57 @@ const engine = new CombatEngine3D($('game-canvas'), {
     setTimeout(() => el.classList.remove('active'), 360);
   },
 
-  onBurstBanner: (hero, skill) => {
-    const banner = $('burst-banner');
-    const el = ELEMENTS[hero.element];
-    banner.style.borderColor = el.hex;
-    $('burst-banner-sub').textContent = `${hero.name.toUpperCase()} · ${hero.avatarTitle.toUpperCase()}`;
-    $('burst-banner-sub').style.color = el.lightHex;
-    $('burst-banner-title').textContent = skill.name.toUpperCase();
-    banner.classList.remove('hidden');
-    banner.classList.add('show');
-    setTimeout(() => {
-      banner.classList.remove('show');
-      setTimeout(() => banner.classList.add('hidden'), 260);
-    }, 1050);
+  onBurstBanner: (hero, skill, side = 'left') => {
+    const cutin = $('burst-cutin');
+    const el = ELEMENTS[hero.element] || ELEMENTS.pyro;
+    if (cutin) {
+      cutin.style.setProperty('--cutin-col', el.hex);
+      cutin.style.setProperty('--cutin-light', el.lightHex);
+      cutin.classList.toggle('right', side === 'right');
+      $('cutin-img').src = getHeroPortraitUrl(hero.id);
+      $('cutin-hero-sub').textContent = `${hero.name.toUpperCase()} · ${(hero.avatarTitle || hero.title).toUpperCase()}`;
+      $('cutin-skill-title').textContent = skill.name.toUpperCase();
+      cutin.classList.remove('hidden', 'show');
+      void cutin.offsetWidth;
+      cutin.classList.add('show');
+      if (window.__cutinTimer) clearTimeout(window.__cutinTimer);
+      if (window.__cutinHideTimer) clearTimeout(window.__cutinHideTimer);
+      window.__cutinTimer = setTimeout(() => {
+        cutin.classList.remove('show');
+        window.__cutinHideTimer = setTimeout(() => cutin.classList.add('hidden'), 260);
+      }, 1350);
+    }
+  },
+
+  onMahoragaWheelTurn: ({ active, side = 'right', step = 0, title = '', sub = '', pressureLevel = 0 } = {}) => {
+    const hud = $('mahoraga-wheel-hud');
+    if (!hud) return;
+    if (!active) {
+      hud.classList.add('hidden');
+      hud.classList.remove('keng-flash', 'pressure-2', 'pressure-3', 'left');
+      return;
+    }
+    hud.classList.remove('hidden');
+    hud.classList.toggle('left', side === 'left');
+    hud.classList.toggle('pressure-2', pressureLevel === 2);
+    hud.classList.toggle('pressure-3', pressureLevel >= 3);
+    const deg = (step || 0) * 45;
+    const svg = $('maho-wheel-svg');
+    if (svg) svg.style.setProperty('--wheel-deg', `${deg}deg`);
+    if ($('maho-wheel-title') && title) $('maho-wheel-title').textContent = `☸ ${title}`;
+    if ($('maho-wheel-sub') && sub) $('maho-wheel-sub').textContent = sub;
+    if ($('maho-wheel-step')) $('maho-wheel-step').textContent = `${deg}°`;
+    for (let pi = 1; pi <= 3; pi++) {
+      const pip = $(`maho-pip-${pi}`);
+      if (pip) pip.classList.toggle('on', pi <= pressureLevel);
+    }
+    if (step > 0) {
+      hud.classList.remove('keng-flash');
+      void hud.offsetWidth;
+      hud.classList.add('keng-flash');
+      if (window.__mahoWheelFlashTimer) clearTimeout(window.__mahoWheelFlashTimer);
+      window.__mahoWheelFlashTimer = setTimeout(() => hud.classList.remove('keng-flash'), 540);
+    }
   },
 
   onMatchEnded: ({ won, elapsed, mode }) => {
@@ -364,6 +422,99 @@ function updateOverheadTag(prefix, f, scr) {
   $(`oh-${prefix}-sh`).style.width = `${Math.max(0, Math.min(100, (f.shield / f.maxHp) * 100))}%`;
 }
 
+const PORTRAIT_IDS = new Set(['atlas', 'aurelia', 'chronos', 'gojo', 'kael', 'kuro', 'mahoraga', 'megumi', 'nyx', 'raijin', 'renji', 'selene', 'solaris', 'sukuna', 'sylph', 'toji']);
+const FALLBACK_PORTRAIT_CACHE = {};
+
+function getHeroPortraitUrl(heroId) {
+  if (PORTRAIT_IDS.has(heroId)) return `assets/portraits/${heroId}.jpg?v=2`;
+  if (FALLBACK_PORTRAIT_CACHE[heroId]) return FALLBACK_PORTRAIT_CACHE[heroId];
+  const h = HEROES[heroId] || HEROES.kael;
+  const el = ELEMENTS[h.element] || ELEMENTS.pyro;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><defs><radialGradient id="g" cx="50%" cy="40%" r="65%"><stop offset="0%" stop-color="${el.lightHex}"/><stop offset="55%" stop-color="${el.hex}"/><stop offset="100%" stop-color="#0b1020"/></radialGradient></defs><rect width="320" height="180" fill="url(#g)"/><circle cx="160" cy="82" r="52" fill="rgba(10,14,28,0.45)" stroke="${el.lightHex}" stroke-width="3"/><text x="160" y="98" text-anchor="middle" font-family="sans-serif" font-weight="900" font-size="44" fill="#ffffff">${h.name.slice(0,2).toUpperCase()}</text></svg>`;
+  return (FALLBACK_PORTRAIT_CACHE[heroId] = `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`);
+}
+
+function getSkillSvgIcon(sk, slotIdx) {
+  const t = String(sk.type || '');
+  if (slotIdx === 3 || t.startsWith('burst_')) {
+    if (t.includes('shrine')) return `<svg viewBox="0 0 24 24"><path d="M3 8h18M5 8l-1 3h16l-1-3M7 11v9M17 11v9M12 11v9M4 5l8-3 8 3"/></svg>`;
+    if (t.includes('purple') || t.includes('supernova') || t.includes('spirit')) return `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="3" fill="currentColor"/><path d="M2 12h3M19 12h3M12 2v3M12 19v3"/></svg>`;
+    return `<svg viewBox="0 0 24 24"><path d="M12 2l2.6 6.8L22 10l-5.6 4.4L18 22l-6-3.8L6 22l1.6-7.6L2 10l7.4-1.2z"/></svg>`;
+  }
+  if (t.includes('fuga') || t.includes('arrow') || t.includes('beam')) return `<svg viewBox="0 0 24 24"><path d="M5 19L19 5M12 5h7v7M4 14l6 6"/></svg>`;
+  if (t.includes('infinity') || t.includes('aegis') || t.includes('stealth') || t.includes('rewind')) return `<svg viewBox="0 0 24 24"><path d="M12 3l8 4v5c0 5-3.4 8.5-8 10-4.6-1.5-8-5-8-10V7l8-4z"/></svg>`;
+  if (t.includes('chain') || t.includes('vortex') || t.includes('singularity')) return `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M8 12a4 4 0 0 1 8 0M12 4v3M12 17v3"/></svg>`;
+  if (t.includes('blitz') || t.includes('blink') || t.includes('rush') || t.includes('dash') || t.includes('cleave')) return `<svg viewBox="0 0 24 24"><path d="M13 2L4 14h7l-2 8 11-12h-7z"/></svg>`;
+  return `<svg viewBox="0 0 24 24"><path d="M4 20c4-9 10-14 17-16-2 7-7 13-16 17z"/><path d="M14 4l6 6"/></svg>`;
+}
+
+let lastBossAdaptKey = '';
+function updateBossRaidHud(p2) {
+  const bar = $('boss-raid-bar');
+  if (!bar || !p2 || !p2.hero.isBoss) return;
+  const pct = Math.max(0, Math.min(100, (p2.hp / p2.maxHp) * 100));
+  $('boss-raid-hp').style.width = `${pct}%`;
+  $('boss-raid-hp-txt').textContent = `${Math.ceil(p2.hp)} / ${p2.maxHp}`;
+  const ph = $('boss-raid-phase');
+  if (ph) {
+    ph.textContent = p2.bossPhase2 ? '⚡ GIAI ĐOẠN 2 CUỒNG NỘ' : 'GIAI ĐOẠN 1';
+    ph.classList.toggle('p2', Boolean(p2.bossPhase2));
+  }
+  const res = p2.adaptResist || {};
+  const entries = Object.entries(res).filter(([, v]) => v > 0.01);
+  const key = entries.map(([k, v]) => `${k}:${v}`).join('|');
+  if (key !== lastBossAdaptKey) {
+    lastBossAdaptKey = key;
+    const row = $('boss-adapt-row');
+    if (row) {
+      if (entries.length === 0) {
+        row.innerHTML = `<span class="adapt-chip neutral">☸ Pháp Luân 8 Cạnh: Chưa thích nghi</span>`;
+      } else {
+        const names = { basic: 'Đánh Thường', skill: 'Kỹ Năng', skill0: 'Chiêu U', skill1: 'Chiêu I', skill2: 'Chiêu O', burst: 'Chiêu Nộ' };
+        row.innerHTML = entries.map(([k, v]) => `<span class="adapt-chip">☸ Thích Nghi ${names[k] || k} (-${Math.round(v * 100)}%)</span>`).join('');
+      }
+    }
+  }
+}
+
+function updateArenaRadar(p1, p2, camYaw, radius) {
+  const cvs = $('radar-canvas');
+  if (!cvs || !p1) return;
+  const ctx = cvs.getContext('2d');
+  const W = cvs.width, H = cvs.height, cx = W / 2, cy = H / 2, R = 41;
+  ctx.clearRect(0, 0, W, H);
+  // Concentric arena grid rings
+  ctx.strokeStyle = 'rgba(130, 210, 255, 0.20)';
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.arc(cx, cy, R * 0.52, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx - R, cy); ctx.lineTo(cx + R, cy); ctx.moveTo(cx, cy - R); ctx.lineTo(cx, cy + R); ctx.stroke();
+
+  const scale = R / Math.max(10, radius);
+  const toMap = (x, z) => [cx + x * scale, cy + z * scale];
+
+  if (p2 && p2.hp > 0) {
+    const [ex, ey] = toMap(p2.x, p2.z);
+    ctx.fillStyle = p2.hero.isBoss ? '#ffd44d' : '#ff4b6b';
+    ctx.beginPath(); ctx.arc(ex, ey, p2.hero.isBoss ? 5.6 : 4.2, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.2; ctx.stroke();
+    const distM = Math.round(Math.hypot(p2.x - p1.x, p2.z - p1.z));
+    if ($('radar-dist')) $('radar-dist').textContent = `${distM}m`;
+  }
+  const [px, py] = toMap(p1.x, p1.z);
+  // Player directional vision cone
+  const lookAng = Math.atan2(Math.sin(p1.yaw), Math.cos(p1.yaw));
+  ctx.fillStyle = 'rgba(77, 236, 255, 0.28)';
+  ctx.beginPath();
+  ctx.moveTo(px, py);
+  ctx.arc(px, py, 14, Math.PI * 0.5 - lookAng - 0.55, Math.PI * 0.5 - lookAng + 0.55);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#56f5ff';
+  ctx.beginPath(); ctx.arc(px, py, 4.0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.2; ctx.stroke();
+  void camYaw;
+}
+
 function syncSkillButtons(hero) {
   const el = ELEMENTS[hero.element];
   for (let i = 0; i < 4; i++) {
@@ -373,6 +524,8 @@ function syncSkillButtons(hero) {
     btn.style.setProperty('--el-color', el.hex);
     btn.style.setProperty('--el-light', el.lightHex);
     $(`lbl-skill-${i}`).textContent = sk.short;
+    const ico = $(`ico-skill-${i}`);
+    if (ico) ico.innerHTML = getSkillSvgIcon(sk, i);
   }
 }
 
@@ -403,9 +556,12 @@ function renderLobbyHeroCards() {
     card.className = 'hero-card' + (id === selectedHeroId ? ' selected' : '');
     card.style.setProperty('--el-color', el.hex);
     card.innerHTML = `
-      <span class="hero-el-badge" style="background:${el.hex}">${el.label}</span>
-      <div class="hero-card-name">${h.name}</div>
-      <div class="hero-card-role">${h.weaponName}</div>
+      <img class="hero-card-avt" src="${getHeroPortraitUrl(id)}" alt="${h.name}" loading="lazy" />
+      <div class="hero-card-meta">
+        <span class="hero-el-badge" style="background:${el.hex}">${el.label}</span>
+        <div class="hero-card-name">${h.name}</div>
+        <div class="hero-card-role">${h.weaponName}</div>
+      </div>
     `;
     card.addEventListener('click', () => selectHero(id));
     listEl.appendChild(card);
@@ -435,6 +591,15 @@ function updateLobbyHeroInfo() {
     <span>🩸 Hút Máu ${Math.round((h.stats.lifesteal || 0.08) * 100)}%</span>
     <span>👟 SPD ${h.stats.moveSpeed}</span>
   `;
+  const passEl = $('info-hero-passive');
+  if (passEl) {
+    if (h.passive) {
+      passEl.classList.remove('hidden');
+      passEl.innerHTML = `<div class="hero-passive-title"><span>${h.passive.icon || '✦'} ${h.passive.name}</span><span class="hero-passive-tag">NỘI TẠI</span></div><div>${h.passive.desc}</div>`;
+    } else {
+      passEl.classList.add('hidden');
+    }
+  }
   $('info-hero-skills').innerHTML = h.skills.map(s => `
     <div class="skill-preview-row">
       <span class="sp-key" style="border-color:${el.hex};color:${el.lightHex}">${s.key}</span>
@@ -656,6 +821,7 @@ function returnToLobby() {
   currentRoomCode = null;
   $('combat-hud').classList.add('hidden');
   $('result-modal').classList.add('hidden');
+  if ($('mahoraga-wheel-hud')) $('mahoraga-wheel-hud').classList.add('hidden');
   if ($('countdown-overlay')) $('countdown-overlay').classList.add('hidden');
   if ($('overhead-p1')) $('overhead-p1').classList.add('hidden');
   if ($('overhead-p2')) $('overhead-p2').classList.add('hidden');
@@ -676,6 +842,7 @@ function refreshKeyboardMove() {
 }
 
 let keyJHoldTimer = null;
+let keyRHoldTimer = null;
 window.addEventListener('keydown', (e) => {
   if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
   if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
@@ -688,13 +855,29 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Space') engine.requestJump();
   else if (e.code === 'KeyL' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') engine.requestDodge();
   else if (e.code === 'KeyJ') {
-    clearTimeout(keyJHoldTimer);
-    keyJHoldTimer = setTimeout(() => { keyJHoldTimer = null; engine.beginChargeAttack(); }, 180);
+    // Instant zero-delay aerial trigger during Toji 6s Ultimate or mid-air plunge (no 180ms charge delay!)
+    if (engine.p1 && !engine.p1.grounded) {
+      engine.requestAttack();
+    } else {
+      clearTimeout(keyJHoldTimer);
+      keyJHoldTimer = setTimeout(() => { keyJHoldTimer = null; engine.beginChargeAttack(); }, 180);
+    }
   }
   else if (e.code === 'KeyU' || e.code === 'KeyE') engine.requestSkill(0);
   else if (e.code === 'KeyI' || e.code === 'KeyQ') engine.requestSkill(1);
   else if (e.code === 'KeyO' || e.code === 'KeyF') engine.requestSkill(2);
-  else if (e.code === 'KeyP' || e.code === 'KeyR') engine.requestSkill(3);
+  else if (e.code === 'KeyT') {
+    // Dedicated 1-tap Sacrifice Ritual key for Megumi (45% Current HP -> Immediate Ally Mahoraga!)
+    engine.requestSkill(3, { sacrifice: true });
+  }
+  else if (e.code === 'KeyP' || e.code === 'KeyR') {
+    if (engine.p1 && engine.p1.heroId === 'megumi' && engine.p1.hp > engine.p1.maxHp * 0.50 && engine.p1.energy >= engine.p1.maxEnergy && engine.p1.cds[3] <= 0.05) {
+      clearTimeout(keyRHoldTimer);
+      keyRHoldTimer = setTimeout(() => { keyRHoldTimer = null; engine.requestSkill(3, { sacrifice: true }); }, 440);
+    } else {
+      engine.requestSkill(3);
+    }
+  }
   else if (e.code === 'Tab') updateLockOnButton(engine.toggleLockOn());
   else if (e.code === 'KeyC' || e.code === 'KeyV') {
     const preset = engine.cycleCameraPreset();
@@ -714,6 +897,11 @@ window.addEventListener('keyup', (e) => {
     } else {
       engine.releaseChargeAttack();
     }
+  }
+  if ((e.code === 'KeyR' || e.code === 'KeyP') && keyRHoldTimer && engine.mode !== 'lobby') {
+    clearTimeout(keyRHoldTimer);
+    keyRHoldTimer = null;
+    engine.requestSkill(3);
   }
 });
 
@@ -952,6 +1140,10 @@ function bindActionBtn(id, fn) {
   let didTouch = false;
   const onDown = (e) => {
     e.stopPropagation();
+    if (engine.p1 && !engine.p1.grounded) {
+      engine.requestAttack();
+      return;
+    }
     clearTimeout(holdT);
     holdT = setTimeout(() => { holdT = null; engine.beginChargeAttack(); }, 200);
   };
@@ -970,7 +1162,30 @@ bindActionBtn('btn-dodge', () => engine.requestDodge());
 bindActionBtn('btn-skill-0', () => engine.requestSkill(0));
 bindActionBtn('btn-skill-1', () => engine.requestSkill(1));
 bindActionBtn('btn-skill-2', () => engine.requestSkill(2));
-bindActionBtn('btn-skill-3', () => engine.requestSkill(3));
+// Hold-R (0.45s) on Mobile/Click for Megumi's 45% Current HP Mahoraga Sacrifice Summon!
+(function bindBurstButton() {
+  const btn = $('btn-skill-3');
+  if (!btn) return;
+  let holdT = null;
+  let didTouch = false;
+  const onDown = (e) => {
+    e.stopPropagation();
+    if (engine.p1 && engine.p1.heroId === 'megumi' && engine.p1.hp > engine.p1.maxHp * 0.50 && engine.p1.energy >= engine.p1.maxEnergy && engine.p1.cds[3] <= 0.05) {
+      clearTimeout(holdT);
+      holdT = setTimeout(() => { holdT = null; engine.requestSkill(3, { sacrifice: true }); }, 440);
+    } else {
+      engine.requestSkill(3);
+    }
+  };
+  const onUp = (e) => {
+    e.stopPropagation();
+    if (holdT) { clearTimeout(holdT); holdT = null; engine.requestSkill(3); }
+  };
+  btn.addEventListener('touchstart', (e) => { e.preventDefault(); didTouch = true; onDown(e); }, { passive: false });
+  btn.addEventListener('touchend', (e) => { e.preventDefault(); onUp(e); }, { passive: false });
+  btn.addEventListener('mousedown', (e) => { if (didTouch) { didTouch = false; return; } onDown(e); });
+  btn.addEventListener('mouseup', onUp);
+})();
 bindActionBtn('btn-lock', () => updateLockOnButton(engine.toggleLockOn()));
 bindActionBtn('btn-cam-reset', () => {
   const preset = engine.cycleCameraPreset();

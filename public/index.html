@@ -48,7 +48,20 @@
     <div id="countdown-ready" class="countdown-ready">Đang đồng bộ 2 tướng 3D sắc nét...</div>
   </div>
 
-  <!-- Cinematic Elemental Burst Banner -->
+  <!-- ANIME 2D CORNER ULTIMATE CUT-IN PANEL (Zero Camera Hijack — Pure Genshin × JJK Phantom Parade Corner Cut-In!) -->
+  <div id="burst-cutin" class="burst-cutin hidden">
+    <div class="cutin-frame">
+      <img id="cutin-img" class="cutin-img" src="" alt="Burst Cut-In" />
+      <div class="cutin-speedlines"></div>
+      <div class="cutin-flare"></div>
+      <div class="cutin-caption">
+        <div id="cutin-hero-sub" class="cutin-sub">SUKUNA · NGUYỀN VƯƠNG</div>
+        <div id="cutin-skill-title" class="cutin-title">PHỤC MA NGỰ TRÙ TỬ</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Legacy subtle top burst callout kept hidden fallback -->
   <div id="burst-banner" class="hidden">
     <div id="burst-banner-sub">KAEL · VIÊM ĐẾ PHÁP TƯỚNG</div>
     <div id="burst-banner-title">BÌNH MINH THẦN HỎA</div>
@@ -103,6 +116,7 @@
         <div id="info-hero-title" class="hero-subtitle">Xích Diệm Đại Kiếm Sĩ</div>
         <p id="info-hero-desc" class="hero-desc"></p>
         <div id="info-hero-stats" class="hero-stats-row"></div>
+        <div id="info-hero-passive" class="hero-passive-box"></div>
         <div id="info-hero-skills" class="skill-preview-list"></div>
       </div>
 
@@ -141,21 +155,26 @@
 
   <!-- ================= COMBAT HUD ================= -->
   <div id="combat-hud" class="hidden">
-    <!-- Top Duel Status Bars -->
+    <!-- Top Duel Status Bars (Genshin Impact Circular Portraits + Crisp Bars!) -->
     <div class="hud-top">
       <div class="fighter-bar p1">
-        <div class="fb-meta">
-          <span id="hud-p1-name" class="fb-name">Bạn · Kael</span>
-          <span id="hud-p1-immune" class="immune-pill hidden">🛡 MIỄN CHOÁNG</span>
-          <span id="hud-p1-hp-txt" class="fb-hp-txt">3950 / 3950</span>
-        </div>
-        <div class="hp-track">
-          <div id="hud-p1-hp" class="hp-fill p1"></div>
-          <div id="hud-p1-shield" class="shield-fill"></div>
-        </div>
-        <div class="sub-tracks">
-          <div class="stam-track"><div id="hud-p1-stam" class="stam-fill"></div></div>
-          <div class="en-track"><div id="hud-p1-en" class="en-fill"></div></div>
+        <div class="fb-row">
+          <div id="hud-p1-avt-wrap" class="hud-avt-wrap p1"><img id="hud-p1-avt" class="hud-avt" src="" alt="" /></div>
+          <div class="fb-body">
+            <div class="fb-meta">
+              <span id="hud-p1-name" class="fb-name">Bạn · Kael</span>
+              <span id="hud-p1-immune" class="immune-pill hidden">🛡 MIỄN CHOÁNG</span>
+              <span id="hud-p1-hp-txt" class="fb-hp-txt">3950 / 3950</span>
+            </div>
+            <div class="hp-track">
+              <div id="hud-p1-hp" class="hp-fill p1"></div>
+              <div id="hud-p1-shield" class="shield-fill"></div>
+            </div>
+            <div class="sub-tracks">
+              <div class="stam-track"><div id="hud-p1-stam" class="stam-fill"></div></div>
+              <div class="en-track"><div id="hud-p1-en" class="en-fill"></div></div>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -166,21 +185,110 @@
         <div id="hud-fps" class="fps-txt">60 FPS</div>
       </div>
 
-      <div class="fighter-bar p2">
-        <div class="fb-meta">
-          <span id="hud-p2-hp-txt" class="fb-hp-txt">3550 / 3550</span>
-          <span id="hud-p2-immune" class="immune-pill hidden">🛡 MIỄN CHOÁNG</span>
-          <span id="hud-p2-name" class="fb-name">AI Raijin</span>
-        </div>
-        <div class="hp-track">
-          <div id="hud-p2-hp" class="hp-fill p2"></div>
-          <div id="hud-p2-shield" class="shield-fill"></div>
-        </div>
-        <div class="sub-tracks">
-          <div class="stam-track"><div id="hud-p2-stam" class="stam-fill p2"></div></div>
-          <div class="en-track"><div id="hud-p2-en" class="en-fill p2"></div></div>
+      <div id="hud-p2-card" class="fighter-bar p2">
+        <div class="fb-row rev">
+          <div id="hud-p2-avt-wrap" class="hud-avt-wrap p2"><img id="hud-p2-avt" class="hud-avt" src="" alt="" /></div>
+          <div class="fb-body">
+            <div class="fb-meta">
+              <span id="hud-p2-hp-txt" class="fb-hp-txt">3550 / 3550</span>
+              <span id="hud-p2-immune" class="immune-pill hidden">🛡 MIỄN CHOÁNG</span>
+              <span id="hud-p2-name" class="fb-name">AI Raijin</span>
+            </div>
+            <div class="hp-track">
+              <div id="hud-p2-hp" class="hp-fill p2"></div>
+              <div id="hud-p2-shield" class="shield-fill"></div>
+            </div>
+            <div class="sub-tracks">
+              <div class="stam-track"><div id="hud-p2-stam" class="stam-fill p2"></div></div>
+              <div class="en-track"><div id="hud-p2-en" class="en-fill p2"></div></div>
+            </div>
+          </div>
         </div>
       </div>
+    </div>
+
+    <!-- COLOSSAL GENSHIN WEEKLY-BOSS RAID BAR (BOSS MAHORAGA + LIVE DHARMA WHEEL ADAPTATION BADGES!) -->
+    <div id="boss-raid-bar" class="boss-raid-bar hidden">
+      <div class="boss-raid-head">
+        <img id="boss-raid-avt" class="boss-raid-avt" src="assets/portraits/mahoraga.jpg" alt="Mahoraga" />
+        <div class="boss-raid-info">
+          <div class="boss-raid-title-row">
+            <span class="boss-raid-name">☸ THẦN TƯỚNG BÁT ÁC KIẾM · MA HƯ LA GIÀ</span>
+            <span id="boss-raid-phase" class="boss-phase-badge">GIAI ĐOẠN 1</span>
+            <span id="boss-raid-hp-txt" class="boss-raid-hp-txt">15000 / 15000</span>
+          </div>
+          <div class="boss-hp-track">
+            <div id="boss-raid-hp" class="boss-hp-fill"></div>
+            <div class="boss-hp-notch" title="Giai đoạn 2 Cuồng Nộ (50%)"></div>
+          </div>
+          <div id="boss-adapt-row" class="boss-adapt-row">
+            <span class="adapt-chip neutral">☸ Pháp Luân: Chưa thích nghi</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MENACING CORNER 8-SPOKED METALLIC GOLDEN DHARMA WHEEL PRESSURE HUD (BOSS & MEGUMI ALLY MAHORAGA!) -->
+    <div id="mahoraga-wheel-hud" class="maho-wheel-hud hidden" aria-live="polite">
+      <div class="maho-wheel-stage">
+        <div id="maho-wheel-pulse" class="maho-wheel-pulse"></div>
+        <svg id="maho-wheel-svg" class="maho-wheel-svg" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <radialGradient id="mahoGoldRim" cx="38%" cy="32%" r="68%">
+              <stop offset="0%" stop-color="#fff4b8" />
+              <stop offset="42%" stop-color="#e5b83b" />
+              <stop offset="82%" stop-color="#9e6d14" />
+              <stop offset="100%" stop-color="#5c3906" />
+            </radialGradient>
+            <radialGradient id="mahoGoldOrb" cx="32%" cy="28%" r="68%">
+              <stop offset="0%" stop-color="#fffbe0" />
+              <stop offset="45%" stop-color="#f5c94c" />
+              <stop offset="85%" stop-color="#a87314" />
+              <stop offset="100%" stop-color="#523104" />
+            </radialGradient>
+          </defs>
+          <!-- 8 Radial Metallic Spokes extending out to the 8 Dharma Orbs -->
+          <g stroke="url(#mahoGoldRim)" stroke-width="4.2" stroke-linecap="round">
+            <line x1="60" y1="12" x2="60" y2="108" />
+            <line x1="12" y1="60" x2="108" y2="60" />
+            <line x1="26" y1="26" x2="94" y2="94" />
+            <line x1="94" y1="26" x2="26" y2="94" />
+          </g>
+          <!-- Main Dharma Ring -->
+          <circle cx="60" cy="60" r="34" fill="none" stroke="url(#mahoGoldRim)" stroke-width="6.5" />
+          <circle cx="60" cy="60" r="34" fill="none" stroke="#fff4bd" stroke-width="1.1" stroke-opacity="0.65" />
+          <!-- 8 Outer Golden Dharma Orbs -->
+          <g fill="url(#mahoGoldOrb)" stroke="#4c2c04" stroke-width="1.2">
+            <circle cx="60" cy="11" r="7.4" />
+            <circle cx="94.6" cy="25.4" r="7.4" />
+            <circle cx="109" cy="60" r="7.4" />
+            <circle cx="94.6" cy="94.6" r="7.4" />
+            <circle cx="60" cy="109" r="7.4" />
+            <circle cx="25.4" cy="94.6" r="7.4" />
+            <circle cx="11" cy="60" r="7.4" />
+            <circle cx="25.4" cy="25.4" r="7.4" />
+          </g>
+          <!-- Central Medallion Hub -->
+          <circle cx="60" cy="60" r="12.5" fill="url(#mahoGoldOrb)" stroke="#4c2c04" stroke-width="1.6" />
+          <circle cx="60" cy="60" r="5.2" fill="#2a1904" stroke="#ffe580" stroke-width="1.1" />
+        </svg>
+      </div>
+      <div class="maho-wheel-meta">
+        <div id="maho-wheel-title" class="maho-wheel-title">☸ PHÁP LUÂN THÍCH NGHI</div>
+        <div id="maho-wheel-sub" class="maho-wheel-sub">Chờ kích hoạt (0/3)</div>
+        <div class="maho-wheel-pips">
+          <span id="maho-pip-1" class="maho-pip"></span>
+          <span id="maho-pip-2" class="maho-pip"></span>
+          <span id="maho-pip-3" class="maho-pip"></span>
+          <span id="maho-wheel-step" class="maho-wheel-step">0°</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- GENSHIN IMPACT CIRCULAR ARENA MINI-MAP RADAR -->
+    <div id="arena-radar" class="arena-radar">
+      <canvas id="radar-canvas" width="96" height="96"></canvas>
+      <div id="radar-dist" class="radar-dist">15m</div>
     </div>
 
     <!-- Live Dojo DPS & 4-Beat Combo Rhythm Analytics Panel -->
@@ -239,26 +347,30 @@
       <div class="joy-hint">Chạm &amp; kéo nửa trái để chạy</div>
     </div>
 
-    <!-- Bottom-Right Mobile MOBA/Action Ergonomic Radial Skill Arc -->
+    <!-- Bottom-Right Mobile MOBA/Action Ergonomic Radial Skill Arc (Genshin Artistic SVG Icons!) -->
     <div class="combat-controls">
       <button id="btn-skill-3" class="act-btn burst">
         <div id="burst-fill" class="burst-fill"></div>
         <span class="key-badge">R/P</span>
+        <span id="ico-skill-3" class="act-svg"></span>
         <span id="lbl-skill-3" class="act-lbl">NỘ</span>
         <span id="cd-skill-3" class="cd-mask hidden">0.0</span>
       </button>
       <button id="btn-skill-2" class="act-btn skill slot-2">
         <span class="key-badge">O</span>
+        <span id="ico-skill-2" class="act-svg"></span>
         <span id="lbl-skill-2" class="act-lbl">Skill 3</span>
         <span id="cd-skill-2" class="cd-mask hidden">0.0</span>
       </button>
       <button id="btn-skill-1" class="act-btn skill slot-1">
         <span class="key-badge">I</span>
+        <span id="ico-skill-1" class="act-svg"></span>
         <span id="lbl-skill-1" class="act-lbl">Skill 2</span>
         <span id="cd-skill-1" class="cd-mask hidden">0.0</span>
       </button>
       <button id="btn-skill-0" class="act-btn skill slot-0">
         <span class="key-badge">U</span>
+        <span id="ico-skill-0" class="act-svg"></span>
         <span id="lbl-skill-0" class="act-lbl">Skill 1</span>
         <span id="cd-skill-0" class="cd-mask hidden">0.0</span>
       </button>

@@ -59,8 +59,12 @@ export const ELEMENTS = {
     color: 0x8b3dff, glow: 0x70d8ff, skyTop: 0x050214, skyMid: 0x2a1466, skyHorizon: 0x6ecbff
   },
   cursed: {
-    id: 'cursed', label: 'THIÊN DỮ', hex: '#ff2442', lightHex: '#ff96a8', darkHex: '#21060c',
-    color: 0xe61c38, glow: 0xff4d6d, skyTop: 0x0c0308, skyMid: 0x450919, skyHorizon: 0xc92a48
+    id: 'cursed', label: 'THỂ THUẬT', hex: '#4f86c6', lightHex: '#dceeff', darkHex: '#0d131d',
+    color: 0x3b6fa8, glow: 0xcbe6ff, skyTop: 0x070b12, skyMid: 0x1b2b42, skyHorizon: 0x7aa4cf
+  },
+  shadow: {
+    id: 'shadow', label: 'THẬP ẢNH', hex: '#3e6bff', lightHex: '#a6c8ff', darkHex: '#090e1c',
+    color: 0x2a4fd6, glow: 0x70a8ff, skyTop: 0x040712, skyMid: 0x13224a, skyHorizon: 0x4b78e8
   }
 };
 
@@ -80,6 +84,7 @@ export const HEROES = {
       weaponPrimary: 0x26202e, weaponGlow: 0xff6229
     },
     avatarTitle: 'Thiên Hỏa Cự Kiếm',
+    passive: { id: 'pyro_shield_mark', icon: '🔥', name: 'Tâm Hỏa Bất Diệt', desc: 'Tung kỹ năng tích Hỏa Ấn (tối đa 3): đủ 3 ấn tự tạo Khiên Hỏa 10% HP và tăng +25% sát thương kỹ năng kế tiếp!' },
     skills: [
       { key: 'U', slot: 0, id: 'flame_chain', name: 'Hỏa Ảnh Liên Trảm', short: 'Hỏa Ấn', desc: 'Lướt chém chữ X + kích hoạt 2 Đòn Đánh Thường Cường Hóa Hỏa Sóng Kiếm trong 4s! Đủ 3 Hỏa Ấn gọi Ảnh Ảo chém đôi!', cd: 7.0, energyGain: 19, dmgMult: 1.48, range: 6.2, dashDist: 5.4, castTime: 0.30, type: 'pyro_cross_rush', stun: 0.30, knockback: 2.2 },
       { key: 'I', slot: 1, id: 'solar_fissure', name: 'Nhật Luân Phá Địa', short: 'Địa Chấn', desc: 'Bổ Trọng Kiếm tạo khe nứt dung nham kích nổ 3 cột lửa liên hoàn phía trước mặt.', cd: 10.0, energyGain: 23, dmgMult: 2.02, range: 9.2, radius: 3.2, castTime: 0.38, type: 'pyro_fissure', stun: 0.56, knockback: 3.8 },
@@ -103,6 +108,7 @@ export const HEROES = {
       weaponPrimary: 0x1d1638, weaponGlow: 0xc66eff
     },
     avatarTitle: 'Ảo Ảnh Lôi Trảm',
+    passive: { id: 'electro_cd_reset', icon: '⚡', name: 'Lôi Tốc Tái Tạo', desc: 'Mỗi lần Lướt Né (L) hoặc tung kỹ năng trúng địch giảm ngay 1.2 giây hồi chiêu toàn bộ chiêu U / I / O!' },
     skills: [
       { key: 'U', slot: 0, id: 'stiletto_blink', name: 'Lôi Ấn Phân Thân', short: 'Phân Thân', desc: 'Để lại Phân Thân Sét (4.5s), dịch chuyển chém chữ X + mở khóa 2 Đòn Đánh Thường Lôi Thiểm lao xuyên địch trong 4s!', cd: 7.0, energyGain: 19, dmgMult: 1.42, range: 10.5, dashDist: 8.5, castTime: 0.26, type: 'electro_stiletto_blink', stun: 0.34, knockback: 1.8 },
       { key: 'I', slot: 1, id: 'stormblade_flurry', name: 'Tử Điện Loạn Vũ', short: 'Loạn Trảm', desc: 'Xoay lốc Song Đao lao tới chém 5 nhát sét tím sắc bén liên tiếp xung quanh thân.', cd: 10.0, energyGain: 23, dmgMult: 1.94, range: 5.6, radius: 5.0, castTime: 0.34, type: 'electro_flurry', stun: 0.55, knockback: 2.8 },
@@ -126,6 +132,7 @@ export const HEROES = {
       weaponPrimary: 0x8eeeff, weaponGlow: 0x59ecff
     },
     avatarTitle: 'Tuyệt Đối Linh Độ',
+    passive: { id: 'cryo_frost_chill', icon: '❄', name: 'Sương Hàn Thấu Cốt', desc: 'Đòn thứ 4 & kỹ năng gắn Băng Ấn làm chậm địch 20%; đủ 3 Băng Ấn tự động nổ gây sát thương chuẩn cực lớn!' },
     skills: [
       { key: 'U', slot: 0, id: 'frost_lotus_backstep', name: 'Băng Liên Lùi Bước', short: 'Hoa Băng', desc: 'Lộn ngược giữ cự ly an toàn, để lại Đóa Hoa Băng 3D nổ tung đóng băng kẻ áp sát.', cd: 7.0, energyGain: 19, dmgMult: 1.54, range: 5.4, radius: 4.5, castTime: 0.28, type: 'cryo_lotus_backstep', stun: 0.65, knockback: 4.4 },
       { key: 'I', slot: 1, id: 'glacial_rain', name: 'Mưa Tên Sương Giá', short: 'Mưa Tên', desc: 'Mở vòng ma pháp Băng trên không trút mưa tên pha lê xuống khu vực mục tiêu.', cd: 10.0, energyGain: 23, dmgMult: 1.92, range: 15.0, radius: 4.6, castTime: 0.35, type: 'cryo_arrow_rain', stun: 0.55, knockback: 2.2 },
@@ -149,6 +156,7 @@ export const HEROES = {
       weaponPrimary: 0x125447, weaponGlow: 0x4dffbe
     },
     avatarTitle: 'Thiên Long Giáng Đỉnh',
+    passive: { id: 'anemo_sky_mastery', icon: '🐉', name: 'Ngự Phong Phi Hành', desc: 'Đòn đánh trên không (Bổ Không) & chiêu khi nhảy gây thêm +30% sát thương và hồi ngay +25 Thể Lực!' },
     skills: [
       { key: 'U', slot: 0, id: 'lemniscatic_wind', name: 'Phong Luân Lưỡng Lập', short: 'Xuyên Gió', desc: 'Hóa tia gió ngọc bích đâm xuyên thẳng qua mục tiêu cực nhanh (dùng được cả trên không!).', cd: 7.0, energyGain: 19, dmgMult: 1.60, range: 7.4, dashDist: 7.0, castTime: 0.26, allowAir: true, type: 'anemo_wind_lunge', stun: 0.32, knockback: 2.0 },
       { key: 'I', slot: 1, id: 'tempest_eye', name: 'Thanh Long Toàn Phong', short: 'Rồng Gió', desc: 'Triệu hồi Rồng Xanh 3D uốn lượn + mắt bão hút đối thủ về tâm và hất tung lên không trung.', cd: 10.0, energyGain: 23, dmgMult: 1.84, range: 9.0, radius: 5.0, castTime: 0.33, type: 'anemo_vortex_pull', stun: 0.65, knockback: -2.6 },
@@ -173,6 +181,7 @@ export const HEROES = {
       weaponPrimary: 0x140e1c, weaponGlow: 0xff2e74
     },
     avatarTitle: 'Hư Không Susanoo Trảm',
+    passive: { id: 'void_execute', icon: '⚔', name: 'Nhất Kiếm Đoạt Hồn', desc: 'Đánh từ sau lưng hoặc khi mục tiêu còn dưới 35% máu gây thêm +28% sát thương kết liễu chí mạng!' },
     skills: [
       { key: 'U', slot: 0, id: 'void_iaido', name: 'Cư Hợp Thiểm Trảm', short: 'Cư Hợp', desc: 'Rút Thái Đao lướt xuyên qua mục tiêu trong nháy mắt để lại vệt chém Hư Không đỏ thẫm!', cd: 7.0, energyGain: 20, dmgMult: 1.68, range: 9.5, dashDist: 8.6, castTime: 0.26, type: 'void_iaido_dash', stun: 0.34, knockback: 2.0 },
       { key: 'I', slot: 1, id: 'void_wave', name: 'Huyết Ảnh Kiếm Khí', short: 'Sóng Kiếm', desc: 'Vung Thái Đao phóng 2 làn Sóng Kiếm Vây Cá Mập lướt sát mặt đất cắt xuyên 16m phía trước.', cd: 10.0, energyGain: 23, dmgMult: 1.96, range: 16.0, speed: 28.0, castTime: 0.32, type: 'void_crescent_wave', stun: 0.45, knockback: 3.0 },
@@ -196,6 +205,7 @@ export const HEROES = {
       weaponPrimary: 0xfff4cc, weaponGlow: 0xffcc33
     },
     avatarTitle: 'Vạn Kiếm Quy Tông',
+    passive: { id: 'light_aegis_pulse', icon: '✨', name: 'Kiếm Tâm Hộ Chủ', desc: 'Mỗi 8 giây tự động tạo Lá Chắn Quang 12% HP; khi đang có khiên tăng cố định +15% Sức Tấn Công!' },
     skills: [
       { key: 'U', slot: 0, id: 'light_volley', name: 'Lưu Quang Kiếm Trận', short: '6 Phi Kiếm', desc: 'Phóng đồng loạt 6 thanh Phi Kiếm ánh sáng truy đuổi đâm thẳng vào mục tiêu!', cd: 7.0, energyGain: 20, dmgMult: 1.64, range: 16.5, speed: 30.0, castTime: 0.28, type: 'light_homing_swords', stun: 0.36, knockback: 2.2 },
       { key: 'I', slot: 1, id: 'light_cage', name: 'Thiên Kiếm Trói Hồn', short: 'Kiếm Giam', desc: 'Giáng 8 thanh Quang Kiếm vây tròn khóa cứng vị trí địch từ xa rồi phát nổ ánh sáng.', cd: 10.0, energyGain: 23, dmgMult: 1.94, range: 15.0, radius: 4.8, castTime: 0.34, type: 'light_sword_cage', stun: 0.72, knockback: 1.8 },
@@ -219,6 +229,7 @@ export const HEROES = {
       weaponPrimary: 0x3b2c1e, weaponGlow: 0xffaa2b
     },
     avatarTitle: 'Địa Liệt Nham Trụ',
+    passive: { id: 'geo_iron_body', icon: '🛡', name: 'Nham Giáp Bất Hoại', desc: 'Nhận 18% Miễn Thương cố định trước mọi đòn đánh và miễn nhiễm bị hất văng trong lúc tung kỹ năng!' },
     skills: [
       { key: 'U', slot: 0, id: 'geo_punch', name: 'Băng Sơn Xung Quyền', short: 'Xung Quyền', desc: 'Lao thẳng tung cú đấm tên lửa Nham Thạch phá tan Khiên đối thủ và gây choáng!', cd: 7.0, energyGain: 20, dmgMult: 1.70, range: 7.5, dashDist: 6.8, castTime: 0.28, type: 'geo_breaker_punch', stun: 0.45, knockback: 4.2 },
       { key: 'I', slot: 1, id: 'geo_barrage', name: 'Địa Liệt Liên Quyền', short: 'Liên Quyền', desc: 'Nện 6 cú quyền siêu tốc rồi giậm chân tạo vòng chấn động Nham Thạch hất tung địch.', cd: 10.0, energyGain: 24, dmgMult: 2.04, range: 5.5, radius: 5.4, castTime: 0.36, type: 'geo_quake_barrage', stun: 0.62, knockback: 3.8 },
@@ -242,6 +253,7 @@ export const HEROES = {
       weaponPrimary: 0x1f0a12, weaponGlow: 0xff294d
     },
     avatarTitle: 'Huyết Nguyệt Phán Xét',
+    passive: { id: 'blood_frenzy_ls', icon: '🩸', name: 'Khát Máu Huyết Nguyệt', desc: 'Máu càng thấp Hút Máu càng tăng mạnh — tăng tối đa +18% Hút Máu bổ sung khi máu dưới 40%!' },
     skills: [
       { key: 'U', slot: 0, id: 'blood_dash', name: 'Huyết Ảnh Xuyên Tâm', short: 'Huyết Lướt', desc: 'Hóa sương đỏ lướt xuyên qua mục tiêu chém chí mạng và Hút Máu hồi 6% HP!', cd: 7.0, energyGain: 19, dmgMult: 1.62, range: 8.8, dashDist: 7.8, castTime: 0.26, type: 'blood_phantom_dash', lifestealPct: 0.06, stun: 0.34, knockback: 2.0 },
       { key: 'I', slot: 1, id: 'blood_spin', name: 'Huyết Nguyệt Toàn Trảm', short: 'Liêm Xoáy', desc: 'Quét Lưỡi Hái 360° kéo địch lại gần, gây sát thương lớn và Hút Máu 8% HP!', cd: 10.0, energyGain: 23, dmgMult: 1.96, range: 6.2, radius: 6.0, castTime: 0.34, type: 'blood_reaper_spin', lifestealPct: 0.08, stun: 0.56, knockback: -2.2 },
@@ -266,6 +278,7 @@ export const HEROES = {
       weaponPrimary: 0x38d0ff, weaponGlow: 0x7ef5ff
     },
     avatarTitle: 'Nguyên Khí Cầu Khổng Lồ',
+    passive: { id: 'plasma_ki_flow', icon: '🔵', name: 'Nguyên Khí Vô Tận', desc: 'Mỗi kỹ năng trúng địch hồi thêm +10 Nộ và tăng +14% Tốc Chạy trong 3 giây để thả chưởng giữ cự ly!' },
     skills: [
       { key: 'U', slot: 0, id: 'ki_barrage', name: 'Liên Hoàn Khí Đạn', short: 'Khí Đạn', desc: 'Tung chưởng hai tay liên tiếp bắn 5 Quả Cầu Năng Lượng xoáy rực sáng hình quạt về phía địch!', cd: 7.0, energyGain: 20, dmgMult: 1.72, range: 17.0, speed: 30.0, castTime: 0.28, type: 'ki_barrage', stun: 0.34, knockback: 2.2 },
       { key: 'I', slot: 1, id: 'ki_beam', name: 'Thái Dương Quang Pháo', short: 'Quang Pháo', desc: 'Chập hai tay gồng khí bắn Tia Chưởng Quang Pháo khổng lồ dài 18m xuyên thẳng đấu trường!', cd: 10.0, energyGain: 24, dmgMult: 2.08, range: 18.5, castTime: 0.38, type: 'ki_beam', stun: 0.65, knockback: 5.2 },
@@ -289,6 +302,7 @@ export const HEROES = {
       weaponPrimary: 0x161424, weaponGlow: 0xb45cff
     },
     avatarTitle: 'Susanoo Toàn Chân Thể',
+    passive: { id: 'uchiha_sharingan_guard', icon: '👁', name: 'Tả Luân Nhãn Phản Kích', desc: 'Khi bị choáng hoặc dính đòn nặng, tự kích hoạt 25% Miễn Thương trong 2.5s và giảm 2.0s hồi chiêu Thiên Thủ Lực (O)!' },
     skills: [
       { key: 'U', slot: 0, id: 'sasuke_chidori', name: 'Thiên Điểu Chidori', short: 'Chidori', susanooShort: '⚡LÔI THƯƠNG', desc: 'Lao lôi điện xuyên địch + mở khóa 2 Đòn Đánh Thường Lôi Kiếm Kusanagi trong 4s! [Trong Susanoo 10s → phóng Ngọn Giáo Thiên Lôi 16m!]', cd: 7.0, energyGain: 20, dmgMult: 1.50, range: 10.0, dashDist: 9.2, castTime: 0.28, type: 'sasuke_chidori', stun: 0.42, knockback: 2.6 },
       { key: 'I', slot: 1, id: 'sasuke_amaterasu', name: 'Hắc Viêm Amaterasu', short: 'Hắc Viêm', susanooShort: '🔥HẮC TIỄN', desc: 'Bùng Lửa Đen Amaterasu thiêu đốt địch 4.5s! [Trong Susanoo 10s → bắn Đại Mũi Tên Hắc Viêm Susanoo nổ biển lửa 8m!]', cd: 10.0, energyGain: 23, dmgMult: 1.94, range: 15.5, radius: 4.6, castTime: 0.34, type: 'sasuke_amaterasu', stun: 0.50, knockback: 2.0 },
@@ -312,6 +326,7 @@ export const HEROES = {
       weaponPrimary: 0xffdc66, weaponGlow: 0x6ceeff
     },
     avatarTitle: 'Tinh Vân Siêu Tân Tinh',
+    passive: { id: 'cosmos_time_echo', icon: '⏳', name: 'Dòng Chảy Thời Gian', desc: 'Sau khi dùng bất kỳ kỹ năng nào, đòn đánh thường kế tiếp đánh xuyên lá chắn và giảm 1.2s hồi chiêu kỹ năng vừa dùng!' },
     skills: [
       { key: 'U', slot: 0, id: 'cosmos_singularity', name: 'Hố Đen Trọng Lực', short: 'Hố Đen', desc: 'Ném Hố Đen Ngân Hà 3D hút mạnh đối thủ về tâm trong 2.5s rồi phát nổ trọng lực!', cd: 8.0, energyGain: 21, dmgMult: 1.74, range: 15.0, radius: 5.8, castTime: 0.30, type: 'cosmos_singularity', stun: 0.52, knockback: -3.2 },
       { key: 'I', slot: 1, id: 'cosmos_rewind', name: 'Nghịch Chuyển Thời Gian', short: 'Quay Ngược', desc: 'Mở Đồng Hồ Ma Pháp lùi né tức thì, hồi ngay 14% HP + Khiên 14% HP và giảm 3s hồi chiêu Hố Đen!', cd: 12.0, energyGain: 19, dmgMult: 1.32, range: 5.5, radius: 5.5, castTime: 0.26, type: 'cosmos_rewind', shieldPct: 0.14, healPct: 0.14, stun: 0.32, knockback: 3.8 },
@@ -336,6 +351,7 @@ export const HEROES = {
       weaponPrimary: 0x24b8ff, weaponGlow: 0x45eeff
     },
     avatarTitle: 'Vô Lượng Không Xứ · Hư Thức Tử',
+    passive: { id: 'infinity_six_eyes', icon: '♾', name: 'Lục Nhãn Tối Ưu', desc: 'Giảm 35% tiêu hao Thể Lực toàn bộ hành động; mỗi lần Vô Hạ Hạn (O) chặn được đòn đánh hồi ngay 5% HP & +12 Nộ!' },
     skills: [
       { key: 'U', slot: 0, id: 'gojo_blue', name: 'Thuấn Di · Liên Kích Hắc Thiểm', short: 'HẮC THIỂM', desc: 'Bấm U dịch chuyển áp sát tung Thức 1, sau đó trong 4s tự tay bấm ĐÁNH THƯỜNG để tung tiếp Thức 2 (Thương Hút) → Thức 3 (Phá Giáp) → Thức 4 (⚡ HẮC THIỂM hất tung)!', cd: 8.0, energyGain: 22, dmgMult: 1.92, range: 16.0, castTime: 0.28, type: 'gojo_blue_blitz', stun: 0.56, knockback: 4.4 },
       { key: 'I', slot: 1, id: 'gojo_red', name: 'Thuật Thức: HÁCH (Red)', short: 'HÁCH', desc: 'Búng ngón tay tụ điểm Đỏ Rực bắn Sóng Đẩy Đỏ 16m thổi bay đối thủ văng xa và phá vỡ Khiên!', cd: 9.5, energyGain: 23, dmgMult: 1.98, range: 16.5, castTime: 0.32, type: 'gojo_red', stun: 0.62, knockback: 7.2 },
@@ -351,20 +367,49 @@ export const HEROES = {
     archetype: 'Sát Thủ Thể Thuật Siêu Tốc (JJK) · Cơ Động #1 · Xuyên Vô Hạ Hạn & Phá Khiên!',
     description: 'Toji Fushiguro sở hữu Thiên Dữ Chú Phược tốc độ cao nhất đấu trường — đánh tay không siêu tốc 3 đòn đầu, rút Thiên Nghịch Mâu ở đòn 4 & kỹ năng để PHÁ KHIÊN và XUYÊN THẲNG VÔ HẠ HẠN của Gojo! Kèm Vạn Lý Xích kéo 16m, Quỷ Bộ tàng hình ám sát và Nộ 7 nhịp siêu thanh!',
     stats: {
-      maxHp: 3740, atk: 212, moveSpeed: 9.0, jumpPower: 13.4, attackRange: 4.05, rangedBasic: false, lifesteal: 0.12,
-      comboCadence: [0.21, 0.22, 0.24, 0.32], comboMult: [0.78, 0.90, 1.04, 1.48]
+      maxHp: 3780, atk: 215, moveSpeed: 9.1, jumpPower: 13.4, attackRange: 4.15, rangedBasic: false, lifesteal: 0.12,
+      comboCadence: [0.27, 0.29, 0.31, 0.40], comboMult: [0.80, 0.94, 1.08, 1.52]
     },
     palette: {
       hair: 0x10131a, hairAccent: 0x262c3b, eyes: '#1e3d36', skin: 0xf6cfb8,
-      outfitPrimary: 0x14171f, outfitSecondary: 0x1e2433, shirt: 0x14171f, trim: 0xff3b5c, cape: 0x241d33,
-      weaponPrimary: 0xe6edf5, weaponGlow: 0xff2b4f
+      outfitPrimary: 0x14171f, outfitSecondary: 0x1e2433, shirt: 0x14171f, trim: 0x5c96d6, cape: 0x1a2333,
+      weaponPrimary: 0xe6f0fa, weaponGlow: 0x8cc8ff
     },
-    avatarTitle: 'Thiên Dữ Chú Phược · Hủy Diệt',
+    avatarTitle: 'Thiên Dữ Chú Phược · Thiên Nghịch Mâu',
+    passive: { id: 'cursed_heavenly_body', icon: '🗡', name: 'Thiên Dữ Chú Phược', desc: 'Gây +20% sát thương lên địch đang có Khiên hoặc Vô Hạ Hạn; trong 6s Chiêu Cuối nhảy & dịch chuyển trên không 0 tốn Thể Lực và 0 khựng đòn!' },
     skills: [
-      { key: 'U', slot: 0, id: 'toji_spear_blitz', name: 'Thiên Nghịch Mâu · Quỷ Ảnh Trảm', short: 'QUỶ TRẢM', desc: 'Lướt siêu thanh rút Thiên Nghịch Mâu chém PHÁ KHIÊN & XUYÊN VÔ HẠ HẠN! Mở khóa 2 Đòn Đánh Thường Cường Hóa (Xé Khiên → Đoạt Mệnh) trong 4s!', cd: 7.0, energyGain: 21, dmgMult: 1.56, range: 11.5, dashDist: 9.8, castTime: 0.24, type: 'toji_spear_blitz', stun: 0.38, knockback: 2.0 },
-      { key: 'I', slot: 1, id: 'toji_chain_pull', name: 'Vạn Lý Xích · Xích Tỏa', short: 'VẠN LÝ XÍCH', desc: 'Phóng Thiên Nghịch Mâu gắn Vạn Lý Xích 16m xuyên địch (XUYÊN VÔ HẠ HẠN), làm choáng và kéo Toji lao thẳng áp sát chém cực mạnh!', cd: 9.0, energyGain: 22, dmgMult: 1.88, range: 16.5, castTime: 0.28, type: 'toji_chain_pull', stun: 0.62, knockback: -2.4 },
-      { key: 'O', slot: 2, id: 'toji_stealth_step', name: 'Thiên Dữ · Quỷ Bộ Ám Sát', short: 'QUỶ BỘ', desc: 'Biến mất hoàn toàn không dấu vết chú lực (Miễn sát thương 1.0s + Miễn choáng 2.0s + Tăng tốc), đòn đánh kế tiếp gây 155% Chí Mạng Ám Sát!', cd: 10.5, energyGain: 18, dmgMult: 1.20, range: 8.5, castTime: 0.20, type: 'toji_stealth_step', stun: 0.25, knockback: 1.5 },
-      { key: 'R', slot: 3, id: 'toji_rampage', name: 'Thiên Dữ Hủy Diệt · 7 Nhịp Siêu Thanh', short: 'HỦY DIỆT', desc: 'Tăng tốc vượt âm thanh biến mất trong 7 đường chém đỏ–đen xé nát đấu trường, XUYÊN VÔ HẠN & đập vỡ địa hình bằng Du Vân + Thiên Nghịch Mâu!', cd: 21.0, energyCost: 100, dmgMult: 3.78, range: 18.0, radius: 11.0, castTime: 1.05, type: 'burst_toji_rampage', buffDuration: 9.0, stun: 0.95, knockback: 6.2 }
+      { key: 'U', slot: 0, id: 'toji_spear_blitz', name: 'Song Chú Cụ · Thiên Nghịch & Du Vân', short: 'SONG CHÚ CỤ', desc: 'Tốc biến thép-đen sắc nét rút Thiên Nghịch Mâu chém PHÁ KHIÊN & XUYÊN VÔ HẠ HẠN! Mở khóa 2 Đòn Song Chú Cụ (Quật Du Vân → Đoạt Mệnh Mâu)!', cd: 6.5, energyGain: 22, dmgMult: 1.62, range: 12.5, dashDist: 10.6, castTime: 0.24, type: 'toji_spear_blitz', stun: 0.42, knockback: 2.2 },
+      { key: 'I', slot: 1, id: 'toji_chain_pull', name: 'Vạn Lý Xích · Trói Kéo Đập Đất', short: 'VẠN LÝ XÍCH', desc: 'Quất xích thép 18m XUYÊN VÔ HẠ HẠN khóa địch, giật lao vọt áp sát rồi quật ngã ĐẬP VỠ ĐẤT tạo sóng xung kích mực-thép cực lực!', cd: 8.5, energyGain: 23, dmgMult: 1.98, range: 18.0, castTime: 0.28, type: 'toji_chain_pull', stun: 0.72, knockback: 3.2 },
+      { key: 'O', slot: 2, id: 'toji_stealth_step', name: 'Quỷ Bộ · Phản Kích Sóng Âm', short: 'QUỶ BỘ', desc: 'Biến mất siêu thanh (Miễn ST 1.0s + Miễn choáng 2.2s + Bứt tốc), nổ SÓNG ÂM áp suất khí đen-bạc khi hiện thân & đòn kế tiếp gây 165% Chí Mạng!', cd: 10.0, energyGain: 20, dmgMult: 1.38, range: 9.5, castTime: 0.20, type: 'toji_stealth_step', stun: 0.35, knockback: 3.2 },
+      { key: 'R', slot: 3, id: 'toji_rampage', name: 'Thiên Nghịch Mâu · 6 Giây Không Trảm', short: 'THIÊN NGHỊCH 6s', desc: 'Rút THIÊN NGHỊCH MÂU trong 6 GIÂY! Đứng đất đánh cận chiến siêu nhanh — NHẢY LÊN (Space) + BẤM ĐÁNH (J) để DỊCH CHUYỂN THẲNG TỚI ĐỊCH (24m) xoay vòng 4 Thức Không Trảm cực kỹ năng (Phá Khiên & Xuyên Vô Hạn)!', cd: 20.0, energyCost: 100, dmgMult: 1.65, range: 24.0, radius: 10.0, castTime: 0.36, type: 'burst_toji_rampage', buffDuration: 6.0, stun: 0.55, knockback: 4.5 }
+    ]
+  },
+  megumi: {
+    id: 'megumi',
+    name: 'Megumi',
+    title: 'Thập Chủng Ảnh Pháp Thuật (JJK)',
+    element: 'shadow',
+    gender: 'male',
+    archetype: 'Triệu Hồi Thức Thần (JJK) · Kiếm Bóng Tối · Ngọc Khuyển · Lôi Điểu Nue · Khảm Hợp Ám Ế Đình!',
+    description: 'Megumi Fushiguro (đồng phục cao chuyên chú thuật xanh đậm 2 khuy vàng, tóc nhím đen, giày bốt nâu) — chiến đấu bằng kiếm ngắn đen giấu trong bóng tối, nhịp 4 triệu hồi Ngọc Khuyển lao cắn, Lôi Điểu Nue giật choáng, Độn Ảnh + Mãn Tượng phun nước và Bành Trướng Lãnh Địa: Khảm Hợp Ám Ế Đình!',
+    weaponType: 'megumi_shadow',
+    weaponName: 'Hắc Đao & Thập Chủng Ảnh',
+    stats: {
+      maxHp: 3820, atk: 208, moveSpeed: 8.2, jumpPower: 12.6, attackRange: 4.2, rangedBasic: false, lifesteal: 0.11,
+      comboCadence: [0.26, 0.28, 0.30, 0.40], comboMult: [0.80, 0.92, 1.06, 1.48]
+    },
+    palette: {
+      hair: 0x101420, hairAccent: 0x1c2540, eyes: '#283d54', skin: 0xf4d6c2,
+      outfitPrimary: 0x1c213a, outfitSecondary: 0x15192e, shirt: 0x1c213a, trim: 0xd9b856, cape: 0x12182b,
+      weaponPrimary: 0x161b2a, weaponGlow: 0x6ba6ff
+    },
+    avatarTitle: 'Thập Chủng Ảnh · Ám Ế Đình',
+    passive: { id: 'shadow_mahoraga_pact', icon: '☸', name: 'Bố Trận Thập Ảnh · Bát Ác Kiếm', desc: 'Dưới 50% HP: bật R tự động triệu hồi cả THẦN TƯỚNG MAHORAGA hỗ chiến 10s (miễn phí)! Trên 50% HP: Giữ R (0.45s) hoặc bấm T để HIẾN TẾ 45% MÁU HIỆN TẠI gọi Mahoraga ngay lập tức!' },
+    skills: [
+      { key: 'U', slot: 0, id: 'megumi_divine_dog', name: 'Ngọc Khuyển · Hồn (Divine Dog)', short: 'NGỌC KHUYỂN', desc: 'Kết ấn bóng tối triệu hồi SÓI ĐEN NGỌC KHUYỂN lao vồ 15m cắn xé PHÁ KHIÊN địch! Mở khóa 2 Đòn Truy Ảnh chém bóng tối!', cd: 6.5, energyGain: 22, dmgMult: 1.65, range: 15.0, castTime: 0.28, type: 'megumi_divine_dog', stun: 0.42, knockback: 2.2 },
+      { key: 'I', slot: 1, id: 'megumi_nue', name: 'Lôi Điểu · Nue (Sấm Sét Hất Tung)', short: 'LÔI ĐIỂU NUE', desc: 'Triệu hồi Chim Sét Khổng Lồ NUE sà xuống oanh tạc lôi điện diện rộng, GIẬT TÊ LIỆT (0.75s) & HẤT TUNG mục tiêu!', cd: 8.5, energyGain: 23, dmgMult: 1.92, range: 16.5, radius: 6.4, castTime: 0.30, type: 'megumi_nue', stun: 0.75, knockback: 3.4 },
+      { key: 'O', slot: 2, id: 'megumi_shadow_elephant', name: 'Độn Ảnh · Mãn Tượng (Lặn Bóng & Voi Nước)', short: 'ĐỘN ẢNH · VOI', desc: 'Lặn xuống vũng bóng tối (Miễn ST 1.0s + Miễn choáng 2.0s), lướt né rồi triệu hồi MÃN TƯỢNG phun sóng nước áp lực cao đẩy lùi địch!', cd: 10.5, energyGain: 20, dmgMult: 1.56, range: 14.5, radius: 6.2, castTime: 0.26, type: 'megumi_shadow_elephant', stun: 0.48, knockback: 6.4, healPct: 0.08 },
+      { key: 'R', slot: 3, id: 'megumi_chimera_garden', name: 'Bành Trướng Lãnh Địa · Khảm Hợp Ám Ế Đình', short: 'ÁM Ế ĐÌNH', desc: 'Phủ biển bóng đen 20m trong 8 giây làm chậm địch, triệu hồi NGỌC KHUYỂN + LÔI ĐIỂU NUE + PHÂN THÂN BÓNG tổng tấn công liên hoàn cực lực!', cd: 21.0, energyCost: 100, dmgMult: 3.85, range: 22.0, radius: 20.0, castTime: 0.95, type: 'burst_chimera_garden', buffDuration: 8.0, stun: 0.95, knockback: 5.5 }
     ]
   },
   sukuna: {
@@ -387,6 +432,7 @@ export const HEROES = {
       weaponPrimary: 0xff2442, weaponGlow: 0xff7733
     },
     avatarTitle: 'Nguyền Vương · Phục Ma',
+    passive: { id: 'shrine_hemorrhage', icon: '⛩', name: 'Ngự Trù Hấp Huyết', desc: 'Mỗi 4 đòn đánh/chém trúng địch kích hoạt Huyết Ấn cắt sâu 3% HP tối đa địch và hồi ngay 4% HP cho Sukuna!' },
     skills: [
       { key: 'U', slot: 0, id: 'sukuna_dismantle', name: 'Giải (Dismantle) · Liên Trảm Vô Hình', short: 'GIẢI', desc: 'Vung tay bắn loạt nhát chém vô hình xé toạc không gian 22m! Mở khóa 2 Đòn Cường Hóa Tay (Bát Cận Chiến → Lưới Nhện Nát Sàn) trong 4.2s!', cd: 6.5, energyGain: 20, dmgMult: 1.55, range: 22.0, castTime: 0.24, type: 'sukuna_dismantle', stun: 0.34, knockback: 2.2 },
       { key: 'I', slot: 1, id: 'sukuna_cleave', name: 'Bát (Cleave) · Khắc Lưới Đoạt Mệnh', short: 'BÁT', desc: 'Tốc biến áp sát vung trảo khắc lưới chém đỏ-đen nghiền nát mục tiêu, PHÁ KHIÊN & gây thêm sát thương theo máu tối đa địch!', cd: 8.5, energyGain: 22, dmgMult: 1.94, range: 12.5, dashDist: 10.5, castTime: 0.28, type: 'sukuna_cleave', stun: 0.62, knockback: 3.4 },
@@ -424,7 +470,7 @@ export const HEROES = {
   }
 };
 
-export const HERO_LIST = ['kael', 'raijin', 'selene', 'sylph', 'kuro', 'aurelia', 'atlas', 'nyx', 'solaris', 'renji', 'chronos', 'gojo', 'toji', 'sukuna'];
+export const HERO_LIST = ['kael', 'raijin', 'selene', 'sylph', 'kuro', 'aurelia', 'atlas', 'nyx', 'solaris', 'renji', 'chronos', 'gojo', 'toji', 'sukuna', 'megumi'];
 
 // 10-Floor AI Ascension Tower Challenge (Leo Tháp 3D!)
 export const TOWER_FLOORS = [

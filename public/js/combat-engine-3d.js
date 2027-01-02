@@ -108,6 +108,7 @@ export class CombatEngine3D {
     this.photoMode = false;
     this.activeDomains = [];
     this.activeObstacles = []; // Real 3D Terrain Rock Pillars (Atlas R!) that physically block movement & projectiles!
+    this.activeSummons = []; // Autonomous 3D Ally Summons (Megumi's Colossal Ally Mahoraga!)
     this.towerFloor = null;
     this.dojoStats = { totalDmg: 0, maxCombo: 0, lastHit: 0, windowHits: [], dps: 0 };
 
@@ -215,14 +216,14 @@ export class CombatEngine3D {
     composer.addPass(new RenderPass(this.scene, this.camera));
     const bloom = new UnrealBloomPass(
       new THREE.Vector2(Math.floor(w * 0.5), Math.floor(h * 0.5)),
-      this.qualityMode === 'high' ? 0.36 : 0.28,
-      0.46,
-      0.86
+      this.qualityMode === 'high' ? 0.24 : 0.19,
+      0.36,
+      0.93
     );
     composer.addPass(bloom);
     composer.addPass(new OutputPass());
     const grade = new ShaderPass(GENSHIN_GRADE_SHADER);
-    grade.uniforms.uSaturation.value = 1.14;
+    grade.uniforms.uSaturation.value = 1.10;
     grade.uniforms.uContrast.value = 1.04;
     grade.uniforms.uVignette.value = 0.20;
     composer.addPass(grade);
@@ -316,6 +317,11 @@ export class CombatEngine3D {
     this.projectiles = [];
     this.activeDomains = [];
     this.activeObstacles = [];
+    for (const s of this.activeSummons) {
+      if (s.rig && s.rig.root) this.scene.remove(s.rig.root);
+      if (s.rig && s.rig.dispose) s.rig.dispose();
+    }
+    this.activeSummons = [];
     this.vfx.clear();
     this.burstCam.active = false;
     this.hitstopTimer = 0;
@@ -342,8 +348,11 @@ export class CombatEngine3D {
       turnLean: 0, footstepIndex: -1, sprintWindTimer: 0,
       charging: false, chargeTime: 0,
       pendingEvents: [],
+      dashState: null,
       dodgeCharges: 3, maxDodge: 3, dodgeRegen: 0, dodgeIframes: 0, infinityTimer: 0, blinkVanish: 0, counterReady: false,
       enhancedBasic: null,
+      tojiUltTimer: 0, tojiUltStage: 0,
+      aureliaShieldTimer: 7.5, renjiGuardTimer: 0, solarisSpeedTimer: 0, chronosEchoSlot: -1, sukunaHitCounter: 0,
       awakeTimer: 0, stunTimer: 0, stunImmunity: 0, hadStun: false,
       frozenTimer: 0, // Deep Freeze (Selene R) or Time-Freeze (Raijin R)!
       slowFactor: 1.0,
@@ -443,6 +452,13 @@ export class CombatEngine3D {
     if (this.cb.onMatchStarted) {
       this.cb.onMatchStarted({ p1: this.p1, p2: this.p2, mode: this.mode, towerFloor: this.towerFloor, bo: this.bo, roundWins: this.roundWins, currentRound: this.currentRound });
     }
+    if (this.cb.onMahoragaWheelTurn) {
+      if (mode === 'boss') {
+        this.cb.onMahoragaWheelTurn({ active: true, side: 'right', step: 0, title: 'BÁT ÁC KIẾM · MAHORAGA', sub: 'Pháp Luân chờ thích nghi (0/3)', pressureLevel: 0, silent: true });
+      } else {
+        this.cb.onMahoragaWheelTurn({ active: false });
+      }
+    }
   }
 
   startSyncedCountdown(durationMs = 3500) {
@@ -474,6 +490,11 @@ export class CombatEngine3D {
     this.projectiles = [];
     this.activeDomains = [];
     this.activeObstacles = [];
+    for (const s of this.activeSummons) {
+      if (s.rig && s.rig.root) this.scene.remove(s.rig.root);
+      if (s.rig && s.rig.dispose) s.rig.dispose();
+    }
+    this.activeSummons = [];
     this.vfx.clear();
 
     const p1Z = this.localSide === 'p1' ? 9.5 : -9.5;
@@ -486,7 +507,9 @@ export class CombatEngine3D {
       f.hp = f.maxHp; f.shield = 0; f.stamina = f.maxStamina; f.energy = 35;
       f.cds = [0, 0, 0, 0]; f.dodgeCharges = f.maxDodge; f.dodgeIframes = 0; f.infinityTimer = 0;
       f.awakeTimer = 0; f.stunTimer = 0; f.stunImmunity = 0; f.frozenTimer = 0; f.enhancedBasic = null;
-      f.pendingEvents = []; f.actionLock = 0; f.anim = 'idle'; f.animTime = 0; f.comboCount = 0; f.comboStep = 0;
+      f.tojiUltTimer = 0; f.tojiUltStage = 0;
+      f.aureliaShieldTimer = 7.5; f.renjiGuardTimer = 0; f.solarisSpeedTimer = 0; f.chronosEchoSlot = -1; f.sukunaHitCounter = 0;
+      f.pendingEvents = []; f.dashState = null; f.actionLock = 0; f.anim = 'idle'; f.animTime = 0; f.comboCount = 0; f.comboStep = 0;
     };
     resetFighter(this.p1, p1Z, p1Yaw);
     resetFighter(this.p2, p2Z, p2Yaw);
@@ -576,9 +599,15 @@ export class CombatEngine3D {
 
     if (this.p2 && this.tryParry(f, this.p2)) return;
 
-    if (!f.grounded && f.y > 1.15 && !f.plunging) {
-      this.startPlungeAttack(f);
-      return;
+    if (!f.grounded && !f.plunging) {
+      if (f.heroId === 'toji' && f.tojiUltTimer > 0 && f.y > 0.25) {
+        if (f.actionLock <= 0.10) this.executeTojiAirBlinkStrike(f, this.p2);
+        return;
+      }
+      if (f.y > 1.15) {
+        this.startPlungeAttack(f);
+        return;
+      }
     }
     if (f.actionLock > 0.06) { this.input.attackBuffer = 0.22; return; }
     this.executeBasicAttack(f, this.p2);
@@ -683,11 +712,15 @@ export class CombatEngine3D {
     if (!this.matchActive || this.matchEnded || !this.p1) return;
     this.sfx.unlock();
     const f = this.p1;
+    // Toji 6s Ultimate Passive: Jumping costs 0 stamina and responds instantaneously even mid-follow-through!
     if (f.stunTimer > 0 || f.plunging || !f.grounded) return;
-    const boost = (f.heroId === 'sylph' && f.awakeTimer > 0) ? 1.30 : 1.0;
+    if (f.heroId !== 'toji' || f.tojiUltTimer <= 0) {
+      if (f.actionLock > 0.24) return;
+    }
+    const boost = (f.heroId === 'sylph' && f.awakeTimer > 0) ? 1.30 : (f.heroId === 'toji' && f.tojiUltTimer > 0 ? 1.08 : 1.0);
     f.vy = f.hero.stats.jumpPower * boost;
     f.grounded = false; f.actionLock = 0;
-    f.anim = 'jump_up'; f.animTime = 0; f.animDuration = 0.45;
+    f.anim = 'jump_up'; f.animTime = 0; f.animDuration = 0.42;
     this.sfx.playJump();
     this.vfx.spawnMagicCircle(new THREE.Vector3(f.x, f.y, f.z), f.hero.element, 1.4, 0.36);
   }
@@ -698,10 +731,10 @@ export class CombatEngine3D {
     this.executeDodge(this.p1, this.p2, this.input.moveX, this.input.moveZ);
   }
 
-  requestSkill(slotIdx) {
+  requestSkill(slotIdx, opts = {}) {
     if (!this.matchActive || this.matchEnded || !this.p1) return;
     this.sfx.unlock();
-    this.executeSkill(this.p1, this.p2, slotIdx);
+    this.executeSkill(this.p1, this.p2, slotIdx, opts);
   }
 
   faceTarget(attacker, target) {
@@ -726,8 +759,10 @@ export class CombatEngine3D {
   }
 
   startPlungeAttack(f) {
-    if (f.stamina < 16) return;
-    f.stamina = Math.max(0, f.stamina - 18); f.staminaDelay = 0.85;
+    const stamCost = f.heroId === 'gojo' ? 12 : (f.heroId === 'toji' && f.tojiUltTimer > 0 ? 0 : 18);
+    if (f.stamina < stamCost) return;
+    f.stamina = Math.max(0, f.stamina - stamCost);
+    if (stamCost > 0) f.staminaDelay = 0.85;
     f.plunging = true; f.plungeHeight = f.y; f.vy = -27.5;
     f.vx *= 0.25; f.vz *= 0.25;
     f.anim = 'plunge'; f.animTime = 0; f.animDuration = 0.9; f.actionLock = 0.42;
@@ -740,12 +775,16 @@ export class CombatEngine3D {
     f.plunging = false;
     const heightBonus = clamp(f.plungeHeight / 5.5, 0.72, 1.60);
     const awakeBonus = (f.heroId === 'sylph' && f.awakeTimer > 0) ? 1.38 : (f.awakeTimer > 0 ? 1.20 : 1.0);
+    // SYLPH PASSIVE (Ngự Phong Phi Hành): +30% Aerial/Plunge DMG & +25 Stamina Refund!
+    const sylphPassive = f.heroId === 'sylph' ? 1.30 : 1.0;
     const radius = 5.4 + (f.awakeTimer > 0 ? 1.2 : 0);
-    const dmg = Math.round(f.hero.stats.atk * 1.72 * heightBonus * awakeBonus);
+    const dmg = Math.round(f.hero.stats.atk * 1.72 * heightBonus * awakeBonus * sylphPassive);
     this.vfx.spawnPlungeShockwave(new THREE.Vector3(f.x, f.y, f.z), f.hero.element, radius);
     if (f.heroId === 'sylph') {
       f.forteStacks = Math.min(3, f.forteStacks + 1);
+      f.stamina = Math.min(f.maxStamina, f.stamina + 25);
       this.vfx.spawnJadeSpearRing(new THREE.Vector3(f.x, f.y, f.z), radius * 0.85);
+      if (f.isLocal) this.spawnPopup(f.x, f.y + 2.55, f.z, '🐉 NỘI TẠI: +30% BỔ KHÔNG & +25 TL!', '#78ffd6', false);
     }
     this.sfx.playPlunge(); this.camShake = Math.max(this.camShake, 0.44);
     if (f.isLocal) this.triggerSkillCamPullback(2.6, 0.85);
@@ -790,20 +829,18 @@ export class CombatEngine3D {
       let nz = targetPos.z + Math.cos(ang) * blinkDist;
       const dc = Math.hypot(nx, nz);
       if (dc > PLAY_LIMIT) { nx *= PLAY_LIMIT / dc; nz *= PLAY_LIMIT / dc; }
-      f.x = nx; f.z = nz;
-      this.faceTarget(f, opp);
-      f.dodgeIframes = Math.max(f.dodgeIframes, 0.22);
+      const { toPos } = this.startKineticDash(f, nx, nz, 0.15, stage === 4 ? 'blood' : 'plasma', { faceTarget: opp });
+      f.dodgeIframes = Math.max(f.dodgeIframes, 0.24);
       f.anim = stage === 2 ? 'strike2' : (stage === 3 ? 'strike3' : 'strike4');
-      f.animTime = 0; f.animDuration = stage === 4 ? 0.44 : 0.34;
-      f.actionLock = stage === 4 ? 0.26 : 0.18;
-      f.attackThreatTimer = 0.36;
+      f.animTime = 0; f.animDuration = stage === 4 ? 0.48 : 0.36;
+      f.actionLock = stage === 4 ? 0.28 : 0.20;
+      f.attackThreatTimer = 0.38;
 
-      this.vfx.spawnAfterimageFlash(prevP, new THREE.Vector3(f.x, f.y, f.z), stage === 4 ? 'blood' : 'plasma');
-      this.vfx.spawnGojoTaijutsuStrike(new THREE.Vector3(f.x, f.y, f.z), f.yaw, stage === 4 ? 3 : (stage === 3 ? 2 : 1));
+      this.vfx.spawnGojoTaijutsuStrike(toPos, f.yaw, stage === 4 ? 3 : (stage === 3 ? 2 : 1));
       this.sfx.playSlash(stage === 4 ? 3 : stage - 1, 'gauntlets');
 
       if (stage === 4) {
-        const hitPos = opp ? new THREE.Vector3(opp.x, opp.y + 1.15, opp.z) : new THREE.Vector3(f.x + Math.sin(f.yaw) * 2.2, 1.1, f.z + Math.cos(f.yaw) * 2.2);
+        const hitPos = opp ? new THREE.Vector3(opp.x, opp.y + 1.15, opp.z) : new THREE.Vector3(toPos.x + Math.sin(f.yaw) * 2.2, 1.1, toPos.z + Math.cos(f.yaw) * 2.2);
         this.vfx.spawnBlackFlashImpact(hitPos);
         this.vfx.spawnGroundCrater(new THREE.Vector3(hitPos.x, 0, hitPos.z), 'blood', 4.8, 3.2);
         this.sfx.playParry();
@@ -812,10 +849,10 @@ export class CombatEngine3D {
         if (this.cb.onSlashFlash) this.cb.onSlashFlash('#ff1a3c');
       }
 
-      if (opp && canHit && Math.hypot(opp.x - f.x, opp.z - f.z) <= (stage === 4 ? 5.6 : 4.8)) {
+      if (opp && canHit && Math.hypot(opp.x - toPos.x, opp.z - toPos.z) <= (stage === 4 ? 5.6 : 4.8)) {
         if (stage === 2) {
           // Pull target slightly closer for smooth follow-up feel!
-          opp.x = f.x + (opp.x - f.x) * 0.72; opp.z = f.z + (opp.z - f.z) * 0.72;
+          opp.x = toPos.x + (opp.x - toPos.x) * 0.72; opp.z = toPos.z + (opp.z - toPos.z) * 0.72;
           this.applyDamage(f, opp, Math.round(baseAtk * 0.96), 0.26, 0.2, false, '🔵 THỨC 2: THƯƠNG HÚT!', true);
         } else if (stage === 3) {
           if (opp.shield > 0) opp.shield = Math.max(0, opp.shield * 0.55);
@@ -827,41 +864,72 @@ export class CombatEngine3D {
         }
       }
       if (f.isLocal && this.mode === 'online' && this.netSend) {
-        this.netSend({ type: 'fx', kind: stage === 4 ? 'black_flash' : 'gojo_taijutsu', step: stage === 4 ? 3 : (stage === 3 ? 2 : 1), x: f.x, y: f.y, z: f.z, yaw: f.yaw, el: stage === 4 ? 'blood' : 'infinity' });
+        this.netSend({ type: 'fx', kind: stage === 4 ? 'black_flash' : 'gojo_taijutsu', step: stage === 4 ? 3 : (stage === 3 ? 2 : 1), x: toPos.x, y: f.y, z: toPos.z, yaw: f.yaw, el: stage === 4 ? 'blood' : 'infinity' });
       }
       return true;
     }
 
     if (eb.kind === 'toji_spear') {
-      // TOJI INTERACTIVE MANUAL U COMBO: Stage 2 Side-Blink Cross-Slash (Shield Break) -> Stage 3 Backstab Throat-Pierce (Pierces Infinity!)
+      // TOJI INTERACTIVE MANUAL U COMBO: Stage 2 Side-Dash Cross-Slash (Shield Break) -> Stage 3 Backstab Throat-Pierce (Pierces Infinity!)
       const stage = eb.stage; // 2 or 3
-      const prevP = new THREE.Vector3(f.x, f.y, f.z);
       const tgt = opp ? new THREE.Vector3(opp.x, 0, opp.z) : new THREE.Vector3(f.x + Math.sin(f.yaw) * 4.5, 0, f.z + Math.cos(f.yaw) * 4.5);
       const ang = (opp ? opp.yaw : f.yaw) + (stage === 3 ? Math.PI : Math.PI * 0.52);
       let nx = tgt.x + Math.sin(ang) * 2.1;
       let nz = tgt.z + Math.cos(ang) * 2.1;
       const dc = Math.hypot(nx, nz);
       if (dc > PLAY_LIMIT) { nx *= PLAY_LIMIT / dc; nz *= PLAY_LIMIT / dc; }
-      f.x = nx; f.z = nz;
-      this.faceTarget(f, opp);
+      const { toPos } = this.startKineticDash(f, nx, nz, 0.15, 'cursed', { faceTarget: opp });
+      const aimYaw = opp ? Math.atan2(opp.x - toPos.x, opp.z - toPos.z) : f.yaw;
       f.dodgeIframes = Math.max(f.dodgeIframes, 0.24);
       f.anim = stage === 3 ? 'strike4' : 'strike3';
-      f.animTime = 0; f.animDuration = stage === 3 ? 0.38 : 0.30;
-      f.actionLock = stage === 3 ? 0.22 : 0.16;
-      this.vfx.spawnAfterimageFlash(prevP, new THREE.Vector3(f.x, f.y, f.z), 'cursed');
-      this.vfx.spawnTojiStrike(new THREE.Vector3(f.x, f.y, f.z), f.yaw, 3);
+      f.animTime = 0; f.animDuration = stage === 3 ? 0.42 : 0.34;
+      f.actionLock = stage === 3 ? 0.24 : 0.18;
+      this.vfx.spawnTojiStrike(toPos, aimYaw, 3);
       this.sfx.playVoidSlash();
-      if (stage === 3) {
-        this.camShake = 0.48;
-        this.hitstopTimer = 0.055;
-        if (this.cb.onSlashFlash) this.cb.onSlashFlash('#ff2442');
-      }
-      if (opp && canHit && Math.hypot(opp.x - f.x, opp.z - f.z) <= 5.2) {
-        if (opp.shield > 0) { opp.shield = 0; this.spawnPopup(opp.x, opp.y + 2.5, opp.z, '💥 PHÁ KHIÊN!', '#ff5c77', true); }
-        this.applyDamage(f, opp, Math.round(baseAtk * (stage === 3 ? 1.56 : 1.12)), stage === 3 ? 0.48 : 0.26, stage === 3 ? 3.8 : 1.4, true, stage === 3 ? '🩸 THỨC 3: ĐOẠT MỆNH!' : '🗡 THỨC 2: XÉ KHIÊN!', stage !== 3, true);
+      if (stage === 2) {
+        // THỨC 2: QUẬT DU VÂN! — Draws Blender 3-Section Playful Cloud Staff, Smashes & Launches Enemy into Air!
+        this.vfx.spawnGroundCrater(new THREE.Vector3(toPos.x + Math.sin(aimYaw) * 1.8, 0, toPos.z + Math.cos(aimYaw) * 1.8), 'cursed', 5.2, 2.8);
+        this.vfx.spawnTojiSeismicImpact(new THREE.Vector3(toPos.x + Math.sin(aimYaw) * 1.8, f.y + 1.0, toPos.z + Math.cos(aimYaw) * 1.8), 1.3);
+        this.sfx.playPlunge();
+        this.kickDirectionalShake(0.38, Math.sin(aimYaw), Math.cos(aimYaw));
+        this.hitstopTimer = 0.046;
+        if (opp && canHit && Math.hypot(opp.x - toPos.x, opp.z - toPos.z) <= 5.8 + (opp.hero.isBoss ? 2.4 : 0)) {
+          if (opp.shield > 0) { opp.shield = 0; this.spawnPopup(opp.x, opp.y + 2.5, opp.z, '💥 DU VÂN PHÁ KHIÊN!', '#e6f4ff', true); }
+          if (!opp.hero.isBoss) { opp.vy = 9.2; opp.grounded = false; }
+          this.applyDamage(f, opp, Math.round(baseAtk * 1.28), 0.36, 2.4, true, '⚡ THỨC 2: QUẬT DU VÂN!', true, true);
+        }
+      } else {
+        // THỨC 3: ĐOẠT MỆNH MÂU! — Supersonic Dash Behind & Piercing Inverted Spear Impale!
+        this.kickDirectionalShake(0.56, Math.sin(aimYaw), Math.cos(aimYaw));
+        this.hitstopTimer = 0.056;
+        if (this.cb.onSlashFlash) this.cb.onSlashFlash('#e8f6ff');
+        this.vfx.spawnTojiSeismicImpact(new THREE.Vector3(toPos.x + Math.sin(aimYaw) * 1.5, f.y + 1.0, toPos.z + Math.cos(aimYaw) * 1.5), 1.55);
+        if (opp && canHit && Math.hypot(opp.x - toPos.x, opp.z - toPos.z) <= 5.8 + (opp.hero.isBoss ? 2.4 : 0)) {
+          if (opp.shield > 0) { opp.shield = 0; this.spawnPopup(opp.x, opp.y + 2.5, opp.z, '💥 PHÁ KHIÊN!', '#e6f4ff', true); }
+          this.applyDamage(f, opp, Math.round(baseAtk * 1.72), 0.56, 4.4, true, '⚔ THỨC 3: ĐOẠT MỆNH MÂU!', false, true);
+        }
       }
       if (f.isLocal && this.mode === 'online' && this.netSend) {
-        this.netSend({ type: 'fx', kind: 'toji_strike', step: 3, x: f.x, y: f.y, z: f.z, yaw: f.yaw, el: 'cursed' });
+        this.netSend({ type: 'fx', kind: 'toji_strike', step: 3, x: toPos.x, y: f.y, z: toPos.z, yaw: aimYaw, el: 'cursed' });
+      }
+      return true;
+    }
+
+    if (eb.kind === 'megumi_shadow_chase') {
+      // MEGUMI INTERACTIVE MANUAL U FOLLOW-UP: Visible High-Speed Shadow Dash Slash!
+      const jumpD = opp ? Math.min(5.2, Math.max(0.8, Math.hypot(opp.x - f.x, opp.z - f.z) - (opp.hero.isBoss ? 3.6 : 1.9))) : 4.2;
+      let nx = f.x + Math.sin(f.yaw) * jumpD, nz = f.z + Math.cos(f.yaw) * jumpD;
+      const dc = Math.hypot(nx, nz); if (dc > PLAY_LIMIT) { nx *= PLAY_LIMIT / dc; nz *= PLAY_LIMIT / dc; }
+      const { toPos } = this.startKineticDash(f, nx, nz, 0.15, 'shadow', { faceTarget: opp });
+      const aimYaw = opp ? Math.atan2(opp.x - toPos.x, opp.z - toPos.z) : f.yaw;
+      f.anim = isFinal ? 'strike4' : 'strike2'; f.animTime = 0; f.animDuration = 0.38; f.actionLock = 0.20;
+      this.vfx.spawnSlash(toPos, aimYaw, 'shadow', isFinal ? 2.15 : 1.75, isFinal ? -0.45 : 0.45, true);
+      this.sfx.playSlash(isFinal ? 3 : 1, 'katana');
+      if (opp && canHit && Math.hypot(opp.x - toPos.x, opp.z - toPos.z) <= 5.2 + (opp.hero.isBoss ? 2.4 : 0)) {
+        this.applyDamage(f, opp, Math.round(baseAtk * (isFinal ? 1.38 : 1.08)), isFinal ? 0.36 : 0.20, isFinal ? 2.8 : 1.4, true, isFinal ? '🌑 TRUY ẢNH TRẢM!' : '🌑 ẢNH KIẾM!', true);
+      }
+      if (f.isLocal && this.mode === 'online' && this.netSend) {
+        this.netSend({ type: 'fx', kind: 'slash', x: toPos.x, y: f.y, z: toPos.z, yaw: aimYaw, el: 'shadow', scale: 1.95, tilt: 0.45, heavy: true });
       }
       return true;
     }
@@ -914,22 +982,121 @@ export class CombatEngine3D {
       }
     } else if (eb.kind === 'raijin_flash' || eb.kind === 'renji_chidori') {
       const elId = eb.kind === 'renji_chidori' ? 'uchiha' : 'electro';
-      const fromP = new THREE.Vector3(f.x, f.y, f.z);
       const stepDist = opp ? Math.min(5.6, Math.max(1.8, Math.hypot(opp.x - f.x, opp.z - f.z) - 1.4)) : 4.8;
       let nx = f.x + dirX * stepDist, nz = f.z + dirZ * stepDist;
       const dc = Math.hypot(nx, nz);
       if (dc > PLAY_LIMIT) { nx *= PLAY_LIMIT / dc; nz *= PLAY_LIMIT / dc; }
-      f.x = nx; f.z = nz;
-      this.faceTarget(f, opp);
-      const toP = new THREE.Vector3(f.x, f.y, f.z);
-      this.vfx.spawnAfterimageFlash(fromP, toP, elId);
-      this.vfx.spawnSlash(toP, f.yaw, elId, isFinal ? 2.15 : 1.75, 0.45, true);
-      if (isFinal) this.vfx.spawnSlash(toP, f.yaw, elId, 2.0, -0.45, true);
-      if (opp && canHit && Math.hypot(opp.x - f.x, opp.z - f.z) <= 4.8) {
+      const { toPos } = this.startKineticDash(f, nx, nz, 0.15, elId, { faceTarget: opp });
+      const aimYaw = opp ? Math.atan2(opp.x - toPos.x, opp.z - toPos.z) : f.yaw;
+      this.vfx.spawnSlash(toPos, aimYaw, elId, isFinal ? 2.15 : 1.75, 0.45, true);
+      if (isFinal) this.vfx.spawnSlash(toPos, aimYaw, elId, 2.0, -0.45, true);
+      if (opp && canHit && Math.hypot(opp.x - toPos.x, opp.z - toPos.z) <= 4.8) {
         this.applyDamage(f, opp, Math.round(baseAtk * (isFinal ? 1.38 : 1.08)), isFinal ? 0.34 : 0.18, isFinal ? 2.8 : 1.4, true, eb.kind === 'renji_chidori' ? '⚡ LÔI KIẾM!' : '⚡ LÔI THIỂM!', true);
       }
     }
     return true;
+  }
+
+  // ---------- TOJI 6-SECOND INVERTED SPEAR ULTIMATE: HIGH-SKILL JUMP + ATTACK AERIAL KINETIC DIVE-STRIKE (4 CYCLING STAGES!) ----------
+  executeTojiAirBlinkStrike(f, opp) {
+    this.faceTarget(f, opp);
+    f.weaponDrawnTimer = 3.2;
+    f.pendingEvents = [];
+
+    const stage = (f.tojiUltStage % 4) + 1; // 1 -> 2 -> 3 -> 4 -> repeats on every Jump + Attack!
+    f.tojiUltStage += 1;
+    const isFinisher = stage === 4;
+    const canHit = f.isLocal || this.mode !== 'online';
+    const baseAtk = f.hero.stats.atk * (f.atkMult || 1.0) * 1.24;
+
+    // Visible supersonic aerial kinetic dive straight onto opponent from up to 24m away (ZERO invisible pop!)
+    let nx = f.x, nz = f.z;
+    if (opp && opp.hp > 0) {
+      const dist = Math.hypot(opp.x - f.x, opp.z - f.z);
+      const stopD = opp.hero.isBoss ? 3.8 : 2.05;
+      if (dist <= 24.5) {
+        const flankAngles = { 1: 0.48, 2: -0.58, 3: Math.PI, 4: 0.08 };
+        const baseYaw = Math.atan2(f.x - opp.x, f.z - opp.z);
+        const ang = (stage === 3 ? opp.yaw : baseYaw) + (flankAngles[stage] || 0);
+        nx = opp.x + Math.sin(ang) * stopD;
+        nz = opp.z + Math.cos(ang) * stopD;
+      } else {
+        const dirX = Math.sin(f.yaw), dirZ = Math.cos(f.yaw);
+        nx = f.x + dirX * 11.5; nz = f.z + dirZ * 11.5;
+      }
+      const dc = Math.hypot(nx, nz);
+      if (dc > PLAY_LIMIT) { nx *= PLAY_LIMIT / dc; nz *= PLAY_LIMIT / dc; }
+    }
+    const aimYaw = opp ? Math.atan2(opp.x - nx, opp.z - nz) : f.yaw;
+    const destGroundY = getGroundHeight(nx, nz, this.mapId);
+    const { toPos } = this.startKineticDash(f, nx, nz, 0.13, 'cursed', {
+      targetY: destGroundY, snapGround: true, faceTarget: opp,
+      postVx: Math.sin(aimYaw) * 4.2, postVz: Math.cos(aimYaw) * 4.2
+    });
+
+    f.dodgeIframes = Math.max(f.dodgeIframes, 0.28);
+    const animMap = { 1: 'skill1', 2: 'skill2', 3: 'strike3', 4: 'strike4' };
+    f.anim = animMap[stage];
+    f.animTime = 0;
+    f.animDuration = isFinisher ? 0.36 : 0.30;
+    // TOJI PASSIVE (6s R): ZERO hitstop freeze & ultra-short 0.08s lock so Jump -> Dive-Strike -> Jump chains without ANY stutter!
+    f.actionLock = 0.08;
+    f.attackThreatTimer = 0.36;
+    f.parryWindow = 0.26;
+
+    const impactP = opp && Math.hypot(opp.x - toPos.x, opp.z - toPos.z) <= 8.5
+      ? new THREE.Vector3(opp.x, opp.y + 0.9, opp.z)
+      : new THREE.Vector3(toPos.x + Math.sin(aimYaw) * 2.2, destGroundY + 0.9, toPos.z + Math.cos(aimYaw) * 2.2);
+
+    this.vfx.spawnTojiStrike(toPos, aimYaw, 3);
+    if (f.isLocal) this.triggerFovKick(59 + stage * 1.1, 0.20);
+
+    const hitReach = (opp && opp.hero.isBoss ? 7.8 : 5.8);
+    const inHit = opp && canHit && Math.hypot(opp.x - toPos.x, opp.z - toPos.z) <= hitReach;
+
+    if (stage === 1) {
+      this.sfx.playVoidSlash();
+      this.vfx.spawnTojiSeismicImpact(impactP, 1.15);
+      this.kickDirectionalShake(0.32, Math.sin(aimYaw), Math.cos(aimYaw));
+      if (inHit) {
+        if (opp.shield > 0) opp.shield = 0;
+        this.applyDamage(f, opp, Math.round(baseAtk * 1.32), 0.28, 1.8, false, '⚔ KHÔNG TRẢM 1: THIÊN NGHỊCH!', true, true, 'burst');
+      }
+    } else if (stage === 2) {
+      this.sfx.playPlunge();
+      this.vfx.spawnGroundCrater(new THREE.Vector3(impactP.x, 0, impactP.z), 'cursed', 6.4, 2.8);
+      this.vfx.spawnTojiSeismicImpact(impactP, 1.35);
+      this.kickDirectionalShake(0.38, Math.sin(aimYaw), Math.cos(aimYaw));
+      if (inHit) {
+        if (opp.shield > 0) opp.shield = 0;
+        this.applyDamage(f, opp, Math.round(baseAtk * 1.46), 0.34, 2.2, false, '💥 KHÔNG TRẢM 2: DU VÂN GIÁNG LỰC!', true, true, 'burst');
+      }
+    } else if (stage === 3) {
+      this.sfx.playVoidSlash();
+      this.vfx.spawnTojiSeismicImpact(impactP, 1.52);
+      this.kickDirectionalShake(0.44, Math.sin(aimYaw), Math.cos(aimYaw));
+      if (inHit) {
+        if (opp.shield > 0) { opp.shield = 0; this.spawnPopup(opp.x, opp.y + 2.5, opp.z, '💥 PHÁ KHIÊN!', '#dceeff', true); }
+        this.applyDamage(f, opp, Math.round(baseAtk * 1.62), 0.42, 2.8, false, '🌪 KHÔNG TRẢM 3: HOÀNH TẢO PHÁ GIÁP!', true, true, 'burst');
+      }
+    } else {
+      this.sfx.playParry();
+      this.sfx.playPlunge();
+      this.vfx.spawnTojiSeismicImpact(impactP, 1.95);
+      this.vfx.spawnGroundCrater(new THREE.Vector3(impactP.x, 0, impactP.z), 'cursed', 9.2, 3.8);
+      this.kickDirectionalShake(0.60, Math.sin(aimYaw), Math.cos(aimYaw));
+      if (this.cb.onSlashFlash) this.cb.onSlashFlash('#6cb4ff');
+      if (inHit) {
+        if (opp.shield > 0) { opp.shield = 0; this.spawnPopup(opp.x, opp.y + 2.5, opp.z, '💥 XUYÊN GIÁP!', '#dceeff', true); }
+        if (!opp.hero.isBoss) { opp.vy = 10.6; opp.grounded = false; }
+        this.applyDamage(f, opp, Math.round(baseAtk * 2.02), 0.62, 5.0, false, '⚡ KHÔNG TRẢM 4: THIÊN NGHỊCH XUYÊN TÂM!', true, true, 'burst');
+      }
+    }
+    this.hitstopTimer = 0; // Guaranteed ZERO hitstop stutter during Toji 6s aerial blitz!
+
+    if (f.isLocal && this.mode === 'online' && this.netSend) {
+      this.netSend({ type: 'fx', kind: 'toji_overdrive', stage, x: toPos.x, y: destGroundY, z: toPos.z, tx: impactP.x, tz: impactP.z, yaw: aimYaw, el: 'cursed' });
+    }
   }
 
   executeBasicAttack(f, opp) {
@@ -949,22 +1116,30 @@ export class CombatEngine3D {
 
     f.comboStep = (step + 1) % 4;
     f.comboResetTimer = 1.35;
+    const isToji = f.heroId === 'toji';
     // Play full 3-phase keyframe martial-arts clip (Wind-up -> Exact Impact -> Follow-Through!)
     f.anim = `strike${step + 1}`;
     f.animTime = 0;
-    f.animDuration = Math.max(0.44, cadence * 1.42);
-    f.actionLock = cadence * 0.80;
+    f.animDuration = isToji ? Math.max(0.42, cadence * 1.48) : Math.max(0.44, cadence * 1.42);
+    f.actionLock = isToji ? cadence * 0.62 : cadence * 0.80;
     f.attackThreatTimer = 0.34;
     if (step === 3) f.parryWindow = 0.30;
 
-    const lunge = f.hero.stats.rangedBasic ? (step === 3 ? -1.8 : 0.3) : (step === 3 ? 4.4 : 2.5);
+    const lunge = f.hero.stats.rangedBasic ? (step === 3 ? -1.8 : 0.3) : (isToji ? (step === 3 ? 6.8 : 5.4) : (step === 3 ? 4.4 : 2.5));
     f.vx = Math.sin(f.yaw) * lunge; f.vz = Math.cos(f.yaw) * lunge;
 
     const heavy = step === 3 || isCounter;
     const awakeBonus = f.awakeTimer > 0 ? 1.24 : 1.0;
     const counterBonus = isCounter ? 1.48 : 1.0;
     const dmg = Math.round(f.hero.stats.atk * (f.atkMult || 1.0) * mult * awakeBonus * counterBonus);
-    const impactDelay = (f.hero.weaponType === 'greatsword' || f.hero.weaponType === 'scythe') ? 0.11 : 0.085;
+    const isMahoraga = f.heroId === 'mahoraga';
+    if (isMahoraga) {
+      f.animDuration = 0.86;
+      f.actionLock = 0.62;
+      f.attackThreatTimer = 0.54;
+      this.vfx.spawnMahoragaTelegraph(new THREE.Vector3(f.x + Math.sin(f.yaw) * 3.0, 0, f.z + Math.cos(f.yaw) * 3.0), 8.2, 0.36);
+    }
+    const impactDelay = isMahoraga ? 0.36 : (isToji ? 0.085 : ((f.hero.weaponType === 'greatsword' || f.hero.weaponType === 'scythe') ? 0.13 : 0.10));
 
     // ANIMATION-EVENT SYNC: Fire Slash VFX, Sword Wave, Sound & Hit EXACTLY as the blade sweeps through the strike arc!
     f.pendingEvents.push({
@@ -1057,25 +1232,33 @@ export class CombatEngine3D {
           return;
         }
 
-        // RYOMEN SUKUNA DEDICATED 4-HIT CURSED CLAW & INVISIBLE DISMANTLE COMBO!
+        // RYOMEN SUKUNA DEDICATED 4-HIT CURSED CLAW & REAL DAMAGING 14.5M DISMANTLE WAVE FINISHER!
         if (f.heroId === 'sukuna') {
           this.vfx.spawnSlash(new THREE.Vector3(f.x + Math.sin(f.yaw) * 1.4, f.y + 1.1, f.z + Math.cos(f.yaw) * 1.4), f.yaw, 'shrine', step === 3 ? 2.3 : 1.65, (step % 2 === 0 ? 0.55 : -0.55), step === 3);
           if (step === 3) {
-            this.vfx.spawnSukunaDismantle(new THREE.Vector3(f.x, f.y, f.z), f.yaw, 12.0);
+            this.vfx.spawnSukunaDismantle(new THREE.Vector3(f.x, f.y, f.z), f.yaw, 14.5);
             this.sfx.playVoidSlash();
+            // Fire REAL damaging 14.5m Dismantle wave projectile so Hit 4 wave deals 100% accurate damage at close & mid-long range!
+            this.spawnProjectile(f, opp, {
+              startX: f.x + Math.sin(f.yaw) * 0.6,
+              startZ: f.z + Math.cos(f.yaw) * 0.6,
+              speed: 38, range: 14.8, dmg,
+              stun: 0.30, knockback: 3.4,
+              style: 'voidwave', elementOverride: 'shrine', heavy: true,
+              label: isCounter ? '⚡ PHẢN KÍCH GIẢI!' : '🩸 SÓNG GIẢI!', isBasic: true
+            });
+          } else if (opp) {
+            const dist = Math.hypot(opp.x - f.x, opp.z - f.z);
+            const bossReach = opp.hero.isBoss ? 2.5 : 0;
+            const reach = f.hero.stats.attackRange + bossReach + 0.65;
+            if (dist <= reach && Math.abs(opp.y - f.y) < 3.4) {
+              if (f.isLocal || this.mode !== 'online') {
+                this.applyDamage(f, opp, dmg, 0.10, 1.2, false, isCounter ? '⚡ PHẢN KÍCH!' : null, true, false, 'basic');
+              }
+            }
           }
           if (f.isLocal && this.mode === 'online' && this.netSend) {
             this.netSend({ type: 'fx', kind: 'slash', x: f.x, y: f.y, z: f.z, yaw: f.yaw, el: 'shrine', scale: step === 3 ? 2.2 : 1.6, tilt: step % 2 === 0 ? 0.55 : -0.55, heavy: step === 3 });
-          }
-          if (opp) {
-            const dist = Math.hypot(opp.x - f.x, opp.z - f.z);
-            const bossReach = opp.hero.isBoss ? 2.5 : 0;
-            const reach = f.hero.stats.attackRange + bossReach + (step === 3 ? 4.2 : 0.65);
-            if (dist <= reach && Math.abs(opp.y - f.y) < 3.4) {
-              if (f.isLocal || this.mode !== 'online') {
-                this.applyDamage(f, opp, dmg, heavy ? 0.30 : 0.10, heavy ? 3.4 : 1.2, heavy, step === 3 ? '🩸 TRẢM VÔ HÌNH!' : null, true, false, 'basic');
-              }
-            }
           }
           return;
         }
@@ -1093,22 +1276,59 @@ export class CombatEngine3D {
           return;
         }
 
-        // TOJI FUSHIGURO DEDICATED SUPERSONIC TAIJUTSU (Hits 1-3) + INVERTED SPEAR OF HEAVEN (Hit 4 — PIERCES INFINITY!)
+        // TOJI FUSHIGURO DEDICATED FLUID TAIJUTSU (Hits 1-3) + INVERTED SPEAR (Hit 4 & All Ground Hits During 6s R!)
         if (f.heroId === 'toji') {
-          this.vfx.spawnTojiStrike(new THREE.Vector3(f.x, f.y, f.z), f.yaw, step);
-          if (step === 3) this.sfx.playVoidSlash();
+          const spearHeld = f.tojiUltTimer > 0 || step === 3;
+          this.vfx.spawnTojiStrike(new THREE.Vector3(f.x, f.y, f.z), f.yaw, spearHeld ? 3 : step);
+          if (spearHeld) {
+            this.sfx.playVoidSlash();
+            if (step === 3) this.vfx.spawnTojiSeismicImpact(new THREE.Vector3(f.x + Math.sin(f.yaw) * 1.8, f.y + 0.9, f.z + Math.cos(f.yaw) * 1.8), 0.92);
+          }
           if (f.isLocal && this.mode === 'online' && this.netSend) {
-            this.netSend({ type: 'fx', kind: 'toji_strike', step, x: f.x, y: f.y, z: f.z, yaw: f.yaw, el: 'cursed' });
+            this.netSend({ type: 'fx', kind: 'toji_strike', step: spearHeld ? 3 : step, x: f.x, y: f.y, z: f.z, yaw: f.yaw, el: 'cursed' });
           }
           if (opp) {
             const dist = Math.hypot(opp.x - f.x, opp.z - f.z);
             const bossReach = opp.hero.isBoss ? 2.5 : 0;
-            const reach = f.hero.stats.attackRange + bossReach + (f.awakeTimer > 0 ? 0.9 : 0) + (step === 3 ? 1.1 : 0.35);
+            const reach = f.hero.stats.attackRange + bossReach + (f.tojiUltTimer > 0 ? 1.0 : 0) + (step === 3 ? 1.2 : 0.45);
             if (dist <= reach && Math.abs(opp.y - f.y) < 3.0) {
               if (f.isLocal || this.mode !== 'online') {
-                if (step === 3 && opp.shield > 0) { opp.shield = Math.max(0, opp.shield * 0.4); }
-                const basicLabel = isCounter ? '🗡 ÁM SÁT!' : (step === 3 ? '🗡 THIÊN NGHỊCH MÂU!' : null);
-                this.applyDamage(f, opp, dmg, heavy ? 0.30 : 0.08, heavy ? 3.0 : 1.0, heavy, basicLabel, true, step === 3);
+                if (spearHeld && opp.shield > 0) { opp.shield = Math.max(0, opp.shield * 0.45); }
+                const basicLabel = isCounter ? '⚡ PHẢN KÍCH!' : (spearHeld ? '⚔ THIÊN NGHỊCH MÂU!' : null);
+                this.applyDamage(f, opp, Math.round(dmg * (f.tojiUltTimer > 0 ? 1.15 : 1.0)), heavy ? 0.24 : 0.06, heavy ? 2.6 : 0.9, heavy, basicLabel, true, spearHeld);
+              }
+            }
+          }
+          return;
+        }
+
+        // MEGUMI FUSHIGURO: CONCEALED SHADOW SHORT-BLADE (Hits 1-3) + 3D BLACK DIVINE DOG LUNGE (Hit 4!)
+        if (f.heroId === 'megumi') {
+          const dirX = Math.sin(f.yaw), dirZ = Math.cos(f.yaw);
+          if (step === 3) {
+            const biteTarget = opp && Math.hypot(opp.x - f.x, opp.z - f.z) <= 11.5
+              ? new THREE.Vector3(opp.x, opp.y, opp.z)
+              : new THREE.Vector3(f.x + dirX * 9.0, 0, f.z + dirZ * 9.0);
+            this.vfx.spawnMegumiDivineDog(new THREE.Vector3(f.x, f.y, f.z), biteTarget, f.yaw);
+            this.sfx.playVoidSlash();
+            if (f.isLocal && this.mode === 'online' && this.netSend) {
+              this.netSend({ type: 'fx', kind: 'skill', skillType: 'megumi_divine_dog', x: f.x, y: f.y, z: f.z, tx: biteTarget.x, tz: biteTarget.z, yaw: f.yaw, el: 'shadow' });
+            }
+            if (opp && (f.isLocal || this.mode !== 'online')) {
+              const bossReach = opp.hero.isBoss ? 2.5 : 0;
+              if (Math.hypot(opp.x - biteTarget.x, opp.z - biteTarget.z) <= 4.4 + bossReach || Math.hypot(opp.x - f.x, opp.z - f.z) <= 6.2 + bossReach) {
+                this.applyDamage(f, opp, dmg, 0.28, 2.6, true, '🐺 NGỌC KHUYỂN CẮN!', true);
+              }
+            }
+          } else {
+            this.vfx.spawnSlash(new THREE.Vector3(f.x, f.y, f.z), f.yaw, 'shadow', 1.65, [0.35, -0.52, 0.12][step], false);
+            if (f.isLocal && this.mode === 'online' && this.netSend) {
+              this.netSend({ type: 'fx', kind: 'slash', x: f.x, y: f.y, z: f.z, yaw: f.yaw, el: 'shadow', scale: 1.65, tilt: [0.35, -0.52, 0.12][step], heavy: false });
+            }
+            if (opp && (f.isLocal || this.mode !== 'online')) {
+              const bossReach = opp.hero.isBoss ? 2.5 : 0;
+              if (Math.hypot(opp.x - f.x, opp.z - f.z) <= f.hero.stats.attackRange + bossReach + 0.55 && Math.abs(opp.y - f.y) < 3.0) {
+                this.applyDamage(f, opp, dmg, 0.08, 1.0, false, isCounter ? '⚡ PHẢN KÍCH!' : null, true);
               }
             }
           }
@@ -1157,16 +1377,59 @@ export class CombatEngine3D {
     });
   }
 
-  // ---------- 7.0m TELEPORT BLINK DODGE (Camera-Relative 360°!) ----------
+  // ---------- VISIBLE HIGH-SPEED KINETIC DASH (Zero Invisible Teleport Popping!) ----------
+  startKineticDash(f, targetX, targetZ, duration = 0.17, elementId = null, opts = {}) {
+    let nx = targetX, nz = targetZ;
+    const dc = Math.hypot(nx, nz);
+    if (dc > PLAY_LIMIT) { nx *= PLAY_LIMIT / dc; nz *= PLAY_LIMIT / dc; }
+    const fromPos = new THREE.Vector3(f.x, f.y, f.z);
+    const targetY = opts.targetY !== undefined ? opts.targetY : f.y;
+    const toPos = new THREE.Vector3(nx, targetY, nz);
+    const dx = nx - f.x, dz = nz - f.z;
+    if (Math.hypot(dx, dz) > 0.25) f.yaw = Math.atan2(dx, dz);
+    f.blinkVanish = 0; // Keep fighter 100% VISIBLE while smoothly streaking across the arena!
+    f.dashState = {
+      fromX: f.x, fromY: f.y, fromZ: f.z,
+      toX: nx, toY: targetY, toZ: nz,
+      elapsed: 0,
+      duration: Math.max(0.11, duration),
+      faceTarget: opts.faceTarget || null,
+      snapGround: Boolean(opts.snapGround),
+      postVx: opts.postVx || 0,
+      postVz: opts.postVz || 0
+    };
+    this.vfx.spawnTeleportBlink(fromPos, toPos, elementId || f.hero.element, Boolean(opts.perfect));
+    return { fromPos, toPos };
+  }
+
+  // ---------- MAHORAGA CORNER DHARMA WHEEL HUD + METALLIC KENG SOUND TRIGGER ----------
+  triggerMahoragaWheelTurn({ side = 'right', step = 1, title = 'PHÁP LUÂN THÍCH NGHI', sub = '', pressureLevel = 1, active = true, silent = false } = {}) {
+    if (!silent && active && this.sfx && this.sfx.playDharmaWheelTurn) {
+      this.sfx.playDharmaWheelTurn();
+    }
+    if (this.cb && this.cb.onMahoragaWheelTurn) {
+      this.cb.onMahoragaWheelTurn({ active, side, step, title, sub, pressureLevel });
+    }
+  }
+
+  // ---------- 7.0m VISIBLE HIGH-SPEED KINETIC DODGE (Camera-Relative 360°!) ----------
   executeDodge(f, opp, moveX, moveZ) {
-    if (f.dodgeCharges <= 0 || f.stamina < 24) return false;
+    // TOJI 6s R PASSIVE: 0 Stamina cost! GOJO PASSIVE (Lục Nhãn): -35% Stamina cost!
+    const dodgeCost = (f.heroId === 'toji' && f.tojiUltTimer > 0) ? 0 : (f.heroId === 'gojo' ? 18 : 28);
+    if (f.dodgeCharges <= 0 || f.stamina < Math.max(0, dodgeCost - 4)) return false;
     const brokeStun = f.stunTimer > 0;
     f.dodgeCharges -= 1;
-    f.stamina = Math.max(0, f.stamina - 28); f.staminaDelay = 0.90;
+    f.stamina = Math.max(0, f.stamina - dodgeCost);
+    if (dodgeCost > 0) f.staminaDelay = 0.90;
+    // RAIJIN PASSIVE (Lôi Tốc Tái Tạo): Every Dodge reduces all U/I/O cooldowns by 1.2s!
+    if (f.heroId === 'raijin') {
+      for (let ci = 0; ci < 3; ci++) f.cds[ci] = Math.max(0, f.cds[ci] - 1.2);
+      if (f.isLocal) this.spawnPopup(f.x, f.y + 2.55, f.z, '⚡ NỘI TẠI: -1.2s HỒI CHIÊU!', '#d99cff', false);
+    }
     f.stunTimer = 0;
     if (brokeStun) f.stunImmunity = Math.max(f.stunImmunity, 2.5);
-    f.actionLock = 0.16; f.plunging = false; f.dodgeIframes = 0.42; f.blinkVanish = 0.09;
-    f.anim = 'dodge'; f.animTime = 0; f.animDuration = 0.28;
+    f.actionLock = 0.18; f.plunging = false; f.dodgeIframes = 0.44; f.blinkVanish = 0;
+    f.anim = 'dodge'; f.animTime = 0; f.animDuration = 0.30;
 
     let dirX = 0, dirZ = 0;
     if (Math.hypot(moveX, moveZ) > 0.12) {
@@ -1182,20 +1445,13 @@ export class CombatEngine3D {
       if (pr.owner !== f && Math.hypot(pr.x - f.x, pr.z - f.z) < 4.4) { isPerfect = true; break; }
     }
 
-    const fromPos = new THREE.Vector3(f.x, f.y, f.z);
-    let nx = f.x + dirX * 7.0; let nz = f.z + dirZ * 7.0;
-    const distC = Math.hypot(nx, nz);
-    if (distC > PLAY_LIMIT) { nx *= PLAY_LIMIT / distC; nz *= PLAY_LIMIT / distC; }
-    f.x = nx; f.z = nz;
-    f.yaw = Math.atan2(dirX, dirZ);
-    f.vx = dirX * 5.0; f.vz = dirZ * 5.0;
-
-    const toPos = new THREE.Vector3(f.x, f.y, f.z);
-    this.vfx.spawnTeleportBlink(fromPos, toPos, f.hero.element, isPerfect);
+    const { fromPos, toPos } = this.startKineticDash(f, f.x + dirX * 7.0, f.z + dirZ * 7.0, 0.16, f.hero.element, {
+      perfect: isPerfect, postVx: dirX * 4.5, postVz: dirZ * 4.5
+    });
     this.sfx.playTeleport(isPerfect);
     if (f.isLocal) this.triggerFovKick(isPerfect ? 65 : 61, isPerfect ? 0.48 : 0.30);
 
-    if (brokeStun && f.isLocal) this.spawnPopup(f.x, f.y + 2.4, f.z, 'PHÁ CHOÁNG!', '#7ef9ff', true);
+    if (brokeStun && f.isLocal) this.spawnPopup(toPos.x, f.y + 2.4, toPos.z, 'PHÁ CHOÁNG!', '#7ef9ff', true);
     if (isPerfect) {
       f.energy = Math.min(f.maxEnergy, f.energy + 22);
       f.counterReady = true;
@@ -1203,17 +1459,17 @@ export class CombatEngine3D {
       if (f.isLocal) {
         this.slowMoTimer = 0.68; this.slowMoScale = 0.26;
         if (this.cb.onPerfectDodge) this.cb.onPerfectDodge();
-        this.spawnPopup(f.x, f.y + 2.3, f.z, '⚡ NÉ HOÀN HẢO!', '#7ef9ff', true);
+        this.spawnPopup(toPos.x, f.y + 2.3, toPos.z, '⚡ NÉ HOÀN HẢO!', '#7ef9ff', true);
       }
     }
     if (f.isLocal && this.mode === 'online' && this.netSend) {
-      this.netSend({ type: 'dodge', fx: fromPos.x, fz: fromPos.z, x: f.x, y: f.y, z: f.z, el: f.hero.element, perfect: isPerfect });
+      this.netSend({ type: 'dodge', fx: fromPos.x, fz: fromPos.z, x: toPos.x, y: f.y, z: toPos.z, el: f.hero.element, perfect: isPerfect });
     }
     return true;
   }
 
   // ---------- 16 UNIQUE WUTHERING WAVES FORTE SKILLS & BURSTS ----------
-  executeSkill(f, opp, slotIdx) {
+  executeSkill(f, opp, slotIdx, opts = {}) {
     if (this.preMatchTimer > 0) return false;
     const sk = f.hero.skills[slotIdx];
     if (!sk || f.stunTimer > 0 || f.gcd > 0.01) return false;
@@ -1226,6 +1482,15 @@ export class CombatEngine3D {
     f.weaponDrawnTimer = 3.8;
     f.gcd = 0.45;
     f.cds[slotIdx] = sk.cd;
+    // CHRONOS PASSIVE (Dòng Chảy Thời Gian): Casting any skill primes next basic attack to pierce shields & refund 1.2s CD!
+    if (f.heroId === 'chronos' && slotIdx < 3) f.chronosEchoSlot = slotIdx;
+    // KAEL PASSIVE (Tâm Hỏa Bất Diệt): At 3 Hỏa Ấn, grants 10% MaxHP Shield & +25% bonus skill DMG!
+    let kaelPassiveBonus = 1.0;
+    if (f.heroId === 'kael' && slotIdx < 3 && f.forteStacks >= 3) {
+      kaelPassiveBonus = 1.25;
+      f.shield = Math.min(f.maxHp * 0.35, f.shield + Math.round(f.maxHp * 0.10));
+      if (f.isLocal) this.spawnPopup(f.x, f.y + 2.6, f.z, '🔥 NỘI TẠI: KHIÊN HỎA +25% ST!', '#ffbe55', false);
+    }
     if (sk.energyCost) f.energy = 0;
     else if (sk.energyGain) f.energy = Math.min(f.maxEnergy, f.energy + sk.energyGain);
 
@@ -1239,7 +1504,9 @@ export class CombatEngine3D {
     if (slotIdx === 0 || slotIdx === 1) f.parryWindow = 0.30;
 
     const awakeBonus = f.awakeTimer > 0 ? 1.24 : 1.0;
-    const dmg = Math.round(f.hero.stats.atk * (f.atkMult || 1.0) * sk.dmgMult * awakeBonus);
+    const sylphAirBonus = (f.heroId === 'sylph' && !f.grounded) ? 1.30 : 1.0;
+    if (f.heroId === 'sylph' && !f.grounded) f.stamina = Math.min(f.maxStamina, f.stamina + 25);
+    const dmg = Math.round(f.hero.stats.atk * (f.atkMult || 1.0) * sk.dmgMult * awakeBonus * kaelPassiveBonus * sylphAirBonus);
     const dirX = Math.sin(f.yaw); const dirZ = Math.cos(f.yaw);
     const canHit = (f.isLocal || this.mode !== 'online');
 
@@ -1261,11 +1528,12 @@ export class CombatEngine3D {
       if (this.cb.onSlashFlash) this.cb.onSlashFlash(ELEMENTS[f.hero.element].hex);
 
       if (f.isLocal) {
-        // Crisp 0.42s anime close-up, then pulls out WIDE (18m) + Dynamic FOV 66° so you witness the ENTIRE colossal arena Ultimate!
-        this.burstCam = { active: true, timer: 0, duration: 0.42, fighter: f };
-        this.triggerSkillCamPullback(7.8, 3.0);
-        this.triggerFovKick(66, 0.95);
-        if (this.cb.onBurstBanner) this.cb.onBurstBanner(f.hero, sk);
+        // User A2 Choice: Keep 3D camera rock-steady (NO camera hijack!) while sliding in the 2D Anime Face Cut-In at screen corner + smooth Dynamic FOV kick!
+        this.triggerSkillCamPullback(4.2, 2.2);
+        this.triggerFovKick(64, 0.85);
+        if (this.cb.onBurstBanner) this.cb.onBurstBanner(f.hero, sk, 'left');
+      } else if (f.heroId === 'mahoraga' && this.cb.onBurstBanner) {
+        this.cb.onBurstBanner(f.hero, sk, 'right');
       }
 
       const heroPos = new THREE.Vector3(f.x, f.y, f.z);
@@ -1459,29 +1727,91 @@ export class CombatEngine3D {
           }
         });
       } else if (sk.type === 'burst_toji_rampage') {
-        // TOJI R: HEAVENLY RESTRICTION 7-BEAT SUPERSONIC RAMPAGE (PIERCES GOJO INFINITY & SHATTERS SHIELDS!)
-        const rampCenter = tgtPos.clone();
-        f.dodgeIframes = Math.max(f.dodgeIframes, 1.15);
-        f.blinkVanish = 0.72;
+        // TOJI R (6-SECOND INVERTED SPEAR DRAW + HIGH-SKILL JUMP-TO-BLINK 4-STAGE AERIAL COMBO!):
+        f.tojiUltTimer = 6.0;
+        f.tojiUltStage = 0;
+        f.awakeTimer = 6.0;
+        f.stunImmunity = Math.max(f.stunImmunity, 2.5);
+        f.dodgeIframes = Math.max(f.dodgeIframes, 0.75);
+        f.actionLock = 0.24;
         this.sfx.playVoidSlash();
-        this.vfx.spawnTojiRampageUltimate(rampCenter, f.yaw);
+        this.sfx.playParry();
+        this.vfx.spawnTojiRampageUltimate(heroPos, f.yaw);
+        this.kickDirectionalShake(0.62, dirX, dirZ);
+        if (this.cb.onSlashFlash) this.cb.onSlashFlash('#6cb4ff');
+        if (f.isLocal) this.spawnPopup(f.x, f.y + 2.8, f.z, '⚔ THIÊN NGHỊCH MÂU 6s · NHẢY (SPACE) + ĐÁNH ĐỂ DÍ ĐỊCH!', '#dceeff', true);
+        if (opp && canHit && Math.hypot(opp.x - f.x, opp.z - f.z) <= 10.5) {
+          if (opp.shield > 0) opp.shield = 0;
+          this.applyDamage(f, opp, Math.round(dmg * 0.65), 0.50, 3.6, true, '⚔ RÚT THIÊN NGHỊCH MÂU!', false, true, 'burst');
+        }
+      } else if (sk.type === 'burst_chimera_garden') {
+        // MEGUMI R + PASSIVE (Bố Trận Thập Ảnh · Bát Ác Kiếm):
+        // - If HP <= 50%: Automatically summons Colossal Ally MAHORAGA (10s) FREE alongside Chimera Shadow Garden!
+        // - If HP > 50% AND player Holds R (0.45s) or presses T (opts.sacrifice): Sacrifices EXACTLY 45% OF CURRENT HP to summon Ally MAHORAGA immediately!
+        const domCenter = new THREE.Vector3(f.x, 0, f.z);
+        const isLowHp = f.hp <= f.maxHp * 0.50;
+        const doSacrifice = Boolean(opts && opts.sacrifice) && !isLowHp;
+        let summonMahoraga = isLowHp || doSacrifice;
+        if (doSacrifice) {
+          const sacAmt = Math.max(1, Math.floor(f.hp * 0.45));
+          f.hp = Math.max(1, f.hp - sacAmt);
+          this.spawnPopup(f.x, f.y + 3.4, f.z, `☸ HIẾN TẾ 45% MÁU (-${sacAmt} HP) · TRIỆU HỒI MAHORAGA!`, '#ffe066', true);
+        }
+        f.awakeTimer = summonMahoraga ? 10.0 : 8.0;
+        f.dodgeIframes = Math.max(f.dodgeIframes, 1.15);
+        this.vfx.spawnMegumiChimeraGarden(domCenter, 20.0);
+        this.activeDomains.push({ kind: 'time_slow', owner: f, target: opp, pos: domCenter.clone(), radius: 20.0, timer: 8.0 });
+        this.camShake = 0.76;
+        if (this.cb.onSlashFlash) this.cb.onSlashFlash(summonMahoraga ? '#ffe066' : '#4e8cff');
+        this.spawnPopup(f.x, f.y + 3.0, f.z, summonMahoraga ? '☸ KHẢM HỢP ÁM Ế ĐÌNH × THẦN TƯỚNG MAHORAGA!' : '🌑 BÀNH TRƯỚNG LÃNH ĐỊA: KHẢM HỢP ÁM Ế ĐÌNH!', summonMahoraga ? '#ffe066' : '#9ac2ff', true);
+        if (summonMahoraga) {
+          this.spawnMegumiMahoragaAlly(f, opp, 10.0);
+          if (f.isLocal && this.mode === 'online' && this.netSend) {
+            this.netSend({ type: 'fx', kind: 'megumi_mahoraga_ally', x: f.x, y: f.y, z: f.z, yaw: f.yaw, el: 'divine' });
+          }
+        }
+        // Beat 1 (0.24s): Twin Shadow Divine Dogs tear onto enemy!
         f.pendingEvents.push({
-          time: 0.78,
+          time: 0.24,
           fired: false,
           fn: () => {
-            if (f.hp <= 0) return;
-            const landX = clamp(rampCenter.x - Math.sin(f.yaw) * 2.2, -PLAY_LIMIT, PLAY_LIMIT);
-            const landZ = clamp(rampCenter.z - Math.cos(f.yaw) * 2.2, -PLAY_LIMIT, PLAY_LIMIT);
-            f.x = landX; f.z = landZ;
-            this.faceTarget(f, opp);
+            const tp = opp ? new THREE.Vector3(opp.x, 0, opp.z) : new THREE.Vector3(f.x + dirX * 10, 0, f.z + dirZ * 10);
+            this.vfx.spawnMegumiDivineDog(new THREE.Vector3(tp.x - 6, 0, tp.z - 5), tp, Math.atan2(6, 5));
+            this.vfx.spawnMegumiDivineDog(new THREE.Vector3(tp.x + 6, 0, tp.z - 5), tp, Math.atan2(-6, 5));
+            this.sfx.playVoidSlash();
+            if (opp && canHit && Math.hypot(opp.x - domCenter.x, opp.z - domCenter.z) <= 21.5) {
+              this.applyDamage(f, opp, Math.round(dmg * 0.22), 0.35, 1.0, false, '🐺 SONG NGỌC KHUYỂN!', false, false, 'burst');
+            }
+          }
+        });
+        // Beat 2 (0.56s): Giant Nue Lightning Swoop inside Domain!
+        f.pendingEvents.push({
+          time: 0.56,
+          fired: false,
+          fn: () => {
+            const tp = opp ? new THREE.Vector3(opp.x, 0, opp.z) : new THREE.Vector3(f.x + dirX * 10, 0, f.z + dirZ * 10);
+            this.vfx.spawnMegumiNue(tp, f.yaw);
             this.sfx.playParry();
-            this.camShake = 0.72;
-            this.hitstopTimer = 0.08;
-            if (this.cb.onSlashFlash) this.cb.onSlashFlash('#ff1e44');
-            if (opp && canHit && Math.hypot(opp.x - rampCenter.x, opp.z - rampCenter.z) <= 12.5) {
+            if (opp && canHit && Math.hypot(opp.x - domCenter.x, opp.z - domCenter.z) <= 21.5) {
+              if (!opp.hero.isBoss) { opp.vy = 8.5; opp.grounded = false; }
+              this.applyDamage(f, opp, Math.round(dmg * 0.28), 0.55, 1.5, true, '⚡ LÔI ĐIỂU NUE!', false, false, 'burst');
+            }
+          }
+        });
+        // Beat 3 (0.92s): Chimera Shadow Clones + Shadow Eruption Finisher!
+        f.pendingEvents.push({
+          time: 0.92,
+          fired: false,
+          fn: () => {
+            const tp = opp ? new THREE.Vector3(opp.x, 0, opp.z) : new THREE.Vector3(f.x + dirX * 10, 0, f.z + dirZ * 10);
+            this.vfx.spawnPhantomClone(new THREE.Vector3(tp.x - 2.4, 0, tp.z), f.yaw, 'shadow', 1.1);
+            this.vfx.spawnPhantomClone(new THREE.Vector3(tp.x + 2.4, 0, tp.z), f.yaw + Math.PI, 'shadow', 1.1);
+            this.vfx.spawnPlungeShockwave(tp, 'shadow', 10.5);
+            this.sfx.playPlunge();
+            this.camShake = 0.85;
+            if (opp && canHit && Math.hypot(opp.x - domCenter.x, opp.z - domCenter.z) <= 22.0) {
               if (opp.shield > 0) opp.shield = 0;
-              opp.vy = 10.2; opp.grounded = false;
-              this.applyDamage(f, opp, dmg, sk.stun, sk.knockback, true, '🩸 THIÊN DỮ HỦY DIỆT!', false, true);
+              this.applyDamage(f, opp, Math.round(dmg * 0.48), sk.stun, sk.knockback, true, '🌑 KHẢM HỢP ÁM Ế ĐÌNH!', false, true, 'burst');
             }
           }
         });
@@ -1553,11 +1883,15 @@ export class CombatEngine3D {
           }
         });
       } else if (sk.type === 'burst_maho_rampage') {
-        // BOSS MAHORAGA ULTIMATE (R): BÁT QUÁI ĐOẠN KHÔNG — 8-Way Golden Slash Storm across the Arena!
+        // BOSS MAHORAGA ULTIMATE (R): BÁT QUÁI ĐOẠN KHÔNG — Predatory Rampage + Golden Telegraph + Corner Dharma Wheel Click!
         const cPos = new THREE.Vector3(f.x, 0, f.z);
+        f.animDuration = 1.25; f.actionLock = 0.95;
+        f.adaptSpinStep = (f.adaptSpinStep || 0) + 1;
+        this.vfx.spawnMahoragaTelegraph(cPos, 17.5, 0.58);
+        this.triggerMahoragaWheelTurn({ side: 'right', step: f.adaptSpinStep, title: 'BÁT QUÁI ĐOẠN KHÔNG', sub: 'ÁP LỰC CỰC ĐẠI · NÉ NGAY!', pressureLevel: 3 });
         this.spawnPopup(f.x, f.y + 7.2, f.z, '☸ BÁT QUÁI ĐOẠN KHÔNG!', '#ffe066', true);
         f.pendingEvents.push({
-          time: 0.65,
+          time: 0.62,
           fired: false,
           fn: () => {
             this.vfx.spawnMahoragaRampage(cPos);
@@ -1652,21 +1986,18 @@ export class CombatEngine3D {
       this.activeDomains.push({ kind: 'lava', owner: f, target: opp, pos: fPos.clone(), radius: 5.8, timer: 3.5, tickAccum: 0.6, dmgPerTick: Math.round(f.hero.stats.atk * 0.34) });
       if (opp && canHit && Math.hypot(opp.x - f.x, opp.z - f.z) <= (sk.radius || 5.4) + 0.5) this.applyDamage(f, opp, dmg, sk.stun, sk.knockback, true, '🔥 HỎA VỰC!');
     } else if (sk.type === 'electro_stiletto_blink') {
-      f.anim = 'teleport_cast'; f.animTime = 0; f.animDuration = 0.42;
+      f.anim = 'teleport_cast'; f.animTime = 0; f.animDuration = 0.44;
       const fromPos = new THREE.Vector3(f.x, f.y, f.z);
       // Raijin FORTE: Leave active Thunder Clone at origin for 4.5s!
       f.clonePos.copy(fromPos); f.cloneTimer = 4.5;
       this.vfx.spawnPhantomClone(fromPos, f.yaw, 'electro', 1.4);
       const jumpD = opp ? Math.min(sk.dashDist, Math.max(0, Math.hypot(opp.x - f.x, opp.z - f.z) - 1.5)) : sk.dashDist;
-      f.x = clamp(f.x + dirX * jumpD, -PLAY_LIMIT, PLAY_LIMIT);
-      f.z = clamp(f.z + dirZ * jumpD, -PLAY_LIMIT, PLAY_LIMIT);
-      this.faceTarget(f, opp);
-      const toPos = new THREE.Vector3(f.x, f.y, f.z);
-      this.vfx.spawnAfterimageFlash(fromPos, toPos, 'electro');
-      this.vfx.spawnSlash(toPos, f.yaw, 'electro', 1.85, 0.5, true);
-      this.vfx.spawnSlash(toPos, f.yaw, 'electro', 1.85, -0.5, true);
+      const { toPos } = this.startKineticDash(f, f.x + dirX * jumpD, f.z + dirZ * jumpD, 0.17, 'electro', { faceTarget: opp });
+      const aimYaw = opp ? Math.atan2(opp.x - toPos.x, opp.z - toPos.z) : f.yaw;
+      this.vfx.spawnSlash(toPos, aimYaw, 'electro', 1.85, 0.5, true);
+      this.vfx.spawnSlash(toPos, aimYaw, 'electro', 1.85, -0.5, true);
       f.enhancedBasic = { kind: 'raijin_flash', charges: 2, maxCharges: 2, timer: 4.0, stage: 1, label: '⚡ LÔI THIỂM' };
-      if (opp && canHit && Math.hypot(opp.x - f.x, opp.z - f.z) <= 4.6) this.applyDamage(f, opp, dmg, sk.stun, sk.knockback, true);
+      if (opp && canHit && Math.hypot(opp.x - toPos.x, opp.z - toPos.z) <= 4.6) this.applyDamage(f, opp, dmg, sk.stun, sk.knockback, true);
     } else if (sk.type === 'electro_flurry') {
       f.vx = dirX * 11.5; f.vz = dirZ * 11.5;
       const pPos = new THREE.Vector3(f.x, f.y, f.z);
@@ -1710,13 +2041,8 @@ export class CombatEngine3D {
         this.applyDamage(f, opp, Math.round(dmg * shatterMult), sk.stun, sk.knockback, true, marks > 0 ? `❄ NỔ ${marks} TINH THỂ!` : 'LASER BĂNG!');
       }
     } else if (sk.type === 'anemo_wind_lunge') {
-      const fromPos = new THREE.Vector3(f.x, f.y, f.z);
-      let nx = f.x + dirX * (sk.dashDist || 7.0); let nz = f.z + dirZ * (sk.dashDist || 7.0);
-      const dc = Math.hypot(nx, nz); if (dc > PLAY_LIMIT) { nx *= PLAY_LIMIT / dc; nz *= PLAY_LIMIT / dc; }
-      f.x = nx; f.z = nz;
+      const { fromPos, toPos } = this.startKineticDash(f, f.x + dirX * (sk.dashDist || 7.0), f.z + dirZ * (sk.dashDist || 7.0), 0.17, 'anemo', { faceTarget: opp });
       f.forteStacks = Math.min(3, f.forteStacks + 1);
-      const toPos = new THREE.Vector3(f.x, f.y, f.z);
-      this.vfx.spawnTeleportBlink(fromPos, toPos, 'anemo', false);
       this.vfx.spawnSlash(toPos, f.yaw, 'anemo', 1.9, 0.12, true);
       if (opp && canHit) {
         const midX = (fromPos.x + toPos.x) * 0.5; const midZ = (fromPos.z + toPos.z) * 0.5;
@@ -1739,14 +2065,9 @@ export class CombatEngine3D {
       this.vfx.spawnPlungeShockwave(new THREE.Vector3(f.x, f.y, f.z), 'anemo', 4.2);
       if (opp && canHit && Math.hypot(opp.x - f.x, opp.z - f.z) <= 4.6) this.applyDamage(f, opp, dmg, sk.stun, sk.knockback, false);
     } else if (sk.type === 'void_iaido_dash') {
-      f.anim = 'teleport_cast'; f.animTime = 0; f.animDuration = 0.42;
-      const fromPos = new THREE.Vector3(f.x, f.y, f.z);
-      let nx = f.x + dirX * (sk.dashDist || 8.6); let nz = f.z + dirZ * (sk.dashDist || 8.6);
-      const dc = Math.hypot(nx, nz); if (dc > PLAY_LIMIT) { nx *= PLAY_LIMIT / dc; nz *= PLAY_LIMIT / dc; }
-      f.x = nx; f.z = nz;
-      const toPos = new THREE.Vector3(f.x, f.y, f.z);
+      f.anim = 'teleport_cast'; f.animTime = 0; f.animDuration = 0.44;
+      const { fromPos, toPos } = this.startKineticDash(f, f.x + dirX * (sk.dashDist || 8.6), f.z + dirZ * (sk.dashDist || 8.6), 0.17, 'void', { faceTarget: opp });
       this.sfx.playVoidSlash();
-      this.vfx.spawnAfterimageFlash(fromPos, toPos, 'void');
       this.vfx.spawnSlash(toPos, f.yaw, 'void', 1.85, 0.25, true);
       if (opp && canHit) {
         const midX = (fromPos.x + toPos.x) * 0.5; const midZ = (fromPos.z + toPos.z) * 0.5;
@@ -1760,18 +2081,15 @@ export class CombatEngine3D {
       }
       this.vfx.spawnSlash(new THREE.Vector3(f.x, f.y, f.z), f.yaw, 'void', 1.5, 0.1, true);
     } else if (sk.type === 'void_counter_stance') {
-      // KURO O (Differentiated!): Teleport-Behind Backstab Counter Slash!
-      f.anim = 'teleport_cast'; f.animTime = 0; f.animDuration = 0.44;
+      // KURO O (Differentiated!): High-Speed Backstab Counter Dash!
+      f.anim = 'teleport_cast'; f.animTime = 0; f.animDuration = 0.46;
       f.counterReady = true;
       const fromPos = new THREE.Vector3(f.x, f.y, f.z);
       if (opp && Math.hypot(opp.x - f.x, opp.z - f.z) <= (sk.range || 11.5)) {
         const bx = opp.x - Math.sin(opp.yaw) * 2.1; const bz = opp.z - Math.cos(opp.yaw) * 2.1;
-        const dc = Math.hypot(bx, bz);
-        f.x = dc > PLAY_LIMIT ? bx * (PLAY_LIMIT / dc) : bx;
-        f.z = dc > PLAY_LIMIT ? bz * (PLAY_LIMIT / dc) : bz;
-        this.faceTarget(f, opp);
-        this.vfx.spawnAfterimageFlash(fromPos, new THREE.Vector3(f.x, f.y, f.z), 'void');
-        this.vfx.spawnSlash(new THREE.Vector3(f.x, f.y, f.z), f.yaw, 'void', 2.2, 0.4, true);
+        const { toPos } = this.startKineticDash(f, bx, bz, 0.16, 'void', { faceTarget: opp });
+        const aimYaw = Math.atan2(opp.x - toPos.x, opp.z - toPos.z);
+        this.vfx.spawnSlash(toPos, aimYaw, 'void', 2.2, 0.4, true);
         if (canHit) this.applyDamage(f, opp, dmg, sk.stun, sk.knockback, true, '⚔ PHẢN TRẢM SAU LƯNG!');
       } else {
         this.vfx.spawnPlungeShockwave(fromPos, 'void', 5.2);
@@ -1826,13 +2144,8 @@ export class CombatEngine3D {
       this.vfx.spawnMagicCircle(new THREE.Vector3(f.x, f.y, f.z), 'geo', 5.0, 1.0);
       if (opp && canHit && Math.hypot(opp.x - f.x, opp.z - f.z) <= 5.2) this.applyDamage(f, opp, dmg, sk.stun, sk.knockback, false);
     } else if (sk.type === 'blood_phantom_dash') {
-      const fromPos = new THREE.Vector3(f.x, f.y, f.z);
-      let nx = f.x + dirX * (sk.dashDist || 7.8); let nz = f.z + dirZ * (sk.dashDist || 7.8);
-      const dc = Math.hypot(nx, nz); if (dc > PLAY_LIMIT) { nx *= PLAY_LIMIT / dc; nz *= PLAY_LIMIT / dc; }
-      f.x = nx; f.z = nz;
-      const toPos = new THREE.Vector3(f.x, f.y, f.z);
+      const { fromPos, toPos } = this.startKineticDash(f, f.x + dirX * (sk.dashDist || 7.8), f.z + dirZ * (sk.dashDist || 7.8), 0.17, 'blood', { perfect: true, faceTarget: opp });
       this.sfx.playBloodScythe();
-      this.vfx.spawnTeleportBlink(fromPos, toPos, 'blood', true);
       this.vfx.spawnSlash(toPos, f.yaw, 'blood', 1.8, 0.35, true);
       if (opp && canHit) {
         const midX = (fromPos.x + toPos.x) * 0.5; const midZ = (fromPos.z + toPos.z) * 0.5;
@@ -1840,7 +2153,7 @@ export class CombatEngine3D {
           this.applyDamage(f, opp, dmg, sk.stun, sk.knockback, true, '🩸 HUYẾT XUYÊN!');
           const drain = Math.round(f.maxHp * (sk.lifestealPct || 0.06));
           f.hp = Math.min(f.maxHp, f.hp + drain);
-          if (f.isLocal) this.spawnPopup(f.x, f.y + 2.2, f.z, `+${drain}`, '#ff6e85', false);
+          if (f.isLocal) this.spawnPopup(toPos.x, f.y + 2.2, toPos.z, `+${drain}`, '#ff6e85', false);
         }
       }
     } else if (sk.type === 'blood_reaper_spin') {
@@ -1883,15 +2196,10 @@ export class CombatEngine3D {
         }
       }
     } else if (sk.type === 'ki_barrier') {
-      // SOLARIS O (Differentiated!): Goku Instant Transmission Back-Blink + Push Plasma Comet!
+      // SOLARIS O (Differentiated!): High-Speed Back-Dash + Push Plasma Comet!
       f.anim = 'teleport_cast'; f.animTime = 0; f.animDuration = 0.40;
-      const fromPos = new THREE.Vector3(f.x, f.y, f.z);
-      let nx = f.x - dirX * 7.2; let nz = f.z - dirZ * 7.2;
-      const dc = Math.hypot(nx, nz); if (dc > PLAY_LIMIT) { nx *= PLAY_LIMIT / dc; nz *= PLAY_LIMIT / dc; }
-      f.x = nx; f.z = nz;
-      this.faceTarget(f, opp);
-      this.vfx.spawnAfterimageFlash(fromPos, new THREE.Vector3(f.x, f.y, f.z), 'plasma');
-      this.spawnProjectile(f, opp, { speed: 32, range: 15.0, dmg, stun: sk.stun, knockback: sk.knockback, style: 'kicomet', heavy: true, label: '🔵 THUẤN THÂN!' });
+      const { toPos } = this.startKineticDash(f, f.x - dirX * 7.2, f.z - dirZ * 7.2, 0.16, 'plasma', { faceTarget: opp });
+      this.spawnProjectile(f, opp, { startX: toPos.x, startZ: toPos.z, speed: 32, range: 15.0, dmg, stun: sk.stun, knockback: sk.knockback, style: 'kicomet', heavy: true, label: '🔵 THUẤN THÂN!' });
     } else if (sk.type === 'sasuke_chidori') {
       // RENJI U: Normal = Chidori Lightning Dash | In 10s Susanoo = COLOSSAL SUSANOO THUNDER LANCE!
       const inSus = f.awakeTimer > 0;
@@ -1901,12 +2209,7 @@ export class CombatEngine3D {
         this.spawnProjectile(f, opp, { speed: 34, range: 17.5, dmg: Math.round(dmg * 1.25), stun: 0.62, knockback: 4.4, style: 'susanoo_lance', heavy: true, label: '⚡ SUSANOO LÔI THƯƠNG!' });
         this.vfx.spawnElementalZone(new THREE.Vector3(f.x + dirX * 3.5, 0, f.z + dirZ * 3.5), 'uchiha', 4.6, 'bolt');
       } else {
-        const fromPos = new THREE.Vector3(f.x, f.y, f.z);
-        let nx = f.x + dirX * (sk.dashDist || 9.2); let nz = f.z + dirZ * (sk.dashDist || 9.2);
-        const dc = Math.hypot(nx, nz); if (dc > PLAY_LIMIT) { nx *= PLAY_LIMIT / dc; nz *= PLAY_LIMIT / dc; }
-        f.x = nx; f.z = nz;
-        const toPos = new THREE.Vector3(f.x, f.y, f.z);
-        this.vfx.spawnTeleportBlink(fromPos, toPos, 'electro', true);
+        const { fromPos, toPos } = this.startKineticDash(f, f.x + dirX * (sk.dashDist || 9.2), f.z + dirZ * (sk.dashDist || 9.2), 0.17, 'electro', { perfect: true, faceTarget: opp });
         this.vfx.spawnElementalZone(toPos, 'electro', 3.4, 'bolt');
         f.enhancedBasic = { kind: 'renji_chidori', charges: 2, maxCharges: 2, timer: 4.0, stage: 1, label: '⚡ LÔI KIẾM' };
         if (opp && canHit) {
@@ -1992,29 +2295,22 @@ export class CombatEngine3D {
         this.applyDamage(f, opp, dmg, sk.stun, sk.knockback, true, '⏳ CẮT KHÔNG GIAN!');
       }
     } else if (sk.type === 'gojo_blue_blitz' || sk.type === 'gojo_blue') {
-      // GOJO INTERACTIVE U SKILL: Pressing U executes ONLY Stage 1 (Spatial Blink-In Strike),
-      // then empowers Gojo's next 3 MANUAL Basic Attacks (Stage 2 Blue Suction -> Stage 3 Armor-Break Kick -> Stage 4 ⚡ BLACK FLASH!)
-      const prevP = new THREE.Vector3(f.x, f.y, f.z);
+      // GOJO INTERACTIVE U SKILL: High-Speed Visible Spatial Dash Strike -> Unlocks 3 Manual Enhanced Basic Attacks!
       const tgt = opp ? new THREE.Vector3(opp.x, 0, opp.z) : new THREE.Vector3(f.x + dirX * 7.0, 0, f.z + dirZ * 7.0);
       const jumpDist = opp ? Math.min(sk.range || 16.0, Math.max(0, Math.hypot(tgt.x - f.x, tgt.z - f.z) - 2.15)) : 7.0;
-      let nx = f.x + dirX * jumpDist;
-      let nz = f.z + dirZ * jumpDist;
-      const dc = Math.hypot(nx, nz);
-      if (dc > PLAY_LIMIT) { nx *= PLAY_LIMIT / dc; nz *= PLAY_LIMIT / dc; }
-      f.x = nx; f.z = nz;
-      this.faceTarget(f, opp);
+      const { toPos } = this.startKineticDash(f, f.x + dirX * jumpDist, f.z + dirZ * jumpDist, 0.16, 'plasma', { faceTarget: opp });
+      const aimYaw = opp ? Math.atan2(opp.x - toPos.x, opp.z - toPos.z) : f.yaw;
       f.dodgeIframes = Math.max(f.dodgeIframes, 0.28);
-      f.anim = 'teleport_cast'; f.animTime = 0; f.animDuration = 0.34;
-      f.actionLock = 0.20;
+      f.anim = 'teleport_cast'; f.animTime = 0; f.animDuration = 0.36;
+      f.actionLock = 0.22;
 
-      this.vfx.spawnAfterimageFlash(prevP, new THREE.Vector3(f.x, f.y, f.z), 'plasma');
-      this.vfx.spawnGojoTaijutsuStrike(new THREE.Vector3(f.x, f.y, f.z), f.yaw, 0);
+      this.vfx.spawnGojoTaijutsuStrike(toPos, aimYaw, 0);
       this.sfx.playSlash(0, 'gauntlets');
 
       // Unlock 3 Manual Enhanced Basic Attacks for 4.2 seconds (can weave Dodge L / Jump / Skills freely!)
       f.enhancedBasic = { kind: 'gojo_blitz', charges: 3, maxCharges: 3, timer: 4.2, stage: 1, label: '⚡ HẮC THIỂM' };
-      if (f.isLocal) this.spawnPopup(f.x, f.y + 2.45, f.z, '🔵 THỨC 1 · ĐÁNH THƯỜNG x3!', '#7ef5ff', true);
-      if (opp && canHit && Math.hypot(opp.x - f.x, opp.z - f.z) <= 4.8) {
+      if (f.isLocal) this.spawnPopup(toPos.x, f.y + 2.45, toPos.z, '🔵 THỨC 1 · ĐÁNH THƯỜNG x3!', '#7ef5ff', true);
+      if (opp && canHit && Math.hypot(opp.x - toPos.x, opp.z - toPos.z) <= 4.8) {
         this.applyDamage(f, opp, Math.round(dmg * 0.48), 0.26, 0.6, false, '🔵 THỨC 1: THUẤN DI!', false);
       }
     } else if (sk.type === 'gojo_red') {
@@ -2043,64 +2339,119 @@ export class CombatEngine3D {
         this.applyDamage(f, opp, dmg, sk.stun, sk.knockback, true, '♾ VÔ HẠ HẠN!');
       }
     } else if (sk.type === 'toji_spear_blitz') {
-      // TOJI U: Supersonic Inverted Spear Dash (Breaks Shields & PIERCES Gojo Infinity!) + Unlocks 2 Manual Enhanced Basics!
+      // TOJI U: SONG CHÚ CỤ — Visible Supersonic Inverted Spear Dash + 2 Dual-Tool Enhanced Basics
       f.anim = 'teleport_cast'; f.animTime = 0; f.animDuration = 0.34;
-      const fromPos = new THREE.Vector3(f.x, f.y, f.z);
-      const jumpD = opp ? Math.min(sk.dashDist || 9.8, Math.max(2.0, Math.hypot(opp.x - f.x, opp.z - f.z) - 1.8)) : (sk.dashDist || 9.8);
-      let nx = f.x + dirX * jumpD, nz = f.z + dirZ * jumpD;
-      const dc = Math.hypot(nx, nz); if (dc > PLAY_LIMIT) { nx *= PLAY_LIMIT / dc; nz *= PLAY_LIMIT / dc; }
-      f.x = nx; f.z = nz;
-      this.faceTarget(f, opp);
-      f.dodgeIframes = Math.max(f.dodgeIframes, 0.30);
+      const stopD = (opp && opp.hero.isBoss) ? 3.8 : 1.9;
+      const jumpD = opp ? Math.min(sk.dashDist || 10.6, Math.max(1.5, Math.hypot(opp.x - f.x, opp.z - f.z) - stopD)) : (sk.dashDist || 10.6);
+      const { fromPos, toPos } = this.startKineticDash(f, f.x + dirX * jumpD, f.z + dirZ * jumpD, 0.15, 'cursed', { faceTarget: opp });
+      const aimYaw = opp ? Math.atan2(opp.x - toPos.x, opp.z - toPos.z) : f.yaw;
+      f.dodgeIframes = Math.max(f.dodgeIframes, 0.34);
       this.sfx.playVoidSlash();
-      this.vfx.spawnAfterimageFlash(fromPos, new THREE.Vector3(f.x, f.y, f.z), 'cursed');
-      this.vfx.spawnTojiStrike(new THREE.Vector3(f.x, f.y, f.z), f.yaw, 3);
-      f.enhancedBasic = { kind: 'toji_spear', charges: 2, maxCharges: 2, timer: 4.0, stage: 1, label: '🗡 THIÊN NGHỊCH MÂU' };
-      if (f.isLocal) this.spawnPopup(f.x, f.y + 2.45, f.z, '🗡 QUỶ TRẢM · ĐÁNH THƯỜNG x2!', '#ff6b86', true);
-      if (opp && canHit && (Math.hypot(opp.x - f.x, opp.z - f.z) <= 5.2 || Math.hypot(opp.x - (fromPos.x + f.x) * 0.5, opp.z - (fromPos.z + f.z) * 0.5) <= 4.6)) {
-        if (opp.shield > 0) { opp.shield = 0; this.spawnPopup(opp.x, opp.y + 2.5, opp.z, '💥 PHÁ KHIÊN!', '#ff5c77', true); }
-        this.applyDamage(f, opp, dmg, sk.stun, sk.knockback, true, '🗡 QUỶ ẢNH TRẢM!', false, true);
+      if (f.isLocal) this.triggerFovKick(62, 0.30);
+      this.vfx.spawnTojiStrike(toPos, aimYaw, 3);
+      this.vfx.spawnTojiSeismicImpact(new THREE.Vector3(toPos.x, f.y + 1.0, toPos.z), 1.25);
+      f.enhancedBasic = { kind: 'toji_spear', charges: 2, maxCharges: 2, timer: 4.2, stage: 1, label: '⚡ SONG CHÚ CỤ (DU VÂN → MÂU)' };
+      if (f.isLocal) this.spawnPopup(toPos.x, f.y + 2.45, toPos.z, '⚔ SONG CHÚ CỤ · ĐÁNH THƯỜNG x2!', '#e6f4ff', true);
+      if (opp && canHit && (Math.hypot(opp.x - toPos.x, opp.z - toPos.z) <= (opp.hero.isBoss ? 7.8 : 5.6) || Math.hypot(opp.x - (fromPos.x + toPos.x) * 0.5, opp.z - (fromPos.z + toPos.z) * 0.5) <= 4.8)) {
+        if (opp.shield > 0) { opp.shield = 0; this.spawnPopup(opp.x, opp.y + 2.5, opp.z, '💥 PHÁ KHIÊN!', '#e6f4ff', true); }
+        this.applyDamage(f, opp, dmg, sk.stun, sk.knockback, true, '⚔ SONG CHÚ CỤ · TRẢM!', false, true, 'skill0');
       }
     } else if (sk.type === 'toji_chain_pull') {
-      // TOJI I: 16m VẠN LÝ XÍCH (Chain of a Thousand Miles) — Pierces Infinity, Stuns & Zips Toji Straight Onto Target!
+      // TOJI I: 18m VẠN LÝ XÍCH — Chains & Zips Toji Visibly Straight Into a Ground-Shattering Seismic Slam!
       const startP = new THREE.Vector3(f.x, f.y, f.z);
-      const endP = opp && Math.hypot(opp.x - f.x, opp.z - f.z) <= (sk.range || 16.5)
-        ? new THREE.Vector3(opp.x, opp.y, opp.z)
-        : new THREE.Vector3(f.x + dirX * 14.0, 0, f.z + dirZ * 14.0);
+      const maxR = sk.range || 18.0;
+      const inRange = opp && Math.hypot(opp.x - f.x, opp.z - f.z) <= maxR;
+      const endP = inRange ? new THREE.Vector3(opp.x, opp.y, opp.z) : new THREE.Vector3(f.x + dirX * 15.5, 0, f.z + dirZ * 15.5);
       this.vfx.spawnTojiChainWhip(startP, endP);
       this.sfx.playParry();
-      if (opp && Math.hypot(opp.x - f.x, opp.z - f.z) <= (sk.range || 16.5)) {
-        // Zip Toji straight to 2.1m in front of the chained enemy!
+      if (inRange) {
         const dx = opp.x - f.x, dz = opp.z - f.z, d = Math.hypot(dx, dz) || 1;
-        f.x = clamp(opp.x - (dx / d) * 2.1, -PLAY_LIMIT, PLAY_LIMIT);
-        f.z = clamp(opp.z - (dz / d) * 2.1, -PLAY_LIMIT, PLAY_LIMIT);
-        this.faceTarget(f, opp);
-        this.vfx.spawnTojiStrike(new THREE.Vector3(f.x, f.y, f.z), f.yaw, 3);
+        const stopD = opp.hero.isBoss ? 3.8 : 2.1;
+        this.startKineticDash(f, opp.x - (dx / d) * stopD, opp.z - (dz / d) * stopD, 0.16, 'cursed', { faceTarget: opp });
+        this.vfx.spawnGroundCrater(new THREE.Vector3(opp.x, 0, opp.z), 'cursed', 7.2, 3.6);
+        this.vfx.spawnTojiSeismicImpact(new THREE.Vector3(opp.x, opp.y + 1.0, opp.z), 1.5);
+        this.sfx.playPlunge();
+        this.kickDirectionalShake(0.54, dx, dz);
         if (canHit) {
           if (opp.shield > 0) opp.shield = 0;
-          this.applyDamage(f, opp, dmg, sk.stun, 0, true, '⛓ VẠN LÝ XÍCH!', false, true);
+          this.applyDamage(f, opp, dmg, sk.stun, sk.knockback, true, '⛓ VẠN LÝ XÍCH · ĐẬP ĐẤT!', false, true, 'skill1');
         }
       }
     } else if (sk.type === 'toji_stealth_step') {
-      // TOJI O: Zero-Cursed-Energy Stealth Dash — Instant Vanish + 1.0s Untargetable + 2.0s Unstoppable + Next Hit 155% Ambush Crit!
-      f.anim = 'teleport_cast'; f.animTime = 0; f.animDuration = 0.36;
+      // TOJI O: QUỶ BỘ · SÓNG ÂM — Instant Vanish (1.0s iframes + 2.2s stun immune) + Silver Sonic Boom Detonation + Next Strike 165% Ambush Crit!
+      f.anim = 'teleport_cast'; f.animTime = 0; f.animDuration = 0.30;
       const fromP = new THREE.Vector3(f.x, f.y, f.z);
       f.dodgeIframes = Math.max(f.dodgeIframes, 1.0);
-      f.stunImmunity = Math.max(f.stunImmunity, 2.0);
-      f.blinkVanish = 0.50;
+      f.stunImmunity = Math.max(f.stunImmunity, 2.2);
+      f.blinkVanish = 0.38;
       f.counterReady = true;
-      f.awakeTimer = Math.max(f.awakeTimer, 3.0); // Speed boost!
-      let nx = f.x + dirX * 6.8, nz = f.z + dirZ * 6.8;
-      if (opp && Math.hypot(opp.x - f.x, opp.z - f.z) <= 10.5) {
-        // Appear silently behind enemy!
-        nx = opp.x - Math.sin(opp.yaw) * 2.4; nz = opp.z - Math.cos(opp.yaw) * 2.4;
+      f.awakeTimer = Math.max(f.awakeTimer, 3.8);
+      let nx = f.x + dirX * 8.2, nz = f.z + dirZ * 8.2;
+      if (opp && Math.hypot(opp.x - f.x, opp.z - f.z) <= 13.0) {
+        const stopD = opp.hero.isBoss ? 4.0 : 2.3;
+        nx = opp.x - Math.sin(opp.yaw) * stopD; nz = opp.z - Math.cos(opp.yaw) * stopD;
       }
       const dc = Math.hypot(nx, nz); if (dc > PLAY_LIMIT) { nx *= PLAY_LIMIT / dc; nz *= PLAY_LIMIT / dc; }
       f.x = nx; f.z = nz;
       this.faceTarget(f, opp);
+      if (f.isLocal) this.triggerFovKick(64, 0.36);
       this.vfx.spawnAfterimageFlash(fromP, new THREE.Vector3(f.x, f.y, f.z), 'cursed');
+      this.vfx.spawnTojiSeismicImpact(new THREE.Vector3(f.x, f.y + 1.0, f.z), 1.35);
       this.sfx.playTeleport(true);
-      if (f.isLocal) this.spawnPopup(f.x, f.y + 2.4, f.z, '👻 QUỶ BỘ · ÁM SÁT SẴN SÀNG!', '#ff7a92', true);
+      if (f.isLocal) this.spawnPopup(f.x, f.y + 2.4, f.z, '💨 QUỶ BỘ SÓNG ÂM · 165% ÁM SÁT!', '#e8f6ff', true);
+      if (opp && canHit && Math.hypot(opp.x - f.x, opp.z - f.z) <= (opp.hero.isBoss ? 7.8 : 5.4)) {
+        this.applyDamage(f, opp, Math.round(dmg * 0.72), sk.stun, sk.knockback, true, '💨 SÓNG ÂM QUỶ BỘ!', false, true, 'skill2');
+      }
+    } else if (sk.type === 'megumi_divine_dog') {
+      // MEGUMI U: NGỌC KHUYỂN · HỒN — Summon 3D Black Wolf leaping 15m onto target, breaking shields + unlocking 2 Shadow-Step attacks!
+      const inRange = opp && Math.hypot(opp.x - f.x, opp.z - f.z) <= (sk.range || 15.0);
+      const tgtP = inRange ? new THREE.Vector3(opp.x, opp.y, opp.z) : new THREE.Vector3(f.x + dirX * 12.0, 0, f.z + dirZ * 12.0);
+      this.vfx.spawnMegumiDivineDog(new THREE.Vector3(f.x, f.y, f.z), tgtP, f.yaw);
+      this.sfx.playVoidSlash();
+      f.enhancedBasic = { kind: 'megumi_shadow_chase', charges: 2, maxCharges: 2, timer: 4.2, stage: 1, label: '🌑 TRUY ẢNH KIẾM' };
+      if (f.isLocal) this.spawnPopup(f.x, f.y + 2.45, f.z, '🐺 NGỌC KHUYỂN · ĐÁNH THƯỜNG x2!', '#9ac2ff', true);
+      if (inRange && canHit) {
+        if (opp.shield > 0) { opp.shield = 0; this.spawnPopup(opp.x, opp.y + 2.5, opp.z, '💥 NGỌC KHUYỂN PHÁ KHIÊN!', '#9ac2ff', true); }
+        this.applyDamage(f, opp, dmg, sk.stun, sk.knockback, true, '🐺 NGỌC KHUYỂN · HỒN!', false, false, 'skill0');
+      }
+    } else if (sk.type === 'megumi_nue') {
+      // MEGUMI I: LÔI ĐIỂU NUE — Giant Winged Thunderbird swoops with lightning, stunning 0.75s & launching!
+      const distOpp = opp ? Math.hypot(opp.x - f.x, opp.z - f.z) : 10.0;
+      const tgtP = opp && distOpp <= (sk.range || 16.5)
+        ? new THREE.Vector3(opp.x, 0, opp.z)
+        : new THREE.Vector3(f.x + dirX * Math.min(sk.range || 16.5, distOpp), 0, f.z + dirZ * Math.min(sk.range || 16.5, distOpp));
+      this.vfx.spawnMegumiNue(tgtP, f.yaw);
+      this.sfx.playParry();
+      this.camShake = Math.max(this.camShake, 0.44);
+      if (opp && canHit && Math.hypot(opp.x - tgtP.x, opp.z - tgtP.z) <= (sk.radius || 6.4) + (opp.hero.isBoss ? 2.4 : 0)) {
+        if (!opp.hero.isBoss) { opp.vy = 8.8; opp.grounded = false; }
+        this.applyDamage(f, opp, dmg, sk.stun, sk.knockback, true, '⚡ LÔI ĐIỂU NUE!', false, false, 'skill1');
+      }
+    } else if (sk.type === 'megumi_shadow_elephant') {
+      // MEGUMI O: ĐỘN ẢNH · MÃN TƯỢNG — Shadow Dive (1.0s iframes + evade) -> Summons Max Elephant roaring pressurized water cannon!
+      f.anim = 'teleport_cast'; f.animTime = 0; f.animDuration = 0.34;
+      const fromP = new THREE.Vector3(f.x, f.y, f.z);
+      f.dodgeIframes = Math.max(f.dodgeIframes, 1.0);
+      f.stunImmunity = Math.max(f.stunImmunity, 2.0);
+      f.blinkVanish = 0.28;
+      let nx = f.x - dirX * 5.2, nz = f.z - dirZ * 5.2;
+      const dc = Math.hypot(nx, nz); if (dc > PLAY_LIMIT) { nx *= PLAY_LIMIT / dc; nz *= PLAY_LIMIT / dc; }
+      f.x = nx; f.z = nz;
+      this.faceTarget(f, opp);
+      const curDirX = Math.sin(f.yaw), curDirZ = Math.cos(f.yaw);
+      this.vfx.spawnAfterimageFlash(fromP, new THREE.Vector3(f.x, f.y, f.z), 'shadow');
+      this.vfx.spawnMegumiMaxElephant(new THREE.Vector3(f.x, f.y, f.z), f.yaw, sk.range || 14.5);
+      this.sfx.playPlunge();
+      this.camShake = Math.max(this.camShake, 0.42);
+      if (f.isLocal) this.spawnPopup(f.x, f.y + 2.45, f.z, '🐘 ĐỘN ẢNH · MÃN TƯỢNG!', '#7fd8ff', true);
+      if (opp && canHit) {
+        const rx = opp.x - f.x, rz = opp.z - f.z;
+        const fwd = rx * curDirX + rz * curDirZ;
+        const perp = Math.abs(rx * (-curDirZ) + rz * curDirX);
+        if (fwd >= -1.0 && fwd <= (sk.range || 14.5) + 1.5 && perp <= 3.6 + (opp.hero.isBoss ? 2.2 : 0)) {
+          this.applyDamage(f, opp, dmg, sk.stun, sk.knockback, true, '🌊 MÃN TƯỢNG THỦY PHÁO!', false, false, 'skill2');
+        }
+      }
     } else if (sk.type === 'sukuna_dismantle') {
       // SUKUNA U: GIẢI (DISMANTLE) — Spatial Invisible Slash Barrage 22m + Unlocks 2 Manual Enhanced Basics (Bát -> Lưới Nhện)!
       const startP = new THREE.Vector3(f.x, f.y, f.z);
@@ -2119,22 +2470,17 @@ export class CombatEngine3D {
         }
       }
     } else if (sk.type === 'sukuna_cleave') {
-      // SUKUNA I: BÁT (CLEAVE) — Instant Dash + Crimson-Black Spiderweb Laceration, Breaks Shield & Deals Bonus % Max HP!
-      f.anim = 'teleport_cast'; f.animTime = 0; f.animDuration = 0.34;
-      const fromP = new THREE.Vector3(f.x, f.y, f.z);
+      // SUKUNA I: BÁT (CLEAVE) — Visible High-Speed Dash + Crimson-Black Spiderweb Laceration!
+      f.anim = 'teleport_cast'; f.animTime = 0; f.animDuration = 0.36;
       const bossStop = (opp && opp.hero.isBoss) ? 3.8 : 1.9;
       const jumpD = opp ? Math.min(sk.dashDist || 10.5, Math.max(0.5, Math.hypot(opp.x - f.x, opp.z - f.z) - bossStop)) : (sk.dashDist || 10.5);
-      let nx = f.x + dirX * jumpD, nz = f.z + dirZ * jumpD;
-      const dc = Math.hypot(nx, nz); if (dc > PLAY_LIMIT) { nx *= PLAY_LIMIT / dc; nz *= PLAY_LIMIT / dc; }
-      f.x = nx; f.z = nz;
-      this.faceTarget(f, opp);
+      const { toPos } = this.startKineticDash(f, f.x + dirX * jumpD, f.z + dirZ * jumpD, 0.16, 'shrine', { faceTarget: opp });
       f.dodgeIframes = Math.max(f.dodgeIframes, 0.28);
-      const tgtP = opp ? new THREE.Vector3(opp.x, opp.y, opp.z) : new THREE.Vector3(f.x + dirX * 2.5, 0, f.z + dirZ * 2.5);
-      this.vfx.spawnAfterimageFlash(fromP, new THREE.Vector3(f.x, f.y, f.z), 'shrine');
+      const tgtP = opp ? new THREE.Vector3(opp.x, opp.y, opp.z) : new THREE.Vector3(toPos.x + dirX * 2.5, 0, toPos.z + dirZ * 2.5);
       this.vfx.spawnSukunaCleave(tgtP);
       this.sfx.playVoidSlash();
       this.camShake = Math.max(this.camShake, 0.42);
-      if (opp && canHit && Math.hypot(opp.x - f.x, opp.z - f.z) <= (opp.hero.isBoss ? 7.8 : 5.4)) {
+      if (opp && canHit && Math.hypot(opp.x - toPos.x, opp.z - toPos.z) <= (opp.hero.isBoss ? 7.8 : 5.4)) {
         if (opp.shield > 0) { opp.shield = 0; this.spawnPopup(opp.x, opp.y + 2.5, opp.z, '💥 PHÁ KHIÊN!', '#ff5c77', true); }
         const bonusPct = Math.min(480, Math.round(opp.maxHp * 0.032));
         this.applyDamage(f, opp, dmg + bonusPct, sk.stun, sk.knockback, true, '🩸 BÁT (CLEAVE)!', false, false, 'skill1');
@@ -2161,27 +2507,38 @@ export class CombatEngine3D {
         }
       });
     } else if (sk.type === 'maho_cleave') {
-      // BOSS MAHORAGA U: Colossal Sword of Extermination Wide Wave
-      this.vfx.spawnMahoragaCleave(new THREE.Vector3(f.x, f.y, f.z), f.yaw);
-      this.sfx.playVoidSlash();
-      this.camShake = Math.max(this.camShake, 0.45);
+      // BOSS MAHORAGA U: Weighty 0.38s Golden Telegraph -> Colossal Sword of Extermination Wide Wave!
+      f.anim = 'skill1'; f.animTime = 0; f.animDuration = 0.90; f.actionLock = 0.68;
+      this.vfx.spawnMahoragaTelegraph(new THREE.Vector3(f.x + dirX * 3.6, 0, f.z + dirZ * 3.6), 11.5, 0.38);
       f.pendingEvents.push({
-        time: 0.30,
+        time: 0.38,
         fired: false,
         fn: () => {
+          this.vfx.spawnMahoragaCleave(new THREE.Vector3(f.x, f.y, f.z), f.yaw);
+          this.sfx.playVoidSlash();
+          this.camShake = Math.max(this.camShake, 0.48);
           if (opp && canHit && Math.hypot(opp.x - f.x, opp.z - f.z) <= 13.5) {
             this.applyDamage(f, opp, dmg, sk.stun, sk.knockback, true, '⚔ THỐI MA TRẢM!');
           }
         }
       });
     } else if (sk.type === 'maho_leap') {
-      // BOSS MAHORAGA I: Colossal Leap Ground-Shatter Slam!
+      // BOSS MAHORAGA I: Crouched Coiling Telegraph -> Visible Soaring Titan Leap -> Ground-Shatter Slam!
+      f.anim = 'skill2'; f.animTime = 0; f.animDuration = 1.05; f.actionLock = 0.84;
       const dest = opp ? new THREE.Vector3(opp.x, 0, opp.z) : new THREE.Vector3(f.x + dirX * 14, 0, f.z + dirZ * 14);
       const dc = Math.hypot(dest.x, dest.z);
       if (dc > PLAY_LIMIT - 2) { dest.x *= (PLAY_LIMIT - 2) / dc; dest.z *= (PLAY_LIMIT - 2) / dc; }
+      this.vfx.spawnMahoragaTelegraph(dest, sk.radius || 11.5, 0.56);
       this.vfx.spawnMagicCircle(dest, 'divine', sk.radius || 11.5, 0.72);
       f.pendingEvents.push({
-        time: 0.56,
+        time: 0.20,
+        fired: false,
+        fn: () => {
+          this.startKineticDash(f, dest.x, dest.z, 0.36, 'divine', { faceTarget: opp, snapGround: true });
+        }
+      });
+      f.pendingEvents.push({
+        time: 0.58,
         fired: false,
         fn: () => {
           f.x = dest.x; f.z = dest.z;
@@ -2194,12 +2551,19 @@ export class CombatEngine3D {
         }
       });
     } else if (sk.type === 'maho_wheel') {
-      // BOSS MAHORAGA O: Manual Dharma Wheel Spin -> Heal + Golden Pushback!
+      // BOSS MAHORAGA O: Skyward Roar + Dharma Wheel +45° Click -> Heal + Golden Pushback!
+      f.anim = 'skill3'; f.animTime = 0; f.animDuration = 0.94; f.actionLock = 0.68;
       f.adaptSpinStep = (f.adaptSpinStep || 0) + 1;
       const healAmt = Math.round(f.maxHp * 0.055);
       f.hp = Math.min(f.maxHp, f.hp + healAmt);
       this.vfx.spawnMahoragaAdaptFlash(new THREE.Vector3(f.x, f.y, f.z));
-      this.sfx.playParry();
+      this.triggerMahoragaWheelTurn({
+        side: 'right',
+        step: f.adaptSpinStep,
+        title: 'PHÁP LUÂN HỒI PHỤC',
+        sub: `Hồi +${healAmt} HP · Nấc ${Math.min(3, f.adaptSpinStep)}/3`,
+        pressureLevel: Math.min(3, Math.max(1, f.adaptSpinStep))
+      });
       this.spawnPopup(f.x, f.y + 7.2, f.z, `☸ PHÁP LUÂN HỒI +${healAmt} HP!`, '#ffe066', true);
       if (opp && canHit && Math.hypot(opp.x - f.x, opp.z - f.z) <= (sk.radius || 11.5)) {
         this.applyDamage(f, opp, dmg, sk.stun, sk.knockback, true, '☸ SÓNG THÍCH NGHI!');
@@ -2247,11 +2611,22 @@ export class CombatEngine3D {
     if (victim.infinityTimer > 0) {
       if (pierceInfinity) {
         victim.infinityTimer = 0;
-        this.vfx.spawnRedImpactBurst(new THREE.Vector3(victim.x, victim.y + 1.2, victim.z));
-        this.spawnPopup(victim.x, victim.y + 2.55, victim.z, '🗡 XUYÊN VÔ HẠ HẠN!', '#ff3b62', true);
+        if (attacker.heroId === 'toji') {
+          this.vfx.spawnTojiSeismicImpact(new THREE.Vector3(victim.x, victim.y + 1.0, victim.z), 1.35);
+        } else {
+          this.vfx.spawnRedImpactBurst(new THREE.Vector3(victim.x, victim.y + 1.2, victim.z));
+        }
+        this.spawnPopup(victim.x, victim.y + 2.55, victim.z, '⚔ XUYÊN VÔ HẠ HẠN!', '#eaf6ff', true);
       } else {
         this.vfx.spawnInfinityDeflect(new THREE.Vector3(victim.x, victim.y, victim.z));
         this.sfx.playTeleport(true);
+        // GOJO PASSIVE (Lục Nhãn Tối Ưu): Deflecting an attack with Infinity heals 5% HP + 12 Energy!
+        if (victim.heroId === 'gojo') {
+          const healG = Math.round(victim.maxHp * 0.05);
+          victim.hp = Math.min(victim.maxHp, victim.hp + healG);
+          victim.energy = Math.min(victim.maxEnergy, victim.energy + 12);
+          this.spawnPopup(victim.x, victim.y + 2.65, victim.z, `♾ LỤC NHÃN +${healG} HP +12 NỘ`, '#7ef5ff', false);
+        }
         this.spawnPopup(victim.x, victim.y + 2.35, victim.z, '♾ VÔ HẠ HẠN CHẶN!', '#7ef5ff', true);
         return;
       }
@@ -2259,6 +2634,82 @@ export class CombatEngine3D {
     if (victim.dodgeIframes > 0) {
       if (victim.isLocal) this.spawnPopup(victim.x, victim.y + 2.1, victim.z, 'NÉ!', '#7ef9ff', false);
       return;
+    }
+
+    // ==================== ALL 15 UNIQUE HERO PASSIVES (ATTACKER & DEFENDER MODIFIERS!) ====================
+    let passiveMult = 1.0;
+    let ignoreShield = false;
+    // 1. AURELIA PASSIVE (Kiếm Tâm Hộ Chủ): +15% ATK while shielded!
+    if (attacker.heroId === 'aurelia' && attacker.shield > 0) passiveMult *= 1.15;
+    // 2. KURO PASSIVE (Nhất Kiếm Đoạt Hồn): +28% Execution DMG from behind OR vs <35% HP!
+    if (attacker.heroId === 'kuro') {
+      const toAttX = attacker.x - victim.x, toAttZ = attacker.z - victim.z;
+      const d = Math.hypot(toAttX, toAttZ) || 1;
+      const behindDot = (toAttX / d) * Math.sin(victim.yaw) + (toAttZ / d) * Math.cos(victim.yaw);
+      if (behindDot < -0.25 || victim.hp < victim.maxHp * 0.35) {
+        passiveMult *= 1.28;
+        if (attacker.isLocal) this.spawnPopup(victim.x, victim.y + 2.6, victim.z, '⚔ NỘI TẠI: KẾT LIỄU +28%!', '#ff6ca8', false);
+      }
+    }
+    // 3. TOJI PASSIVE (Thiên Dữ Chú Phược): +20% Bonus DMG vs Shielded or Infinity targets!
+    if (attacker.heroId === 'toji' && (victim.shield > 0 || victim.infinityTimer > 0)) passiveMult *= 1.20;
+    // 4. CHRONOS PASSIVE (Dòng Chảy Thời Gian): Next basic after a skill pierces shields & cuts that skill CD by 1.2s!
+    if (attacker.heroId === 'chronos' && isBasic && attacker.chronosEchoSlot >= 0) {
+      const sl = attacker.chronosEchoSlot;
+      attacker.chronosEchoSlot = -1;
+      ignoreShield = true;
+      attacker.cds[sl] = Math.max(0, attacker.cds[sl] - 1.2);
+      if (attacker.isLocal) this.spawnPopup(attacker.x, attacker.y + 2.45, attacker.z, '⏳ NỘI TẠI: XUYÊN KHIÊN & -1.2s CD!', '#78f0ff', false);
+    }
+    // 5. RAIJIN PASSIVE (Lôi Tốc Tái Tạo): Skill hit reduces U/I/O CDs by 1.2s!
+    if (attacker.heroId === 'raijin' && !isBasic) {
+      for (let ci = 0; ci < 3; ci++) attacker.cds[ci] = Math.max(0, attacker.cds[ci] - 1.2);
+    }
+    // 6. SOLARIS PASSIVE (Nguyên Khí Vô Tận): Skill hit grants +10 Bonus Energy & +14% Move Speed for 3s!
+    if (attacker.heroId === 'solaris' && !isBasic) {
+      attacker.energy = Math.min(attacker.maxEnergy, attacker.energy + 10);
+      attacker.solarisSpeedTimer = 3.0;
+      if (attacker.isLocal) this.spawnPopup(attacker.x, attacker.y + 2.45, attacker.z, '🔵 NỘI TẠI: +10 NỘ & TĂNG TỐC!', '#7ef5ff', false);
+    }
+    // 7. SELENE PASSIVE (Sương Hàn Thấu Cốt): 3 Frost Marks auto-detonate for True Bonus Damage!
+    if (attacker.heroId === 'selene' && (victim.frostMarks || 0) >= 3) {
+      victim.frostMarks = 0;
+      passiveMult *= 1.38;
+      ignoreShield = true;
+      this.vfx.spawnHitSparks(new THREE.Vector3(victim.x, victim.y + 1.0, victim.z), 'cryo', 14, true);
+      if (attacker.isLocal) this.spawnPopup(victim.x, victim.y + 2.7, victim.z, '❄ NỘI TẠI: NỔ 3 BĂNG ẤN!', '#aef6ff', true);
+    }
+    // 8. SUKUNA PASSIVE (Ngự Trù Hấp Huyết): Every 4th hit deals 3% Enemy MaxHP Bleed & heals Sukuna 4% MaxHP!
+    if (attacker.heroId === 'sukuna') {
+      attacker.sukunaHitCounter = (attacker.sukunaHitCounter || 0) + 1;
+      if (attacker.sukunaHitCounter % 4 === 0) {
+        const bleedDmg = Math.min(420, Math.round(victim.maxHp * 0.03));
+        const healS = Math.round(attacker.maxHp * 0.04);
+        rawDmg += bleedDmg;
+        attacker.hp = Math.min(attacker.maxHp, attacker.hp + healS);
+        if (attacker.isLocal) this.spawnPopup(victim.x, victim.y + 2.65, victim.z, `🩸 NỘI TẠI: CHẢY MÁU -${bleedDmg} (+${healS} HP)!`, '#ff5c77', true);
+      }
+    }
+    // 9. ATLAS PASSIVE (Nham Giáp Bất Hoại): Permanent 18% Damage Reduction + Knockback Immunity while casting skills!
+    if (victim.heroId === 'atlas') {
+      passiveMult *= 0.82;
+      if (victim.actionLock > 0) knockback = 0;
+    }
+    // 10. RENJI PASSIVE (Tả Luân Nhãn Phản Kích): 25% DR while active; taking stun/heavy activates 2.5s DR & cuts Skill O CD by 2.0s!
+    if (victim.heroId === 'renji') {
+      if ((victim.renjiGuardTimer || 0) > 0) passiveMult *= 0.75;
+      if ((heavy || stunDur >= 0.30) && (victim.renjiGuardTimer || 0) <= 0.1) {
+        victim.renjiGuardTimer = 2.5;
+        victim.cds[2] = Math.max(0, victim.cds[2] - 2.0);
+        this.spawnPopup(victim.x, victim.y + 2.6, victim.z, '👁 NỘI TẠI: MIỄN THƯƠNG 25% & -2s HOÁN ĐỔI!', '#d078ff', false);
+      }
+    }
+    rawDmg = Math.round(rawDmg * passiveMult);
+    if (ignoreShield && victim.shield > 0) {
+      // Bypass shield directly by temporarily storing & restoring it around applyDamageDirect
+      const savedShield = victim.shield;
+      victim.shield = 0;
+      setTimeout(() => { if (victim.hp > 0) victim.shield = Math.max(victim.shield, savedShield); }, 0);
     }
 
     // COLOSSAL BOSS MAHORAGA: LIVE 8-SPOKED DHARMA WHEEL ADAPTATION MECHANIC!
@@ -2274,8 +2725,15 @@ export class CombatEngine3D {
         const healAmt = Math.round(victim.maxHp * 0.038);
         victim.hp = Math.min(victim.maxHp, victim.hp + healAmt);
         this.vfx.spawnMahoragaAdaptFlash(new THREE.Vector3(victim.x, victim.y, victim.z));
-        this.sfx.playParry();
         const catName = cat === 'basic' ? 'ĐÁNH THƯỜNG' : (cat === 'burst' ? 'CHIÊU NỘ' : 'KỸ NĂNG');
+        const pLvl = Math.min(3, Math.max(1, Math.round(victim.adaptResist[cat] / 0.21)));
+        this.triggerMahoragaWheelTurn({
+          side: 'right',
+          step: victim.adaptSpinStep,
+          title: `THÍCH NGHI ${catName}`,
+          sub: `Kháng -${Math.round(victim.adaptResist[cat] * 100)}% · Nấc ${pLvl}/3`,
+          pressureLevel: pLvl
+        });
         this.spawnPopup(victim.x, victim.y + 7.4, victim.z, `☸ KENG! THÍCH NGHI ${catName} (-${Math.round(victim.adaptResist[cat] * 100)}%)!`, '#ffe066', true);
       }
       // Phase 2 Enrage below 50% HP!
@@ -2284,6 +2742,13 @@ export class CombatEngine3D {
         victim.atkMult = (victim.atkMult || 1.0) * 1.18;
         victim.adaptSpinStep = (victim.adaptSpinStep || 0) + 2;
         this.vfx.spawnMahoragaSlam(new THREE.Vector3(victim.x, victim.y, victim.z), 16.0);
+        this.triggerMahoragaWheelTurn({
+          side: 'right',
+          step: victim.adaptSpinStep,
+          title: 'CUỒNG NỘ GIAI ĐOẠN 2',
+          sub: 'ÁP LỰC CỰC ĐẠI · +18% SÁT THƯƠNG!',
+          pressureLevel: 3
+        });
         this.camShake = 0.85;
         this.spawnPopup(victim.x, victim.y + 7.6, victim.z, '⚡ MAHORAGA CUỒNG NỘ GIAI ĐOẠN 2!', '#ffae33', true);
       }
@@ -2308,12 +2773,13 @@ export class CombatEngine3D {
     this.applyDamageDirect(victim, attacker.hero.element, dmg, isCrit, stunDur, knockback, heavy, attacker.x, attacker.z, customLabel, isBasic);
     attacker.energy = Math.min(attacker.maxEnergy, attacker.energy + (heavy ? 9 : 5));
 
-    // Balanced Lifesteal Mechanism for all 8 heroes (Basic = 100% rate, Skill/Burst = 65% rate, capped at 5.5% maxHP/hit!)
+    // Balanced Lifesteal Mechanism (+ NYX PASSIVE: up to +18% bonus Lifesteal when HP drops below 40%!)
     if (attacker.hp > 0 && attacker.hp < attacker.maxHp && dmg > 0) {
       const baseLs = (attacker.hero && attacker.hero.stats && attacker.hero.stats.lifesteal) || 0.08;
+      const nyxMissing = attacker.heroId === 'nyx' ? clamp((1.0 - attacker.hp / attacker.maxHp) / 0.60, 0, 1) * 0.18 : 0;
       const awakeBonus = attacker.awakeTimer > 0 ? 0.04 : 0;
       const effMult = isBasic ? 1.0 : 0.65;
-      const rawHeal = Math.round(dmg * (baseLs + awakeBonus) * effMult);
+      const rawHeal = Math.round(dmg * (baseLs + nyxMissing + awakeBonus) * effMult);
       const healCap = Math.round(attacker.maxHp * 0.055);
       const heal = Math.min(rawHeal, healCap, Math.ceil(attacker.maxHp - attacker.hp));
       if (heal > 0) {
@@ -2457,7 +2923,17 @@ export class CombatEngine3D {
         if (msg.kind === 'slash') { this.vfx.spawnSlash(pos, yaw, msg.el, msg.scale || 1.2, msg.tilt || 0, Boolean(msg.heavy)); this.sfx.playSlash(1); }
         else if (msg.kind === 'gojo_taijutsu') { this.vfx.spawnGojoTaijutsuStrike(pos, yaw, msg.step || 0); this.sfx.playSlash(msg.step || 0, 'gauntlets'); }
         else if (msg.kind === 'toji_strike') { this.vfx.spawnTojiStrike(pos, yaw, msg.step || 0); this.sfx.playSlash(msg.step || 0, msg.step === 3 ? 'odachi' : 'gauntlets'); }
+        else if (msg.kind === 'toji_overdrive') {
+          const stg = msg.stage || 1;
+          this.vfx.spawnTojiStrike(pos, yaw, stg >= 4 ? 3 : (stg - 1));
+          this.vfx.spawnTojiSeismicImpact(new THREE.Vector3(tgt.x, 1.0, tgt.z), 1.1 + stg * 0.22);
+          if (stg === 2 || stg === 5) this.vfx.spawnGroundCrater(tgt, 'cursed', stg === 5 ? 10.0 : 6.4, 3.0);
+          this.sfx.playPlunge();
+        }
         else if (msg.kind === 'black_flash') { this.vfx.spawnBlackFlashImpact(pos); this.vfx.spawnGojoTaijutsuStrike(pos, yaw, 3); this.sfx.playParry(); }
+        else if (msg.kind === 'megumi_mahoraga_ally') {
+          this.spawnMegumiMahoragaAlly(this.p2, this.p1, 10.0, true);
+        }
         else if (msg.kind === 'plunge_land') { this.vfx.spawnPlungeShockwave(pos, msg.el, msg.radius || 5.2); this.sfx.playPlunge(); }
         else if (msg.kind === 'skill') {
           const st = msg.skillType || '';
@@ -2469,6 +2945,9 @@ export class CombatEngine3D {
           else if (st === 'toji_spear_blitz') { this.vfx.spawnTojiStrike(pos, yaw, 3); this.vfx.spawnAfterimageFlash(new THREE.Vector3(this.p2.x, this.p2.y, this.p2.z), pos, 'cursed'); }
           else if (st === 'toji_chain_pull') { this.vfx.spawnTojiChainWhip(pos, tgt); this.vfx.spawnTojiStrike(pos, yaw, 3); }
           else if (st === 'toji_stealth_step') { this.vfx.spawnAfterimageFlash(new THREE.Vector3(this.p2.x, this.p2.y, this.p2.z), pos, 'cursed'); }
+          else if (st === 'megumi_divine_dog') this.vfx.spawnMegumiDivineDog(pos, tgt, yaw);
+          else if (st === 'megumi_nue') this.vfx.spawnMegumiNue(tgt, yaw);
+          else if (st === 'megumi_shadow_elephant') this.vfx.spawnMegumiMaxElephant(pos, yaw, 14.5);
           else if (st === 'sukuna_dismantle') this.vfx.spawnSukunaDismantle(pos, yaw, 22.0);
           else if (st === 'sukuna_cleave') { this.vfx.spawnAfterimageFlash(new THREE.Vector3(this.p2.x, this.p2.y, this.p2.z), pos, 'shrine'); this.vfx.spawnSukunaCleave(tgt); }
           else if (st === 'sukuna_fuga') this.vfx.spawnSukunaFuga(pos, tgt, yaw);
@@ -2514,6 +2993,7 @@ export class CombatEngine3D {
         else if (msg.kind === 'burst_supernova') this.vfx.spawnSupernova(tgt);
         else if (msg.kind === 'burst_gojo_purple') this.vfx.spawnGojoHollowPurple(new THREE.Vector3(msg.x, msg.y || 0, msg.z), msg.yaw || 0, 0.72, 1.65);
         else if (msg.kind === 'burst_toji_rampage') this.vfx.spawnTojiRampageUltimate(tgt, msg.yaw || 0);
+        else if (msg.kind === 'burst_chimera_garden') this.vfx.spawnMegumiChimeraGarden(new THREE.Vector3(msg.x, 0, msg.z), 20.0);
         else if (msg.kind === 'burst_malevolent_shrine') this.vfx.spawnMalevolentShrineDomain(new THREE.Vector3(msg.x, 0, msg.z), 22.0);
         else this.vfx.spawnSkyHighCircleSlam(tgt, 0.72);
         this.sfx.playBurst(); this.camShake = 0.50;
@@ -2627,6 +3107,19 @@ export class CombatEngine3D {
       if (f.enhancedBasic.timer <= 0 || f.enhancedBasic.charges <= 0) f.enhancedBasic = null;
     }
     if (f.blinkVanish > 0) f.blinkVanish = Math.max(0, f.blinkVanish - dt);
+    if (f.tojiUltTimer > 0) f.tojiUltTimer = Math.max(0, f.tojiUltTimer - dt);
+    if (f.renjiGuardTimer > 0) f.renjiGuardTimer = Math.max(0, f.renjiGuardTimer - dt);
+    if (f.solarisSpeedTimer > 0) f.solarisSpeedTimer = Math.max(0, f.solarisSpeedTimer - dt);
+    // AURELIA PASSIVE (Kiếm Tâm Hộ Chủ): Every 8.0s auto-grants 12% MaxHP Light Shield!
+    if (f.heroId === 'aurelia' && this.matchActive && !this.matchEnded && f.hp > 0 && !isRemoteOnline) {
+      f.aureliaShieldTimer = (f.aureliaShieldTimer || 0) - dt;
+      if (f.aureliaShieldTimer <= 0) {
+        f.aureliaShieldTimer = 8.0;
+        const shAmt = Math.round(f.maxHp * 0.12);
+        f.shield = Math.min(f.maxHp * 0.35, f.shield + shAmt);
+        if (f.isLocal) this.spawnPopup(f.x, f.y + 2.5, f.z, `✨ NỘI TẠI: KHIÊN QUANG +${shAmt}!`, '#fff3ad', false);
+      }
+    }
     if (f.awakeTimer > 0) f.awakeTimer = Math.max(0, f.awakeTimer - dt);
     if (f.cloneTimer > 0) f.cloneTimer = Math.max(0, f.cloneTimer - dt);
     if (f.parryWindow > 0) f.parryWindow = Math.max(0, f.parryWindow - dt);
@@ -2644,7 +3137,8 @@ export class CombatEngine3D {
       });
       return;
     }
-    f.slowFactor = 1.0;
+    // SELENE PASSIVE (Sương Hàn Thấu Cốt): Enemies carrying Frost Marks suffer -20% Move Speed!
+    f.slowFactor = (f.frostMarks || 0) > 0 ? 0.80 : 1.0;
     if (f.stunTimer > 0) {
       f.stunTimer = Math.max(0, f.stunTimer - dt);
       if (f.stunTimer <= 0 && f.hadStun) { f.hadStun = false; f.stunImmunity = 2.5; }
@@ -2705,7 +3199,8 @@ export class CombatEngine3D {
       const mag = Math.min(1, Math.hypot(mx, mz));
       if (mag > 0.08) {
         const dir = this.getCameraRelativeDir(mx, mz);
-        const spd = f.hero.stats.moveSpeed * (f.awakeTimer > 0 ? 1.14 : 1.0) * (f.slowFactor || 1.0) * mag;
+        const solarisSpd = (f.solarisSpeedTimer || 0) > 0 ? 1.14 : 1.0;
+        const spd = f.hero.stats.moveSpeed * (f.awakeTimer > 0 ? 1.14 : 1.0) * solarisSpd * (f.slowFactor || 1.0) * mag;
         f.vx = THREE.MathUtils.lerp(f.vx, dir.x * spd, Math.min(1, dt * 14));
         f.vz = THREE.MathUtils.lerp(f.vz, dir.z * spd, Math.min(1, dt * 14));
         f.yaw = lerpAngle(f.yaw, Math.atan2(dir.x, dir.z), dt * 14);
@@ -2722,8 +3217,28 @@ export class CombatEngine3D {
     f.turnLean = THREE.MathUtils.lerp(f.turnLean || 0, rawTurn, Math.min(1, dt * 10));
     if (f.isLocal && this.input.attackBuffer > 0) this.input.attackBuffer = Math.max(0, this.input.attackBuffer - dt);
 
-    f.x += f.vx * dt; f.z += f.vz * dt;
-    if (!f.grounded) { f.vy -= GRAVITY * dt; f.y += f.vy * dt; }
+    if (f.dashState) {
+      const ds = f.dashState;
+      ds.elapsed += dt;
+      const u = Math.min(1, ds.elapsed / ds.duration);
+      const ease = 1 - Math.pow(1 - u, 3); // Fast launch + readable weighty deceleration
+      f.x = THREE.MathUtils.lerp(ds.fromX, ds.toX, ease);
+      f.z = THREE.MathUtils.lerp(ds.fromZ, ds.toZ, ease);
+      f.y = THREE.MathUtils.lerp(ds.fromY, ds.toY, ease);
+      if (u >= 1) {
+        f.x = ds.toX; f.z = ds.toZ;
+        if (ds.snapGround) {
+          f.y = getGroundHeight(f.x, f.z, this.mapId);
+          f.vy = 0; f.grounded = true;
+        }
+        f.vx = ds.postVx; f.vz = ds.postVz;
+        if (ds.faceTarget) this.faceTarget(f, ds.faceTarget);
+        f.dashState = null;
+      }
+    } else {
+      f.x += f.vx * dt; f.z += f.vz * dt;
+      if (!f.grounded) { f.vy -= GRAVITY * dt; f.y += f.vy * dt; }
+    }
 
     // Physical collision against erupted 3D Terrain Rock Pillars (Atlas R!)
     for (const obs of this.activeObstacles) {
@@ -2808,6 +3323,11 @@ export class CombatEngine3D {
       shieldRatio: f.shield / Math.max(1, f.maxHp), infinityActive: f.infinityTimer > 0,
       weaponDrawn: f.weaponDrawnTimer > 0,
       adaptSpinStep: f.adaptSpinStep || 0, bossPhase2: Boolean(f.bossPhase2),
+      tojiOverdriveActive: f.heroId === 'toji' && f.tojiUltTimer > 0,
+      playfulCloudActive: Boolean(
+        (f.enhancedBasic && f.enhancedBasic.kind === 'toji_spear' && f.enhancedBasic.stage === 2) ||
+        (f.heroId === 'toji' && f.tojiUltTimer > 0 && f.tojiUltStage > 0 && ((f.tojiUltStage - 1) % 4) === 1)
+      ),
       parryWindow: f.parryWindow > 0, forteStacks: f.forteStacks, frostMarks: f.frostMarks, cameraPos: this.camera.position
     });
   }
@@ -2860,6 +3380,150 @@ export class CombatEngine3D {
       if (hit || pr.traveled >= pr.maxRange || Math.hypot(pr.x, pr.z) > ARENA_RADIUS + 4) {
         this.scene.remove(pr.mesh);
         this.projectiles.splice(i, 1);
+      }
+    }
+  }
+
+  // ---------- MEGUMI PASSIVE: COLOSSAL ALLY MAHORAGA SUMMON (10 SECONDS AUTONOMOUS TITAN COMBAT!) ----------
+  spawnMegumiMahoragaAlly(owner, target, duration = 10.0, visualOnly = false) {
+    // Replace any existing ally summon from this owner so no duplicate Mahoragas stack
+    for (let i = this.activeSummons.length - 1; i >= 0; i--) {
+      if (this.activeSummons[i].owner === owner) {
+        this.scene.remove(this.activeSummons[i].rig.root);
+        this.activeSummons.splice(i, 1);
+      }
+    }
+    const rig = createHeroRig('mahoraga', this.toonGradient, this.isMobile, this.scene);
+    const sx = clamp(owner.x + Math.sin(owner.yaw) * 3.4, -PLAY_LIMIT, PLAY_LIMIT);
+    const sz = clamp(owner.z + Math.cos(owner.yaw) * 3.4, -PLAY_LIMIT, PLAY_LIMIT);
+    rig.root.position.set(sx, 0, sz);
+    rig.root.rotation.y = owner.yaw;
+    rig.root.scale.setScalar(0.76); // Towering ~5.8m Ally Titan!
+    this.scene.add(rig.root);
+    this.vfx.spawnMahoragaAdaptFlash(new THREE.Vector3(sx, 0, sz));
+    this.vfx.spawnMahoragaSlam(new THREE.Vector3(sx, 0, sz), 9.0);
+    const allySide = owner.isLocal ? 'left' : 'right';
+    this.triggerMahoragaWheelTurn({
+      side: allySide,
+      step: 1,
+      title: 'THẦN TƯỚNG MAHORAGA',
+      sub: `ĐỒNG MINH · NẤC 1/3 (${duration.toFixed(0)}s)`,
+      pressureLevel: 1
+    });
+    this.activeSummons.push({
+      kind: 'mahoraga', owner, target, rig, visualOnly, allySide,
+      x: sx, y: 0, z: sz, yaw: owner.yaw,
+      timer: duration, maxTimer: duration,
+      atkCd: 0.70, atkIndex: 0, spinStep: 1,
+      anim: 'skill3', animTime: 0, animDuration: 0.72,
+      pendingStrike: null, dashTo: null
+    });
+  }
+
+  updateSummons(dt) {
+    for (let i = this.activeSummons.length - 1; i >= 0; i--) {
+      const s = this.activeSummons[i];
+      s.timer -= dt;
+      s.animTime += dt;
+      const t = s.target;
+      let speedRatio = 0;
+
+      // Smooth Ally Mahoraga Leap Glide
+      if (s.dashTo) {
+        s.dashTo.elapsed += dt;
+        const u = Math.min(1, s.dashTo.elapsed / s.dashTo.duration);
+        const ease = 1 - Math.pow(1 - u, 3);
+        s.x = THREE.MathUtils.lerp(s.dashTo.fx, s.dashTo.tx, ease);
+        s.z = THREE.MathUtils.lerp(s.dashTo.fz, s.dashTo.tz, ease);
+        if (u >= 1) s.dashTo = null;
+      }
+
+      // Execute delayed telegraphed Ally Mahoraga impact!
+      if (s.pendingStrike) {
+        s.pendingStrike.delay -= dt;
+        if (s.pendingStrike.delay <= 0) {
+          const ps = s.pendingStrike;
+          s.pendingStrike = null;
+          if (ps.kind === 'slam' || ps.kind === 'burst') {
+            const slamPos = t && t.hp > 0 ? new THREE.Vector3(t.x, 0, t.z) : new THREE.Vector3(s.x, 0, s.z);
+            this.vfx.spawnMahoragaSlam(slamPos, ps.kind === 'burst' ? 11.2 : 9.8);
+            if (ps.kind === 'burst') this.vfx.spawnMahoragaRampage(new THREE.Vector3(s.x, 0, s.z));
+            this.sfx.playPlunge();
+            this.camShake = Math.max(this.camShake, ps.kind === 'burst' ? 0.62 : 0.48);
+          } else {
+            this.vfx.spawnMahoragaCleave(new THREE.Vector3(s.x, 0, s.z), s.yaw);
+            this.sfx.playVoidSlash();
+            this.camShake = Math.max(this.camShake, 0.34);
+          }
+          if (!s.visualOnly && t && t.hp > 0 && (s.owner.isLocal || this.mode !== 'online')) {
+            const curDist = Math.hypot(t.x - s.x, t.z - s.z);
+            const reach = ps.kind === 'burst' ? 12.0 : (ps.kind === 'slam' ? 10.5 : 9.2);
+            if (curDist <= reach) {
+              const mult = ps.kind === 'burst' ? 1.88 : (ps.kind === 'slam' ? 1.48 : 1.24);
+              const allyDmg = Math.round(s.owner.hero.stats.atk * (s.owner.atkMult || 1.0) * mult);
+              if (t.shield > 0) t.shield = 0;
+              const lbl = ps.kind === 'burst' ? '☸ BÁT QUÁI PHÁ ĐỊA!' : (ps.kind === 'slam' ? '💥 MAHORAGA THIÊN GIÁNG!' : '⚔ MAHORAGA TRẢM!');
+              this.applyDamage(s.owner, t, allyDmg, ps.kind === 'burst' ? 0.62 : (ps.kind === 'slam' ? 0.44 : 0.28), ps.kind === 'burst' ? 5.2 : 3.2, ps.kind !== 'cleave', lbl, false, true, 'burst');
+            }
+          }
+        }
+      }
+
+      if (t && t.hp > 0 && !this.matchEnded) {
+        const dx = t.x - s.x, dz = t.z - s.z, dist = Math.hypot(dx, dz) || 1;
+        s.yaw = lerpAngle(s.yaw, Math.atan2(dx, dz), Math.min(1, dt * 8));
+        if (!s.dashTo && dist > 5.4 && s.animTime >= s.animDuration) {
+          const spd = 8.6;
+          s.x = clamp(s.x + (dx / dist) * spd * dt, -PLAY_LIMIT, PLAY_LIMIT);
+          s.z = clamp(s.z + (dz / dist) * spd * dt, -PLAY_LIMIT, PLAY_LIMIT);
+          s.anim = 'run';
+          speedRatio = 1.0;
+        } else if (!s.dashTo && s.animTime >= s.animDuration) {
+          s.anim = 'idle';
+        }
+        s.atkCd -= dt;
+        if (s.atkCd <= 0 && !s.pendingStrike && dist <= 13.0) {
+          s.spinStep += 1;
+          const isFinalSlam = s.timer <= 2.1;
+          const cycle = s.atkIndex % 3;
+          s.atkIndex += 1;
+          s.atkCd = 1.65;
+          if (isFinalSlam) {
+            s.anim = 'burst'; s.animTime = 0; s.animDuration = 1.05;
+            this.vfx.spawnMahoragaTelegraph(new THREE.Vector3(t.x, 0, t.z), 11.2, 0.42);
+            this.triggerMahoragaWheelTurn({ side: s.allySide || 'left', step: s.spinStep, title: 'MAHORAGA · BÁT QUÁI', sub: 'ÁP LỰC CỰC ĐẠI · ĐÒN KẾT LIỄU!', pressureLevel: 3 });
+            s.pendingStrike = { kind: 'burst', delay: 0.42 };
+          } else if (cycle === 1) {
+            s.anim = 'skill2'; s.animTime = 0; s.animDuration = 0.96;
+            const destX = clamp(t.x - (dx / dist) * 2.8, -PLAY_LIMIT, PLAY_LIMIT);
+            const destZ = clamp(t.z - (dz / dist) * 2.8, -PLAY_LIMIT, PLAY_LIMIT);
+            this.vfx.spawnMahoragaTelegraph(new THREE.Vector3(t.x, 0, t.z), 9.6, 0.42);
+            this.triggerMahoragaWheelTurn({ side: s.allySide || 'left', step: s.spinStep, title: 'MAHORAGA · THIÊN GIÁNG', sub: `ĐỒNG MINH · NẤC ${Math.min(3, s.spinStep)}/3 (${Math.max(0, s.timer).toFixed(1)}s)`, pressureLevel: Math.min(3, s.spinStep) });
+            s.dashTo = { fx: s.x, fz: s.z, tx: destX, tz: destZ, elapsed: 0, duration: 0.36 };
+            s.pendingStrike = { kind: 'slam', delay: 0.42 };
+          } else {
+            s.anim = cycle === 0 ? 'strike1' : 'strike2'; s.animTime = 0; s.animDuration = 0.84;
+            this.vfx.spawnMahoragaTelegraph(new THREE.Vector3(s.x + Math.sin(s.yaw) * 3.0, 0, s.z + Math.cos(s.yaw) * 3.0), 8.2, 0.34);
+            this.triggerMahoragaWheelTurn({ side: s.allySide || 'left', step: s.spinStep, title: 'MAHORAGA · THỐI MA KIẾM', sub: `ĐỒNG MINH · NẤC ${Math.min(3, s.spinStep)}/3 (${Math.max(0, s.timer).toFixed(1)}s)`, pressureLevel: Math.min(3, s.spinStep) });
+            s.pendingStrike = { kind: 'cleave', delay: 0.34 };
+          }
+        }
+      }
+      s.rig.root.position.set(s.x, 0, s.z);
+      s.rig.root.rotation.y = s.yaw;
+      s.rig.update(this.time, dt, {
+        anim: s.anim, animTime: s.animTime, animDuration: s.animDuration,
+        speedRatio, grounded: true, airHeight: 0,
+        adaptSpinStep: s.spinStep, bossPhase2: s.timer < 3.5
+      });
+      if (s.timer <= 0) {
+        this.vfx.spawnMahoragaAdaptFlash(new THREE.Vector3(s.x, 0, s.z));
+        this.scene.remove(s.rig.root);
+        if (s.rig.dispose) s.rig.dispose();
+        this.activeSummons.splice(i, 1);
+        if (this.mode !== 'boss' && this.activeSummons.length === 0 && this.cb.onMahoragaWheelTurn) {
+          this.cb.onMahoragaWheelTurn({ active: false });
+        }
       }
     }
   }
@@ -3128,6 +3792,7 @@ export class CombatEngine3D {
       }
 
       this.updateDomains(simDt);
+      this.updateSummons(simDt);
       this.updateProjectiles(simDt);
       this.vfx.update(simDt);
 
@@ -3147,6 +3812,7 @@ export class CombatEngine3D {
           fps: this.fpsValue, drawCalls: this.renderer.info.render.calls,
           lockOn: this.lockOn, slowMo: this.slowMoTimer > 0,
           dojoStats: this.dojoStats, towerFloor: this.towerFloor,
+          camYaw: this.camYaw, arenaRadius: ARENA_RADIUS,
           p1Screen: projectHead(this.p1), p2Screen: projectHead(this.p2)
         });
       }
